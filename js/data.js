@@ -18,23 +18,38 @@ export const CROPS = {
 };
 export const PRODUCTS = {
   tojas:  { price: 95,   color: '#f3dfc4', depth: 1500 },
-  tej:    { price: 240,  color: '#f7f7f2', depth: 800 },
-  gyapju: { price: 900,  color: '#e9e2d2', depth: 160 },
+  tej:    { price: 200,  color: '#f7f7f2', depth: 800 },
+  gyapju: { price: 780,  color: '#e9e2d2', depth: 110 },
   mez:    { price: 1450, color: '#eaa21a', depth: 90 },
 };
-export const GOODS = { ...CROPS, ...PRODUCTS };
+// feldolgozott áruk és a makettdarabok termékei
+export const CRAFTS = {
+  liszt:  { price: 660,  color: '#f4ecd8', depth: 210 },
+  kenyer: { price: 92,   color: '#c98a45', depth: 900 },
+  orolt:  { price: 290,  color: '#c8321c', depth: 210 },
+  sajt:   { price: 2400, color: '#f2c84b', depth: 60 },
+  szolo:  { price: 900,  color: '#6a3b86', depth: 130 },
+  bor:    { price: 800,  color: '#7a1f3d', depth: 160 },
+  ronk:   { price: 720,  color: '#a9784a', depth: 70 },
+  hal:    { price: 980,  color: '#8a94a0', depth: 90 },
+};
+export const GOODS = { ...CROPS, ...PRODUCTS, ...CRAFTS };
 // mennyi helyet foglal egy egység a raktárban
-export const BULK = { tojas: 0.05, tej: 0.1, gyapju: 0.3, mez: 0.3 };
+export const BULK = { tojas: 0.05, tej: 0.1, gyapju: 0.3, mez: 0.3, kenyer: 0.03, orolt: 0.1, sajt: 0.3, bor: 0.05, ronk: 1.2, hal: 0.2 };
 
 // days: ennyi napig épül
+// proc: naponta miből mit készít (több recept közül lehet választani), ch: ettől a fejezettől építhető
 export const MANURE = { tyuk: 0.4, juh: 0.8, tehen: 2 };       // napi trágya udvaronként
 export const BUILDINGS = {
   tyuk:    { w: 3, d: 3, cost: 38000,  days: 2, upkeep: 60,  animal: 'tyuk',  count: 6, out: { tojas: 14 },   feed: 1 },
-  juh:     { w: 4, d: 3, cost: 72000,  days: 3, upkeep: 90,  animal: 'juh',   count: 5, out: { gyapju: 2.4 }, feed: 1.5 },
+  juh:     { w: 4, d: 3, cost: 60000,  days: 3, upkeep: 90,  animal: 'juh',   count: 5, out: { gyapju: 2.4 }, feed: 1.5 },
   tehen:   { w: 4, d: 4, cost: 130000, days: 4, upkeep: 160, animal: 'tehen', count: 4, out: { tej: 17 },     feed: 3 },
   mehes:   { w: 2, d: 1, cost: 24000,  days: 1, upkeep: 20,  range: 6, out: { mez: 0.9 }, bee: true },
   silo:    { w: 2, d: 2, cost: 45000,  days: 3, upkeep: 40,  storage: 250 },
   szelkut: { w: 1, d: 1, cost: 36000,  days: 2, upkeep: 20,  pump: true },
+  orlo:    { w: 3, d: 2, cost: 52000,  days: 3, upkeep: 90,  ch: 3, proc: { liszt: { in: { buza: 6 }, out: 5 }, orolt: { in: { paprika: 4 }, out: 14 } } },
+  kemence: { w: 3, d: 2, cost: 85000,  days: 3, upkeep: 150, ch: 3, proc: { kenyer: { in: { liszt: 4 }, out: 42 } } },
+  sajt:    { w: 3, d: 2, cost: 95000,  days: 4, upkeep: 160, ch: 3, proc: { sajt: { in: { tej: 17 }, out: 2 } } },
   fa:      { w: 1, d: 1, cost: 1500,   upkeep: 0,   deco: true },
   golya:   { w: 1, d: 1, cost: 9000,   days: 1, upkeep: 0,   deco: true },
   bala:    { w: 1, d: 1, cost: 800,    upkeep: 0,   deco: true },
@@ -88,20 +103,46 @@ export const WEATHER_ODDS = [
 ];
 export const EVAP = [7, 12, 6, 2];
 
+// a tanya mellé vehető makettdarabok
+export const PIECES = {
+  szolo: { cost: 240000, days: 4, upkeep: 260, ch: 4, care: 9000, yield: 42, from: 3, to: 9, wine: 4 },          // szüret az ősz 4–9. napján, egy q szőlőből 4 palack bor
+  erdo:  { cost: 160000, days: 3, upkeep: 120, ch: 4, modes: [{ logs: 0, grow: 1.2 }, { logs: 1.6, grow: 0.15 }, { logs: 4.6, grow: -1.5 }] },
+  to:    { cost: 150000, days: 4, upkeep: 110, ch: 4, fry: 12000, feed: 0.8, grow: 2.3, max: 95 },
+};
+// gépfejlesztés: 2 lépcső, mindegyik gyorsít, takarékosabb és strapabíróbb
+export const UPGRADE = { cost: [0.38, 0.58], speed: 1.22, fuel: 0.85, wear: 0.72, off: 1.35, max: 3 };
+
+const stock = (s, k) => s.stats.made?.[k] || 0;      // eddig összesen ennyi készült belőle
+// ch: fejezet; egy fejezet céljai tetszőleges sorrendben teljesíthetők
 export const GOALS = [
-  { id: 'vetes',   reward: 5000,  check: s => s.stats.sown >= 1 },
-  { id: 'aratas',  reward: 8000,  check: s => s.stats.harvests >= 1 },
-  { id: 'eladas',  reward: 8000,  check: s => s.stats.sales >= 30000 },
-  { id: 'ujtabla', reward: 8000,  check: s => s.stats.fieldsMade >= 1 },
-  { id: 'rendel',  reward: 12000, check: s => s.stats.orders >= 1 },
-  { id: 'seta',    reward: 6000,  check: s => s.stats.pets >= 1 },
-  { id: 'ontozes', reward: 12000, check: s => s.fields.some(f => f.irrig) },
-  { id: 'allat',   reward: 25000, check: s => new Set(s.buildings.filter(b => !b.left).map(b => b.type).filter(t => ['tyuk', 'juh', 'tehen'].includes(t))).size >= 2 },
-  { id: 'fajta',   reward: 30000, check: s => s.stats.kinds.length >= 5 },
-  { id: 'vagyon',  reward: 50000, check: s => s.money >= 500000 && s.loan === 0 },
+  { id: 'vetes',   ch: 1, reward: 5000,   check: s => s.stats.sown >= 1 },
+  { id: 'aratas',  ch: 1, reward: 8000,   check: s => s.stats.harvests >= 1 },
+  { id: 'eladas',  ch: 1, reward: 8000,   check: s => s.stats.sales >= 30000 },
+  { id: 'ujtabla', ch: 1, reward: 8000,   check: s => s.stats.fieldsMade >= 1 },
+  { id: 'rendel',  ch: 2, reward: 12000,  check: s => s.stats.orders >= 1 },
+  { id: 'seta',    ch: 2, reward: 6000,   check: s => s.stats.pets >= 1 },
+  { id: 'ontozes', ch: 2, reward: 12000,  check: s => s.fields.some(f => f.irrig) },
+  { id: 'allat',   ch: 2, reward: 25000,  check: s => s.herds() >= 2 },
+  { id: 'fajta',   ch: 3, reward: 30000,  check: s => s.stats.kinds.length >= 5 },
+  { id: 'vagyon',  ch: 3, reward: 40000,  check: s => s.money >= 250000 && s.loan === 0 },
+  { id: 'ut',      ch: 3, reward: 10000,  check: s => s.roads.size >= 14 },
+  { id: 'valtas',  ch: 3, reward: 15000,  check: s => (s.stats.turns || 0) >= 4 },
+  { id: 'orlo',    ch: 3, reward: 20000,  check: s => s.has('orlo') },
+  { id: 'kenyer',  ch: 4, reward: 35000,  check: s => stock(s, 'kenyer') >= 600 },
+  { id: 'sajt',    ch: 4, reward: 35000,  check: s => stock(s, 'sajt') >= 40 },
+  { id: 'gep2',    ch: 4, reward: 25000,  check: s => s.machines.some(m => m.lvl > 1) },
+  { id: 'darab',   ch: 4, reward: 40000,  check: s => Object.values(s.pieces).some(p => !p.left) },
+  { id: 'szuret',  ch: 5, reward: 50000,  check: s => stock(s, 'bor') >= 200 },
+  { id: 'ronk',    ch: 5, reward: 40000,  check: s => stock(s, 'ronk') >= 100 },
+  { id: 'hal',     ch: 5, reward: 40000,  check: s => stock(s, 'hal') >= 100 },
+  { id: 'negyallat', ch: 5, reward: 40000, check: s => s.herds() >= 3 && s.has('mehes') },
+  { id: 'hirnev',  ch: 6, reward: 60000,  check: s => s.reputation >= 5 && s.stats.orders >= 25 },
+  { id: 'flotta',  ch: 6, reward: 60000,  check: s => s.machines.filter(m => m.lvl >= UPGRADE.max).length >= 3 },
+  { id: 'tartalek', ch: 6, reward: 100000, check: s => s.money >= 2500000 && s.loan === 0 },
 ];
+export const CHAPTERS = 6;
 
 // a nevek mindig az éppen választott nyelven olvashatók: CROPS.buza.name, BUILDINGS.tyuk.info, GOALS[0].text
 const texts = (table, pick, ...keys) => { for (const k in table) for (const key of keys) Object.defineProperty(table[k], key, { get: () => pick()[table[k].id || k][key] }); };
 texts(GOODS, () => L.goods, 'name', 'note'); texts(BUILDINGS, () => L.buildings, 'name', 'info'); texts(FIXED, () => L.fixed, 'name', 'info');
-texts(MACHINES, () => L.machines, 'name', 'info'); texts(GOALS, () => L.goals, 'text', 'hint');
+texts(PIECES, () => L.pieces, 'name', 'info'); texts(MACHINES, () => L.machines, 'name', 'info'); texts(GOALS, () => L.goals, 'text', 'hint');

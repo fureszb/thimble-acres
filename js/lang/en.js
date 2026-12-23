@@ -14,13 +14,15 @@ const goods = {
   levendula: { name: 'Lavender', note: 'Perennial: grows back after harvest.' },
   lucerna: { name: 'Alfalfa', note: 'Restores the soil and makes good feed.' },
   tojas: { name: 'Eggs' }, tej: { name: 'Milk' }, gyapju: { name: 'Wool' }, mez: { name: 'Honey' },
+  liszt: { name: 'Flour' }, kenyer: { name: 'Bread' }, orolt: { name: 'Ground paprika' }, sajt: { name: 'Cheese' }, szolo: { name: 'Grapes' }, bor: { name: 'Wine' }, ronk: { name: 'Timber' }, hal: { name: 'Fish' },
 };
-const amount = (q, k) => k === 'lucerna' ? `${num(q)} ${s(q, 'bale')}` : k === 'tojas' ? num(q) : k === 'tej' ? `${num(q)} L` : k === 'gyapju' || k === 'mez' ? `${num(q)} kg` : `${num(q)} ${s(q, 'sack')}`;
+const KG = new Set(['gyapju', 'mez', 'orolt', 'sajt', 'hal']), ONE = { lucerna: ['bale'], kenyer: ['loaf', 'loaves'], bor: ['bottle'], szolo: ['crate'] }, unitOf = (q, k) => ONE[k] ? s(q, ...ONE[k]) : k === 'tej' ? 'L' : k === 'ronk' ? 'm³' : KG.has(k) ? 'kg' : s(q, 'sack');
+const amount = (q, k) => k === 'tojas' ? num(q) : `${num(q)} ${unitOf(q, k)}`;
 const qty = (q, k) => k === 'tojas' ? `${num(q)} ${s(q, 'egg')}` : `${amount(q, k)} of ${goods[k].of || low(goods[k].name)}`;
 
 export default {
   code: 'en', label: 'English', num, ft, amount, qty, goods,
-  per: (p, k) => `${ft(p)}${k === 'tojas' ? ' each' : k === 'tej' ? '/L' : k === 'gyapju' || k === 'mez' ? '/kg' : k === 'lucerna' ? '/bale' : '/sack'}`,
+  per: (p, k) => `${ft(p)}${k === 'tojas' ? ' each' : '/' + unitOf(1, k)}`,
   seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
   weather: { napos: 'Sunny', felhos: 'Cloudy', eso: 'Rain', vihar: 'Storm', hoseg: 'Heat wave', ho: 'Snow' },
   buildings: {
@@ -30,6 +32,9 @@ export default {
     mehes: { name: 'Apiary', info: 'Honey in spring and summer. Flowering fields nearby yield 20% more.' },
     silo: { name: 'Granary', info: 'Room for 250 more sacks.' },
     szelkut: { name: 'Wind pump', info: 'Halves the daily cost of irrigation. One is enough.' },
+    orlo: { name: 'Grinding mill', info: 'Turns wheat into flour and paprika into spice.' },
+    kemence: { name: 'Bakery', info: 'Bakes bread from flour. Needs a mill for the flour.' },
+    sajt: { name: 'Cheese dairy', info: 'Turns milk into aged cheese.' },
     fa: { name: 'Tree', info: 'Gives shade and looks lovely.' },
     golya: { name: 'Stork nest', info: 'Home to a stork from spring to autumn.' },
     bala: { name: 'Straw bales', info: 'Three round bales in a stack.' },
@@ -40,6 +45,11 @@ export default {
     gepszin: { name: 'Machine shed', info: 'The machines set out from here and come back here.' },
     gemes: { name: 'Sweep well', info: 'An old well, but the dog still drinks from it.' },
     malom: { name: 'Windmill', info: 'It stands on top of the hill. On a walk, cross the footbridge to reach it.' },
+  },
+  pieces: {
+    szolo: { name: 'Vineyard hill', info: 'A terraced hill with a press house. Grapes in autumn, wine by spring.' },
+    erdo: { name: 'Forest', info: 'Timber all year round, as long as you cut no more than grows back.' },
+    to: { name: 'Fish pond', info: 'Stock it, feed the fish, and harvest in winter when they sell best.' },
   },
   machines: {
     traktor: { name: 'Tractor', info: 'Plows and sows. More tractors can work on more fields at once.' },
@@ -56,9 +66,34 @@ export default {
     ontozes: { text: 'Install irrigation on a field', hint: 'You will find it in the field window.' },
     allat: { text: 'Keep at least two kinds of animals', hint: 'Build a sheepfold or a cowshed.' },
     fajta: { text: 'Harvest five different crops', hint: 'Each one needs its own season and amount of water.' },
-    vagyon: { text: 'Save up 500,000 Ft with no debt', hint: 'You can pay back your loan under the Bank button.' },
+    vagyon: { text: 'Save 250,000 Ft with no debt', hint: 'Pay back the loan under Bank.' },
+    ut: { text: 'Own 14 tiles of road', hint: 'Road is the first card in the Build window.' },
+    valtas: { text: 'Rotate crops four times', hint: 'Sow a different crop family than last time.' },
+    orlo: { text: 'Build a grinding mill', hint: 'Flour is worth more than wheat.' },
+    kenyer: { text: 'Bake 600 loaves of bread', hint: 'You need wheat, a mill and a bakery.' },
+    sajt: { text: 'Make 40 kg of cheese', hint: 'The cheese dairy uses milk from your cows.' },
+    gep2: { text: 'Upgrade a machine to level 2', hint: 'In the Machines window, while it is parked.' },
+    darab: { text: 'Buy a new diorama piece', hint: 'Bottom of the Build window: vineyard, forest or pond.' },
+    szuret: { text: 'Fill 200 bottles with wine', hint: 'Grapes are picked in autumn, the wine is ready by spring.' },
+    ronk: { text: 'Cut 100 m³ of timber', hint: 'Set how much to cut in the forest window.' },
+    hal: { text: 'Catch 100 kg of fish', hint: 'Stock the pond in spring, harvest in winter.' },
+    negyallat: { text: 'Keep chickens, sheep, cows and bees', hint: 'An apiary does best next to flowering fields.' },
+    hirnev: { text: 'Reach reputation 5 with 25 orders', hint: 'Every order you deliver improves your name.' },
+    flotta: { text: 'Own three level 3 machines', hint: 'Upgrade them in the Machines window.' },
+    tartalek: { text: 'Save 2,500,000 Ft with no debt', hint: 'Bread, cheese and wine earn the most.' },
   },
   ledger: { 'Öntözés': 'Irrigation', 'Fenntartás': 'Upkeep', 'Gépek': 'Machines', 'Kamat': 'Interest', 'Takarmány': 'Feed', 'Eladás': 'Sales', 'Megrendelés': 'Orders', 'Beruházás': 'Investments', 'Vetés': 'Sowing', 'Visszabontás': 'Demolition', 'Jutalom': 'Rewards', 'Üzemanyag': 'Fuel', 'Javítás': 'Repairs', 'Trágyázás': 'Manure', 'Biztosítás': 'Insurance' },
+
+  // Grandpa's letters, one per chapter; the seventh closes the story
+  story: [
+    { title: 'The key to the farm', text: 'Here is the key. The farm is yours now. The wheat on the first field will be ripe soon, and I have already plowed the other one. Take your time: sow, wait for the harvest, and see what it fetches at the market.' },
+    { title: 'Life in the yard', text: 'I saw the truck leave with your first crop. Now fill that yard with life! Animals earn money even while the soil rests, and customers pay more than the market. And pet the dog for me.' },
+    { title: 'Tired soil', text: 'Soil gets tired when you always ask it for the same thing. Rotate your crops, and build roads, because mud eats tractors. I found the old millstones in the barn: flour will take you further than wheat.' },
+    { title: 'Bread and cheese', text: 'The baker wanted to buy your flour. I told him you would bake your own bread! One more thing: the vineyard, the forest and the pond are for sale. You do not need them all at once, so pick the one you like.' },
+    { title: 'Beyond the fence', text: 'New land, new work. Prune the vines before the end of summer and pick the grapes in autumn; the wine is ready by spring. Cut only as much wood as grows back. Fish sells best in winter.' },
+    { title: 'Best farm in the county', text: 'I have entered you in the county farm contest. The jury looks at your reputation, your machines and your cash box. It will not be easy, but I saw where you started.' },
+    { title: 'Back home', text: 'You won! I am sitting on the bench in front of the house and cannot get enough of the view. I have no more advice to give. The farm is yours, so run it the way you like.' },
+  ],
 
   msg: {
     ripe: (name, w, d) => `Ripe: ${low(name)} (${w}×${d} tiles)`,
@@ -76,6 +111,7 @@ export default {
     harvested: (q, k) => `Harvested: ${qty(q, k)}`,
     noFit: 'It doesn\'t fit here.', roadThere: 'There is already a road here.',
     built: name => `Finished: ${low(name)}`, broke: name => `Your ${low(name)} has broken down. Get it repaired under Machines.`, repaired: name => `Repaired: ${low(name)}`, serviced: name => `Serviced: ${low(name)}`, payout: x => `Insurance payout: ${x}`,
+    wine: n => `The wine is ready: ${n} bottles`, forestTired: 'The forest is worn out, so logging has stopped.', fullStore: 'The granary is full.',
   },
 
   ui: {
@@ -109,6 +145,13 @@ export default {
     upkeep: 'Daily upkeep', demolish: back => `Demolish, +${back}`,
     build: 'Build', decor: 'Decoration', buildDays: n => `Takes ${n} ${s(n, 'day')} to build`, buildLeft: n => `Under construction, ${num(n)} ${s(n, 'day')} left.`, progress: 'Progress', cancelBuild: back => `Stop building, +${back}`, cancelBuildText: back => `Construction stops and you get ${back} back.`,
     road: 'Road', perTile: cost => `${cost} per tile`, roadInfo: 'Machines are four times faster on roads and need a third of the fuel.', roadHelp: cost => `Drag a line on the grass. ${cost} per tile.`,
+    pieces: 'New diorama pieces', fromChapter: n => `From chapter ${n}`, owned1: 'Already yours', pieceBuy: days => `In place in ${days} days`,
+    recipe: (from, to) => `Per day: ${from} make ${to}.`, product: 'What should it make?', running: 'Running', idle: 'Stopped: too little to work with, or the granary is full.',
+    level: n => `level ${n}`, upgrade: (n, cost) => `Upgrade to level ${n}, ${cost}`, upgradeHint: 'Each level is 22% faster, burns less fuel, wears more slowly and copes better with grass.',
+    vines: 'Vine health', prune: cost => `Prune and tie up, ${cost}`, pruneHint: 'Without pruning you get half the crop. You have until the end of summer.', pruned: 'Pruned and growing well.', picking: 'The grapes are being picked.', unpruned: 'Not pruned this year, so it yields half.', vinesRest: 'The vines rest in winter.', must: n => `${num(n)} ${s(n, 'crate')} of grapes are fermenting in the cellar. Wine by spring.`, makeWine: 'Make wine from the grapes',
+    forest: 'Density', logging: 'How much to cut?', forestModes: [['Let it rest', 'No logging, the forest grows denser.'], ['Thinning', '1.6 m³ of timber a day, which grows back.'], ['Heavy logging', '4.6 m³ of timber a day, but the forest shrinks.']],
+    fish: 'Fish stock', stockFish: cost => `Stock the pond, ${cost}`, catchFish: kg => `Harvest, ${num(kg)} kg`, fishHint: 'They eat 0.8 sacks of feed a day and grow fastest in summer. Harvest from 20 kg.', noFish: 'The pond is empty. It cannot be stocked in winter.',
+    journal: 'Journal', chapter: (n, name) => `Chapter ${n}: ${name}`, sign: 'Grandpa', gotIt: 'Got it', reward: x => `Reward: ${x}`, storyDone: 'Story', freePlay: 'Every goal is done. Enjoy free play!',
     condition: 'Condition', readyIn: n => `Ready in ${num(n)} ${s(n, 'day')}`, repair: (days, cost) => `Repair: ${days} ${s(days, 'day')}, ${cost}`, repairFast: (days, cost) => `Rush: ${days} ${s(days, 'day')}, ${cost}`, service: cost => `Service, ${cost}`, wearHint: 'Worn machines break down more often. Driving on grass wears them out fastest, so build roads to your fields!',
     fixedCost: 'Fixed costs per day', fixedCostHint: 'Farm, land, machines, animals and interest. Fuel, feed and repairs come on top.',
     machines: 'Machines', machineStates: { all: 'Parked', haza: 'Heading home', uton: 'On its way to a field', munka: 'Working', var: 'Waiting: granary full', rossz: 'Broken down', javit: 'Being repaired', szerviz: 'Being serviced' },
@@ -143,7 +186,7 @@ export default {
     removeFieldQ: 'Remove this field?', removeFieldText: 'The crop on it is lost too, and you don\'t get your money back.', removeFieldYes: 'Remove',
     demolishQ: name => `Demolish: ${low(name)}?`, demolishText: back => `You get half the price back: ${back}.`, demolishYes: 'Demolish',
     newGameText: 'The save of your current farm will be lost.', cancel: 'Cancel',
-    marks: { tele: 'Granary full', sarlo: 'Ready to harvest', csepp: 'Thirsty', mag: 'Ready to sow', epul: 'Under construction', csavar: 'Broken down' },
+    marks: { tele: 'Granary full', sarlo: 'Ready to harvest', csepp: 'Thirsty', mag: 'Ready to sow', epul: 'Under construction', csavar: 'Broken down', ollo: 'Needs pruning', hal: 'Ready to fish' },
 
     goalDone: (text, reward) => `Goal reached: ${low(text[0]) + text.slice(1)}. Reward: ${reward}`,
     brokeQ: 'You are out of money', brokeText: 'The bank will reschedule your debt once: it clears your negative balance and gives you 60,000 Ft, but all of it is added to your loan.', accept: 'Accept',

@@ -1,8 +1,9 @@
 // A makett maga: domborzat, metszett földrétegek, víz, fű, fák, táblák, felhők, csapadék, fények.
 import * as THREE from 'three';
 import { L } from './i18n.js';
-import { N, HALF, inMap, toTile, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, streamInfo } from './map.js';
+import { edge, owned, N, HALF, inMap, toTile, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, streamInfo } from './map.js';
 import { CROPS, BUILDINGS } from './data.js';
+import { Plots } from './plots.js';
 import { T_RAW, T_SOWN, T_CUT } from './sim.js';
 import { Kit, U, mesh, patch, std, matProp, matTree, matCrop, matGrass, matGlow, depthTree, depthCrop, reseed, rnd } from './kit.js';
 import { building, treeGeo, cropGeo, CROP_GRID } from './models.js';
@@ -40,7 +41,7 @@ export class World {
     this.grass(); this.trees(); this.sky(); this.fieldsInit();
     this.buildings = new Map();
     for (const b of sim.buildings) this.addBuilding(b, true);
-    this.applySeason(1);
+    this.plots = new Plots(this); this.applySeason(1);
     sim.on('buildingNew', ({ b, quiet }) => this.addBuilding(b, quiet)).on('buildingGone', b => this.dropBuilding(b)).on('buildingDone', b => this.finish(b));
     const road = () => this.dirtyRoad = this.dirtyGrass = true; sim.on('road', road).on('roadNew', road); if (sim.roads.size || sim.roadJobs.length) road();
   }
@@ -172,7 +173,7 @@ export class World {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80,0.89,0.95), uSnow * 0.75);
         diffuseColor.rgb += smoothstep(0.16, 0.02, vDep + 0.03*sin(uTime*1.5 + vW.x*4.0)) * 0.28;`,
     });
-    mat.userData.uniforms = uni;
+    mat.userData.uniforms = uni; this.waterMat = mat;
     const base = mat.onBeforeCompile;
     mat.onBeforeCompile = sh => { base(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float a = uTime*1.3; vec2 p = vW.xz; vec2 d = vec2(cos(p.x*7.0+a+sin(p.y*3.0)), cos(p.y*8.0-a*1.1+sin(p.x*4.0))) * 0.05 * (1.0-uSnow); normal = normalize(normal + (viewMatrix * vec4(d.x, 0.0, d.y, 0.0)).xyz); }`); };
@@ -199,13 +200,16 @@ export class World {
     k.box(29.5, 0.95, 29.5, '#7d4a2c', 0, -3.32, 0, { bev: 0.16, vary: 0 }); k.box(28.75, 0.22, 28.75, '#93592f', 0, -2.44, 0, { bev: 0.08, vary: 0 });
     for (let i = 0; i < 70; i++) { const y = -3.2 + rnd() * 0.72, l = 1 + rnd() * 5, u = (rnd() - 0.5) * (28 - l); const c = i % 2 ? '#6d3f25' : '#8c5533'; if (i % 4 === 0) k.box(l, 0.012, 0.01, c, u, y, 14.752); else if (i % 4 === 1) k.box(0.01, 0.012, l, c, 14.752, y, u); else if (i % 4 === 2) k.box(l, 0.012, 0.01, c, u, y, -14.752); else k.box(0.01, 0.012, l, c, -14.752, y, u); }
     const g = mesh(k.build(), std({ roughness: 0.45 })); this.scene.add(g);
-    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 160; const x = cv.getContext('2d');
-    const gr = x.createLinearGradient(0, 0, 1024, 160); gr.addColorStop(0, '#c99b45'); gr.addColorStop(0.5, '#f1d488'); gr.addColorStop(1, '#b98a3a');
+    this.plates = []; const p = this.plate(() => L.ui.title, 4.6, 0.62); p.position.set(0, -2.86, 14.78); this.scene.add(p);
+  }
+  nameplate() { for (const f of this.plates) f(); }
+  plate(name, w, h) {                      // réztábla; nyelvváltáskor újraíródik
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * h / w / 4) * 4; const H = cv.height, x = cv.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 1024, H); gr.addColorStop(0, '#c99b45'); gr.addColorStop(0.5, '#f1d488'); gr.addColorStop(1, '#b98a3a');
     x.strokeStyle = '#6b4a17'; x.lineWidth = 5; x.textAlign = 'center'; x.textBaseline = 'middle';
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    this.nameplate = () => { x.fillStyle = gr; x.fillRect(0, 0, 1024, 160); x.strokeRect(16, 16, 992, 128); x.fillStyle = '#4f3510'; x.font = '74px "Paytone One", Georgia, serif'; x.fillText(L.ui.title, 512, 86); t.needsUpdate = true; }; this.nameplate();
-    const p = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.62, 0.05), [0, 1, 2, 3, 5].reduce((a, i) => (a[i] = new THREE.MeshStandardMaterial({ color: '#b98a3a', roughness: 0.4 }), a), [,,,, new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.25 })]));
-    p.position.set(0, -2.86, 14.78); this.scene.add(p);
+    const draw = () => { x.fillStyle = gr; x.fillRect(0, 0, 1024, H); x.strokeRect(16, 16, 992, H - 32); x.fillStyle = '#4f3510'; x.font = '74px "Paytone One", Georgia, serif'; x.fillText(name(), 512, H / 2 + 6); t.needsUpdate = true; }; this.plates.push(draw); draw();
+    return new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), [0, 1, 2, 3, 5].reduce((a, i) => (a[i] = new THREE.MeshStandardMaterial({ color: '#b98a3a', roughness: 0.4 }), a), [,,,, new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.25 })]));
   }
   bridge() {
     const k = new Kit(), n = 13; reseed(9);
@@ -406,7 +410,9 @@ export class World {
     let a = SKY[0], b = SKY[1]; for (let i = 0; i < SKY.length - 1; i++) if (this.tod >= SKY[i][0]) { a = SKY[i]; b = SKY[i + 1]; }
     const t = smooth(0, 1, (this.tod - a[0]) / (b[0] - a[0])), mixc = (o, i) => o.set(a[i]).lerp(col(b[i]), t), el = lerp(a[1], b[1], t), az = lerp(a[2], b[2], t);
     this.night = lerp(a[8], b[8], t);
-    this.sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(48);
+    const near = this.aim && this.aim.dist < 17, sr = near ? 14 : 20.5 + (edge.x1 - edge.x0 - 2 * HALF) * 0.42, tx = near ? Math.round(this.aim.x / 2) * 2 : (edge.x0 + edge.x1) / 2, tz = near ? Math.round(this.aim.z / 2) * 2 : 0, sc = this.sun.shadow.camera;
+    if (sc.right !== sr) { Object.assign(sc, { left: -sr, right: sr, top: sr, bottom: -sr }); sc.updateProjectionMatrix(); }
+    this.sun.target.position.set(tx, 0, tz); this.sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(48).add(this.sun.target.position);
     mixc(this.sun.color, 3); this.sun.intensity = lerp(a[4], b[4], t) * (1 - this.dark * 0.62) * (w === 'hoseg' ? 1.06 : 1);
     mixc(this.hemi.color, 5); mixc(this.hemi.groundColor, 6); this.hemi.intensity = lerp(a[7], b[7], t) * (1 - this.dark * 0.22);
     this.flash = Math.max(0, (this.flash || 0) - dt * 3.2); this.hemi.intensity += this.flash * 3.5;
@@ -423,6 +429,7 @@ export class World {
     }
     this.rain.visible = this.rainAmt > 0.02; this.rain.material.uniforms.uA.value = this.rainAmt; this.snow.visible = this.snowAmt > 0.02; this.snow.material.uniforms.uA.value = this.snowAmt; this.snow.material.uniforms.uPx.value = innerHeight / Math.tan(cam.fov * Math.PI / 360);
 
+    this.plots.update(dt, simDt, fx);
     for (const g of this.buildings.values()) {
       const q = g.userData.site; if (q) { const p = 1 - q.b.left / (BUILDINGS[q.b.type].days || 1); q.plane.constant = q.base + 0.06 + (q.h - q.base) * clamp(p * 1.03, 0, 1); if (simDt > 0 && Math.random() < dt * 3) fx.spawn('por', q.b.i - HALF + Math.random() * q.b.w, q.plane.constant, q.b.j - HALF + Math.random() * q.b.d, 0, 0.1, 0, 0.8); }
       g.userData.anim?.(U.uTime.value, dt, U.uWind.value, this.sim.season);

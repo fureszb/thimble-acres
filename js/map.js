@@ -112,3 +112,31 @@ export function roadMask(x, z) {
   const wob = (noise(x * 1.7, z * 1.7) - 0.5) * 0.22;
   return Math.min(seg(1, 1.5, 15, 1.5, 0.5), seg(0.4, 1.5, 1.2, 1.5, 1.35), seg(2.6, 0.55, 6.6, 0.55, 0.5)) + wob;
 }
+
+// --- a tanya mellé illeszthető makettdarabok -------------------------------
+// bz: itt vezet át a pallóhíd, side: melyik oldalon van
+export const PLOT = {
+  szolo: { x0: 16.3, x1: 26.7, z0: -13.8, z1: -0.9, side: 1, bz: -3.2 },
+  erdo:  { x0: 16.3, x1: 26.7, z0: 3.4, z1: 13.8, side: 1, bz: 6.5 },
+  to:    { x0: -26.7, x1: -16.3, z0: 4.2, z1: 13.8, side: -1, bz: 8.6 },
+};
+export const owned = new Set();           // a már a helyükön lévő darabok
+export const edge = { x0: -HALF, x1: HALF };   // meddig mehet a kamera
+export function own(ids) { owned.clear(); for (const id of ids) owned.add(id); edge.x0 = owned.has('to') ? PLOT.to.x0 : -HALF; edge.x1 = owned.has('szolo') || owned.has('erdo') ? PLOT.erdo.x1 : HALF; }
+export const terrace = (x, z) => smooth(0.13, 0.96, (x - PLOT.szolo.x0) / (PLOT.szolo.x1 - PLOT.szolo.x0) + (noise(z * 0.25, 4) - 0.5) * 0.14) * 5.4;
+export function plotHeight(id, x, z) {
+  const p = PLOT[id];
+  if (id === 'szolo') {                   // teraszos domb
+    const t = terrace(x, z), f = t - Math.floor(t);
+    return (Math.floor(t) + smooth(0.6, 1, f)) / 2 + noise(x * 0.9, z * 0.9) * 0.05;
+  }
+  if (id === 'erdo') return smooth(0.3, 3.2, x - p.x0) * noise(x * 0.3 + 5, z * 0.3) * 1.25;
+  const r = Math.hypot((x + 22) / 3.9, (z - 9.2) / 3.75) + (noise(x * 0.8, z * 0.8) - 0.5) * 0.16;
+  return lerp(0.02 + smooth(0.95, 1.25, r) * noise(x * 0.5, z * 0.5) * 0.25 * smooth(0, 2, p.x1 - x), -0.95, smooth(1, 0.6, r));
+}
+export const plotAt = (x, z) => { for (const id of owned) { const p = PLOT[id]; if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return id; } return null; };
+export const plank = (x, z) => { for (const id of owned) { const p = PLOT[id], a = p.side > 0 ? HALF - 0.25 : p.x1 - 0.15, b = p.side > 0 ? p.x0 + 0.15 : -HALF + 0.25; if (Math.abs(z - p.bz) < 0.5 && x > a && x < b) return 0.1; } return null; };
+// talajszint bárhol; null: a makett szélén túl
+export function ground(x, z) { if (Math.abs(x) <= HALF && Math.abs(z) <= HALF) return plank(x, z) ?? height(x, z); const id = plotAt(x, z); return plank(x, z) ?? (id ? plotHeight(id, x, z) : null); }
+// ahová a láb lép
+export const footing = (x, z) => bridgeHeight(x, z) ?? Math.max(-0.12, ground(x, z) ?? 0);

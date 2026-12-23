@@ -1,6 +1,6 @@
 // Kamera: minden nézet ugyanazt a célpózt (célpont, irány, dőlés, távolság) állítja, ezért közöttük mindig sima az átmenet.
 import * as THREE from 'three';
-import { clamp, lerp, height, HALF } from './map.js';
+import { clamp, lerp, ground, edge, owned, HALF } from './map.js';
 
 const V = new THREE.Vector3();
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -13,7 +13,7 @@ export class Rig {
     this.stiff = 6; this.idle = 0; this.keys = new Set(); this.ptr = new Map(); this.shot = null; this.stick = [0, 0]; this.shake = 0;
     this.bind();
   }
-  get far() { const a = this.cam.aspect; return a > 1.25 ? 64 : 64 * Math.min(2, 1.25 / a); }
+  get far() { const a = this.cam.aspect; const m = owned.size ? 92 : 64; return a > 1.25 ? m : m * Math.min(2, 1.25 / a); }
   snap() { Object.assign(this.cur, this.goal); }
   setMode(m) {
     if (this.mode === 'film' && m !== 'film') { this.shot = null; }
@@ -75,11 +75,11 @@ export class Rig {
   turn(dx, dy) { const g = this.goal, k = this.mode === 'szabad' ? 0.0052 : 0.0065; if (this.mode === 'gep') this.off -= dx * k; else g.yaw -= dx * k; g.pitch = clamp(g.pitch + dy * k, this.mode === 'seta' ? -0.12 : 0.12, 1.48); }
   pan(dx, dy) {
     const g = this.goal, s = 2 * this.cur.dist * Math.tan(this.cur.fov * Math.PI / 360) / innerHeight, f = dy * s / Math.max(0.35, Math.sin(this.cur.pitch)), r = -dx * s, c = Math.cos(g.yaw), n = Math.sin(g.yaw);
-    g.x = clamp(g.x + r * c - f * n, -HALF, HALF); g.z = clamp(g.z - r * n - f * c, -HALF, HALF);
+    g.x = clamp(g.x + r * c - f * n, edge.x0, edge.x1); g.z = clamp(g.z - r * n - f * c, -HALF, HALF);
   }
   zoom(k, x, y) {
     const g = this.goal, lim = { szabad: [4.5, this.far], gep: [2.6, 16], seta: [1.2, 7], film: [5, 60] }[this.mode], d = clamp(g.dist * k, ...lim), r = d / g.dist;
-    if (this.mode === 'szabad' && x !== undefined && r < 1) { const p = this.hooks.ground(x, y); if (p) { g.x = clamp(lerp(p.x, g.x, r), -HALF, HALF); g.z = clamp(lerp(p.z, g.z, r), -HALF, HALF); } }
+    if (this.mode === 'szabad' && x !== undefined && r < 1) { const p = this.hooks.ground(x, y); if (p) { g.x = clamp(lerp(p.x, g.x, r), edge.x0, edge.x1); g.z = clamp(lerp(p.z, g.z, r), -HALF, HALF); } }
     g.dist = d;
   }
   two() {
@@ -95,7 +95,7 @@ export class Rig {
     else if (this.event) { const e = this.event; e.t += dt; this.stiff = 2.2; Object.assign(g, e.a); g.yaw = e.a.yaw + e.t * 0.09; if (e.t > e.dur) this.endEvent(); }
     else if (this.mode === 'szabad') {
       const r = (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0), f = (K.has('KeyW') || K.has('ArrowUp') ? 1 : 0) - (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0), t = (K.has('KeyQ') ? 1 : 0) - (K.has('KeyE') ? 1 : 0), v = g.dist * 0.5 * dt;
-      if (r || f || t) { this.idle = 0; this.stiff = 9; g.x = clamp(g.x + (r * Math.cos(g.yaw) - f * Math.sin(g.yaw)) * v, -HALF, HALF); g.z = clamp(g.z - (r * Math.sin(g.yaw) + f * Math.cos(g.yaw)) * v, -HALF, HALF); g.yaw += t * dt * 1.5; }
+      if (r || f || t) { this.idle = 0; this.stiff = 9; g.x = clamp(g.x + (r * Math.cos(g.yaw) - f * Math.sin(g.yaw)) * v, edge.x0, edge.x1); g.z = clamp(g.z - (r * Math.sin(g.yaw) + f * Math.cos(g.yaw)) * v, -HALF, HALF); g.yaw += t * dt * 1.5; }
       g.dist = Math.min(g.dist, this.far);
     } else if (this.mode === 'gep' && ctx.machine) {
       const m = ctx.machine; if (this.idle > 6) this.off += dt * 0.05;
@@ -112,7 +112,7 @@ export class Rig {
     const cp = Math.cos(c.pitch), dir = [Math.sin(c.yaw) * cp, Math.sin(c.pitch), Math.cos(c.yaw) * cp], free = this.mode === 'seta' ? this.hooks.clear(c, dir, c.dist) : c.dist;
     this.near = free < (this.near ?? free) ? free : Math.min(free, (this.near ?? free) + dt * 4); if (this.mode !== 'seta') this.near = c.dist;
     const D = Math.min(c.dist, this.near), px = c.x + dir[0] * D, pz = c.z + dir[2] * D; let py = c.y + dir[1] * D;
-    const inside = Math.abs(px) < HALF && Math.abs(pz) < HALF; py = Math.max(py, inside ? Math.max(height(px, pz), -0.2) + 0.22 : -2.6);
+    const low = ground(px, pz); py = Math.max(py, low !== null ? Math.max(low, -0.2) + 0.22 : -2.6);
     this.shake = Math.max(0, this.shake - dt * 1.4); const q = this.shake * 0.05 * c.dist / 20;
     this.cam.position.set(px + (Math.random() - 0.5) * q, py + (Math.random() - 0.5) * q, pz); this.cam.lookAt(V.set(c.x, c.y, c.z));
     if (Math.abs(this.cam.fov - c.fov) > 0.01) { this.cam.fov = c.fov; }

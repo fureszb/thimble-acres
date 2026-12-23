@@ -22,7 +22,7 @@ const call = f => f(...f.toString().match(/^\(?([^)=]*)\)?\s*=>/)[1].split(',').
 // minden adatnak van neve mindkét nyelven, és a név követi a nyelvváltást
 for (const c of ['hu', 'en']) {
   setLang(c);
-  for (const [t, keys] of [['CROPS', ['name', 'note']], ['PRODUCTS', ['name']], ['BUILDINGS', ['name', 'info']], ['FIXED', ['name', 'info']], ['MACHINES', ['name', 'info']], ['GOALS', ['text', 'hint']]]) for (const k in D[t]) for (const key of keys) ok(D[t][k][key], `${c} ${t}.${k}.${key} hiányzik`);
+  for (const [t, keys] of [['CROPS', ['name', 'note']], ['PRODUCTS', ['name']], ['BUILDINGS', ['name', 'info']], ['FIXED', ['name', 'info']], ['MACHINES', ['name', 'info']], ['PIECES', ['name', 'info']], ['CRAFTS', ['name']], ['GOALS', ['text', 'hint']]]) for (const k in D[t]) for (const key of keys) ok(D[t][k][key], `${c} ${t}.${k}.${key} hiányzik`);
   for (const k in D.WEATHER) ok(L.weather[k], `${c} időjárás ${k}`);
   for (const k of goods) for (const q of [1, 2.5, 40]) ok(!/undefined|NaN/.test(L.qty(q, k) + L.amount(q, k) + L.per(q, k)), `${c} mennyiség ${k}`);
 }

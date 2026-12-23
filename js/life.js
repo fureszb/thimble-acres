@@ -1,6 +1,6 @@
 // Ami mozog: gépek, teherautó, állatok, a gazda és a kutyája, gólya.
 import * as THREE from 'three';
-import { HALF, height, bridgeHeight, toTile, clamp, waterField, inMap } from './map.js';
+import { HALF, bridgeHeight, footing, ground, plank, plotAt, edge, PLOT, WATER_Y, toTile, clamp, waterField, inMap } from './map.js';
 import { BUILDINGS } from './data.js';
 import { matAnimal, depthAnimal } from './kit.js';
 import { vehicle, animalGeo, farmer, stork } from './models.js';
@@ -16,7 +16,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export class Life {
   constructor(scene, sim, fx, q) {
     this.scene = scene; this.sim = sim; this.fx = fx; this.q = q; this.t = 0;
-    this.cars = new Map(); for (const m of sim.machines) this.addCar(m); sim.on('machineNew', m => this.addCar(m));
+    this.cars = new Map(); for (const m of sim.machines) this.addCar(m); sim.on('machineNew', m => this.addCar(m)).on('machineUp', m => this.regear(m));
     this.herd = {}; for (const k of ['tyuk', 'juh', 'tehen', 'puli']) {
       const g = animalGeo[k](), cap = k === 'puli' ? 1 : 60, act = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); act.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aAct', act);
       const m = new THREE.InstancedMesh(g, matAnimal, cap); m.customDepthMaterial = depthAnimal; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); this.herd[k] = { m, act, list: [] };
@@ -28,7 +28,8 @@ export class Life {
     this.bird = stork(true); this.bird.visible = false; scene.add(this.bird);
     sim.on('sale', () => { if (this.truckT < 0) this.truckT = 0; });
   }
-  addCar(m) { const g = vehicle(m.type); g.position.set(m.x, 0, m.z); g.userData.m = m; this.scene.add(g); this.cars.set(m, g); }
+  addCar(m) { const g = vehicle(m.type, m.lvl); g.position.set(m.x, 0, m.z); g.userData.m = m; this.scene.add(g); this.cars.set(m, g); }
+  regear(m) { this.scene.remove(this.cars.get(m)); this.cars.delete(m); this.addCar(m); }
   addHerd(b) {
     const B = BUILDINGS[b.type]; if (!B?.animal || b.left) return; const p = PENS[B.animal], cx = b.i - HALF + b.w / 2, cz = b.j - HALF + b.d / 2;
     for (let i = 0; i < B.count; i++) this.herd[B.animal].list.push({ b, cx, cz, x: cx + p.a[0] + Math.random() * (p.a[1] - p.a[0]), z: cz + p.a[2] + Math.random() * (p.a[3] - p.a[2]), h: Math.random() * 6, tx: null, wait: Math.random() * 4, phase: 0, amp: 0, head: 0, s: 0.92 + Math.random() * 0.16, y: 0 });
@@ -78,25 +79,27 @@ export class Life {
     this.moveTruck(dt); this.moveBird(dt, season, wx);
     // kéményfüst, méhek
     if (Math.random() < dt * (season === 3 ? 5 : season === 2 ? 2.5 : 1)) this.fx.spawn('fust', -0.88, 1.56, -2.1, 0.12, 0.35, 0.02, 0.8);
+    for (const b of this.sim.buildings) if (b.type === 'kemence' && !b.left && !b.off && !b.idle && Math.random() < dt * 5) this.fx.spawn('fust', b.i - HALF + 2.3, 1.2, b.j - HALF + 0.72, 0.1, 0.4, 0.02, 0.9);
     if (season < 2 && wx !== 'eso' && wx !== 'vihar') for (const b of this.sim.buildings) if (b.type === 'mehes' && !b.left && Math.random() < dt * 8) this.fx.spawn('meh', b.i - HALF + 0.3 + Math.random() * 1.4, 0.35 + Math.random() * 0.35, b.j - HALF + 0.6 + Math.random() * 0.6);
   }
 
   moveDog(dt) {
     const d = this.dog, f = this.f; let tx = d.tx, tz = d.tz, sp = 0.9; const df = Math.hypot(f.x - d.x, f.z - d.z);
     d.belly = Math.max(0, (d.belly || 0) - dt); const flop = d.belly > 0.25 ? 2.6 : 0; d.roll = (d.roll || 0) + (flop - (d.roll || 0)) * Math.min(1, dt * 7); if (d.roll < 0.02) d.roll = 0;
-    if (d.belly > 0) { d.amp *= 1 - Math.min(1, dt * 6); d.phase += dt * 9; d.y = (bridgeHeight(d.x, d.z) ?? Math.max(-0.1, height(d.x, d.z))) + Math.sin(Math.min(d.roll, 1.57)) * 0.12; return; }      // hanyatt fekszik, vakarni kell
+    if (d.belly > 0) { d.amp *= 1 - Math.min(1, dt * 6); d.phase += dt * 9; d.y = footing(d.x, d.z) + Math.sin(Math.min(d.roll, 1.57)) * 0.12; return; }      // hanyatt fekszik, vakarni kell
     const still = this.walking && f.v < 0.15, side = still ? 0.75 : 2.6;     // ha a gazda megáll, elé ül
     if (this.walking) { tx = f.x + Math.sin(f.h - side) * 0.52; tz = f.z + Math.cos(f.h - side) * 0.52; sp = df > 1.6 ? 2.6 : 1.4; if (df > 6) { d.x = tx; d.z = tz; } }
     else { d.wait -= dt; if (d.wait < 0) { d.wait = 3 + Math.random() * 7; d.tx = -2.5 + Math.random() * 4.5; d.tz = 0.3 + Math.random() * 2.2; } }
     const dx = tx - d.x, dz = tz - d.z, l = Math.hypot(dx, dz), go = l > (this.walking ? 0.22 : 0.1);
     if (go) { d.h += wrap(Math.atan2(dx, dz) - d.h) * Math.min(1, dt * 7); const v = Math.min(sp, l * 4); d.x += dx / l * v * dt; d.z += dz / l * v * dt; d.phase += v * dt * 22; }
     else if (still) d.h += wrap(Math.atan2(f.x - d.x, f.z - d.z) - d.h) * Math.min(1, dt * 6);
-    d.amp += ((go ? 1 : 0) - d.amp) * Math.min(1, dt * 8); d.head = go ? 0 : Math.sin(this.t * 1.3) * 0.12; d.y = (bridgeHeight(d.x, d.z) ?? Math.max(-0.1, height(d.x, d.z))) + Math.abs(Math.sin(d.phase * 0.5)) * d.amp * 0.05;
+    d.amp += ((go ? 1 : 0) - d.amp) * Math.min(1, dt * 8); d.head = go ? 0 : Math.sin(this.t * 1.3) * 0.12; d.y = footing(d.x, d.z) + Math.abs(Math.sin(d.phase * 0.5)) * d.amp * 0.05;
   }
 
   // --- séta ---------------------------------------------------------------
   solid(x, z) {
-    if (Math.abs(x) > HALF - 0.25 || Math.abs(z) > HALF - 0.25) return true;
+    if (plank(x, z) !== null) return false;
+    if (Math.abs(x) > HALF - 0.25 || Math.abs(z) > HALF - 0.25) return this.offBoard(x, z);
     if (bridgeHeight(x, z) !== null) return false;
     if (waterField(x, z).w < 0.02) return true;
     const i = toTile(x), j = toTile(z), c = this.sim.cell(i, j);
@@ -109,11 +112,20 @@ export class Life {
       case 'tyuk': return box(-1.25, 0.05, -1.35, -0.35);
       case 'juh': return box(-1.95, 0.45, -1.4, -0.3);
       case 'tehen': return box(-1.8, 1.8, -1.9, -0.45);
+      case 'orlo': return box(-1.35, 0.35, -0.8, 0.45);
+      case 'kemence': return box(-1.35, 0.25, -0.8, 0.45) || Math.hypot(lx - 0.8, lz + 0.1) < 0.5;
+      case 'sajt': return box(-1.35, 0.45, -0.8, 0.45);
       case 'malom': return Math.hypot(lx, lz) < 0.78;
       case 'bala': case 'viragos': case 'silo': case 'gemes': return Math.abs(lx) < c.w / 2 - 0.02 && Math.abs(lz) < c.d / 2 - 0.02;
       case 'mehes': return Math.abs(lz) < 0.25;
       default: return Math.hypot(lx, lz) < 0.3;
     }
+  }
+  offBoard(x, z) {                         // a szomszéd makettdarabokon is lehet sétálni
+    const id = plotAt(x, z), p = PLOT[id]; if (!id || x < p.x0 + 0.2 || x > p.x1 - 0.2 || z < p.z0 + 0.2 || z > p.z1 - 0.2) return true;
+    const box = (a, b, c, d) => x > a && x < b && z > c && z < d;
+    if (id === 'to') return !box(-20, -17.8, 8.25, 8.95) && ground(x, z) < WATER_Y + 0.06;
+    return id === 'szolo' ? box(16.45, 18.05, -6.7, -4.7) : box(17.65, 19.35, 8.15, 9.45);
   }
   pen(x, z) { const c = this.sim.cell(toTile(x), toTile(z)); return c && PENS[c.type] ? c : null; }
   moveFarmer(dt) {
@@ -127,11 +139,11 @@ export class Life {
       if (f.gx !== undefined) { const dx = f.gx - f.x, dz = f.gz - f.z, l = Math.hypot(dx, dz); if (l > 8) { f.x = f.gx; f.z = f.gz; } else if (l > 0.12) { f.h += wrap(Math.atan2(dx, dz) - f.h) * Math.min(1, dt * 6); want = 0.7; } } }
     f.v += (want - f.v) * Math.min(1, dt * 9);
     const sx = Math.sin(f.h) * f.v * dt, sz = Math.cos(f.h) * f.v * dt, was = this.pen(f.x, f.z);
-    if (!this.solid(f.x + sx, f.z) || this.solid(f.x, f.z)) f.x = clamp(f.x + sx, -13.7, 13.7); if (!this.solid(f.x, f.z + sz) || this.solid(f.x, f.z)) f.z = clamp(f.z + sz, -13.7, 13.7);
+    if (!this.solid(f.x + sx, f.z) || this.solid(f.x, f.z)) f.x = clamp(f.x + sx, edge.x0 + 0.3, edge.x1 - 0.3); if (!this.solid(f.x, f.z + sz) || this.solid(f.x, f.z)) f.z = clamp(f.z + sz, -13.7, 13.7);
     for (const [x, z] of this.trees?.() || []) { const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz); if (d < 0.2 && d > 0.001) { f.x = x + dx / d * 0.2; f.z = z + dz / d * 0.2; } }
     if (this.pen(f.x, f.z) !== was && f.hop <= 0) f.hop = 1;                       // átugrik a kerítésen
     f.hop = Math.max(0, f.hop - dt * 2.1);
-    const g = bridgeHeight(f.x, f.z) ?? Math.max(-0.12, height(f.x, f.z)); f.y += (g - f.y) * Math.min(1, dt * 14);
+    const g = footing(f.x, f.z); f.y += (g - f.y) * Math.min(1, dt * 14);
     f.phase += f.v * dt * 9.5; const sw = Math.sin(f.phase) * Math.min(0.85, f.v * 0.5);
     f.mesh.position.set(f.x, f.y + 0.02 + Math.sin(f.hop * Math.PI) * 0.42 + Math.abs(Math.sin(f.phase)) * Math.min(1, f.v) * 0.018, f.z); f.mesh.rotation.y = f.h;
     u.ll.rotation.x = sw; u.rl.rotation.x = -sw; u.la.rotation.x = -sw * 0.9 - f.hop; u.ra.rotation.x = sw * 0.9 - f.hop; u.la.rotation.z = -0.1; u.ra.rotation.z = 0.1; u.head.rotation.y = this.walking ? 0 : Math.sin(this.t * 0.6) * 0.4; u.body.rotation.z = Math.sin(f.phase) * 0.03;

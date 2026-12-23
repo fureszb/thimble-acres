@@ -2,11 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
-import { CROPS, BUILDINGS, BREAK, SOIL, DIFF } from '../js/data.js';
+import { CROPS, BUILDINGS, BREAK, SOIL, DIFF, GOALS, GOODS, PIECES, UPGRADE, CHAPTERS } from '../js/data.js';
 
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
 const run = (s, days, fl = new Fleet(s), each) => { for (let t = 0; t < days * 8 * 20 && !s.over; t++) { s.tick(0.05); fl.update(0.05); each?.(); } return s; };
-const rich = opt => { const s = new Sim(null, opt); s.money = 2e6; return s; };
+const base = +(process.argv[2] || 1); let nth = 0;           // rögzített véletlen, hogy a teszt mindig ugyanazt mérje; más számmal más eset
+const rich = opt => { const s = new Sim(null, opt); s.seed = base * 7919 + ++nth; s.money = 2e6; return s; };
 const same = s => ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify(s.save()), 'mentés-betöltés eltér');
 
 { // utak: nyomvonal, ár, építési idő, bontás, és hogy a gép az úton gyorsabb
@@ -39,7 +40,7 @@ const same = s => ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify
 }
 { // talaj és vetésváltás
   const s = rich(), f = s.fields[1], fl = new Fleet(s); f.moist = 60; ok(s.orderSow(f, 'krumpli'), 'vetés');
-  run(s, 22, fl, () => { f.moist = 60; f.health = 100; if (f.stage === 'erett') s.orderHarvest(f); });
+  for (let d = 0; d < 40 && f.stage !== 'tarlo'; d++) run(s, 1, fl, () => { f.moist = 60; f.health = 100; for (const m of s.machines) m.broken = null; if (f.stage === 'erett') s.orderHarvest(f); });
   ok(f.last === 'gumo' && f.stage === 'tarlo', `aratás után: ${f.stage}`); ok(f.soil < SOIL.start, 'a talaj nem fogyott');
   ok(s.rotation(f, 'krumpli') === SOIL.repeat[0] && s.rotation(f, 'buza') === 1, 'vetésváltás');
   const a = f.soil; ok(s.spreadDung(f) && f.soil > a + 15, 'trágyázás'); same(s); ok(CROPS.lucerna.drain < 0, 'a lucerna javít');
@@ -56,6 +57,28 @@ const same = s => ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify
 { // biztosítás: kár esetén fizet
   const s = rich(), f = s.fields[0]; s.insured = true; f.stage = 'erett'; f.growth = 1; s.forecast[0] = 'vihar'; run(s, 1.05);
   ok(s.ledger['Biztosítás'] > 0, `biztosítás egyenlege ${s.ledger['Biztosítás']}`); same(s);
+}
+const upTo = (s, ch) => { s.done = GOALS.filter(g => g.ch < ch).map(g => g.id); return s; };
+const place = (s, t) => { for (let j = 3; j < 12; j++) for (let i = 9; i < 23; i++) if (s.checkBuilding(t, i, j)) return s.build(t, i, j); return null; };
+{ // feldolgozás: fejezethez kötött, alapanyagot fogyaszt, kikapcsolható
+  ok(!place(rich(), 'orlo'), 'az őrlő az első fejezetben még nem építhető');
+  const s = upTo(rich(), 3), b = place(s, 'orlo'); ok(b, 'őrlő'); delete b.left; s.stock.buza = 50; s.stock.paprika = 20; s.stock.liszt = 0; s.craft(); ok(s.stock.buza === 44 && s.stock.liszt === 5, `liszt ${s.stock.liszt}, búza ${s.stock.buza}`);
+  b.rec = 'orolt'; s.craft(); ok(s.stock.orolt === 14 && s.stock.paprika === 16, 'másik recept'); same(s); b.off = true; s.craft(); ok(s.stock.orolt === 14, 'kikapcsolva is dolgozik'); same(s); b.off = false; s.stock.paprika = 0; s.craft(); ok(b.idle, 'alapanyag nélkül áll');
+  for (const t in BUILDINGS) for (const [k, r] of Object.entries(BUILDINGS[t].proc || {})) { const a = Object.entries(r.in).reduce((q, [g, n]) => q + n * GOODS[g].price, 0), z = r.out * GOODS[k].price; ok(z > a * 1.3, `${k}: a feldolgozás alig ér valamit (${a} → ${z})`); }
+}
+{ // szőlőhegy, erdő, halastó
+  const s = upTo(rich(), 4); ok(!upTo(rich(), 3).buyPiece('erdo'), 'erdő túl korán'); for (const id in PIECES) ok(s.buyPiece(id), `${id} vásárlása`); ok(!s.buyPiece('to'), 'kétszer nem vehető'); same(s); run(s, 5); ok(Object.keys(PIECES).every(id => s.hasPiece(id)), 'nem értek a helyükre'); same(s);
+  ok(s.careVines() && s.stockPond(), 'metszés, telepítés'); s.money = 2e6; const fl = new Fleet(s); run(s, 49 - s.day, fl, () => { s.money = 2e6; s.stock.kukorica = 60; s.stock.ronk = Math.min(s.stock.ronk || 0, 20); });
+  ok(s.stats.made.bor > 40, `bor: ${s.stats.made.bor}`); ok(s.stats.made.ronk > 40, `rönk: ${s.stats.made.ronk}`); ok(s.pieces.to.fish > 40, `hal: ${s.pieces.to.fish}`); ok(s.fishPond() > 40 && s.pieces.to.fish === 0, 'halászat'); ok(s.pieces.szolo.care === false, 'tavasszal újra metszeni kell'); same(s);
+  s.pieces.erdo.mode = 2; const h = s.pieces.erdo.health; run(s, 10, fl, () => { s.money = 2e6; s.stock.ronk = 0; }); ok(s.pieces.erdo.health < h - 10, 'az erős vágás nem fogyasztja az erdőt'); same(s);
+}
+{ // gépfejlesztés
+  const s = rich(), m = s.machines[0], c = s.upgradeCost(m); ok(c > 0 && s.upgrade(m) && m.lvl === 2 && s.upgradeCost(m) > c, 'fejlesztés'); same(s); ok(s.upgrade(m) && m.lvl === UPGRADE.max && !s.upgrade(m), 'legfeljebb 3. szint');
+}
+{ // fejezetek: minden cél elérhető, a sorrend egy fejezeten belül szabad, a régi mentések céljai megmaradnak
+  const s = rich(); ok(s.chapter === 1, 'első fejezet'); s.stats.sales = 1e6; ok(s.checkGoal()?.id === 'eladas', 'fejezeten belül szabad sorrend'); same(s); let ch = 0; s.on('chapter', c => ch = c); Object.assign(s.stats, { sown: 1, harvests: 1, fieldsMade: 1 }); while (s.checkGoal()); ok(ch === 2 && s.chapter === 2, 'fejezetváltás');
+  upTo(s, CHAPTERS + 1); ok(s.chapter === CHAPTERS + 1 && s.goalsNow().length === 0 && s.checkGoal() === null, 'a történet vége');
+  const o = JSON.parse(readFileSync(new URL('./regi-mentes.json', import.meta.url))); o.goal = 7; ok(new Sim(o).done.length === 7 && new Sim(o).chapter === 2, 'régi mentés céljai');
 }
 { // nehézségi szintek
   for (const d in DIFF) { const s = new Sim(null, { diff: d }); ok(s.money === DIFF[d].money && s.diff === d, `nehézség ${d}`); same(s); }

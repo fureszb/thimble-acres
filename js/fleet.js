@@ -1,6 +1,6 @@
 // Gépek mozgása: útkeresés a csempéken, majd lekerekített pálya, amelyen a gép elakadás nélkül végigmegy.
 import { N, idx, inMap, toTile, tileX } from './map.js';
-import { MACHINES } from './data.js';
+import { MACHINES, UPGRADE } from './data.js';
 
 function findPath(sim, from, to) {
   const s = [toTile(from[0]), toTile(from[1])], e = [toTile(to[0]), toTile(to[1])];
@@ -138,7 +138,7 @@ export class Fleet {
     if (m.field && !sim.fields.includes(m.field)) { m.field = null; this.home(m); return; }
 
     m.pace = (m.pace ?? 1) + (sim.pace(m) - (m.pace ?? 1)) * Math.min(1, dt * 5);      // az út szélén lelassít
-    let step = M.speed * m.pace * dt;
+    let step = M.speed * UPGRADE.speed ** (m.lvl - 1) * m.pace * dt;
     m.waiting = false;
     if (m.state === 'munka') {
       const mk = m.track.marks;
