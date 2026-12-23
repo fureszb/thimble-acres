@@ -4,27 +4,30 @@ import { L } from './i18n.js';
 export const DAY_SEC = 8;                 // egy játéknap másodpercben, 1× sebességnél
 export const SEASON_DAYS = 12;
 
-// sow: vethető évszakok, grow: növekedési szorzó évszakonként
+// sow: vethető évszakok, grow: növekedési szorzó évszakonként; fam: vetésváltásnál azonos családnak számít,
+// drain: ennyi talajerőt visz el egy aratás, depth: ekkora mennyiségtől feleződik az ára (a piac felvevőképessége)
 export const CROPS = {
-  buza:       { seed: 350,  days: 12, yield: 4, price: 420,  water: 0.75, sow: [0, 2],    grow: [1, 1, 0.8, 0.2],  hardy: true,  color: '#e0b13c' },
-  kukorica:   { seed: 480,  days: 13, yield: 5, price: 430,  water: 1.05, sow: [0, 1],    grow: [1, 1.05, 0.7, 0], color: '#f2c22e' },
-  napraforgo: { seed: 420,  days: 12, yield: 3, price: 760,  water: 0.85, sow: [0, 1],    grow: [1, 1.1, 0.6, 0],  bee: true, color: '#f6a81c' },
-  krumpli:    { seed: 520,  days: 9,  yield: 6, price: 340,  water: 1.0,  sow: [0, 1, 2], grow: [1, 0.9, 0.95, 0], color: '#b98a55' },
-  tok:        { seed: 450,  days: 13, yield: 4, price: 540,  water: 1.0,  sow: [0, 1],    grow: [0.9, 1, 1, 0],    bee: true, color: '#ee7a22' },
-  paprika:    { seed: 900,  days: 12, yield: 5, price: 760,  water: 1.5,  sow: [0, 1],    grow: [0.85, 1.15, 0.5, 0], bee: true, color: '#d8281e' },
-  levendula:  { seed: 1500, days: 13, yield: 2, price: 1250, water: 0.5,  sow: [0, 2],    grow: [1, 1, 0.5, 0],    hardy: true, bee: true, regrow: 0.35, color: '#8a63c9' },
+  buza:       { seed: 350,  days: 12, yield: 4, price: 420,  water: 0.75, sow: [0, 2],    grow: [1, 1, 0.8, 0.2],  hardy: true,  color: '#e0b13c', fam: 'gabona', drain: 9, depth: 480 },
+  kukorica:   { seed: 480,  days: 13, yield: 5, price: 430,  water: 1.05, sow: [0, 1],    grow: [1, 1.05, 0.7, 0], color: '#f2c22e', fam: 'gabona', drain: 14, depth: 560 },
+  napraforgo: { seed: 420,  days: 12, yield: 3, price: 760,  water: 0.85, sow: [0, 1],    grow: [1, 1.1, 0.6, 0],  bee: true, color: '#f6a81c', fam: 'olaj', drain: 13, depth: 300 },
+  krumpli:    { seed: 520,  days: 9,  yield: 6, price: 340,  water: 1.0,  sow: [0, 1, 2], grow: [1, 0.9, 0.95, 0], color: '#b98a55', fam: 'gumo', drain: 10, depth: 560 },
+  tok:        { seed: 450,  days: 13, yield: 4, price: 540,  water: 1.0,  sow: [0, 1],    grow: [0.9, 1, 1, 0],    bee: true, color: '#ee7a22', fam: 'kabak', drain: 11, depth: 380 },
+  paprika:    { seed: 900,  days: 12, yield: 5, price: 690,  water: 1.5,  sow: [0, 1],    grow: [0.85, 1.15, 0.5, 0], bee: true, color: '#d8281e', fam: 'zoldseg', drain: 14, depth: 260 },
+  levendula:  { seed: 1600, days: 13, yield: 2, price: 1080, water: 0.5,  sow: [0, 2],    grow: [1, 1, 0.5, 0],    hardy: true, bee: true, regrow: 0.12, cuts: 5, color: '#8a63c9', fam: 'evelo', drain: 7, depth: 170 },
+  lucerna:    { seed: 300,  days: 9,  yield: 3, price: 270,  water: 0.7,  sow: [0, 1, 2], grow: [1, 1, 0.8, 0.1],  hardy: true, bee: true, regrow: 0.2, cuts: 4, color: '#5aa05a', fam: 'here', drain: -16, depth: 420 },
 };
 export const PRODUCTS = {
-  tojas:  { price: 95,   color: '#f3dfc4' },
-  tej:    { price: 240,  color: '#f7f7f2' },
-  gyapju: { price: 900,  color: '#e9e2d2' },
-  mez:    { price: 1450, color: '#eaa21a' },
+  tojas:  { price: 95,   color: '#f3dfc4', depth: 1500 },
+  tej:    { price: 240,  color: '#f7f7f2', depth: 800 },
+  gyapju: { price: 900,  color: '#e9e2d2', depth: 160 },
+  mez:    { price: 1450, color: '#eaa21a', depth: 90 },
 };
 export const GOODS = { ...CROPS, ...PRODUCTS };
 // mennyi helyet foglal egy egység a raktárban
 export const BULK = { tojas: 0.05, tej: 0.1, gyapju: 0.3, mez: 0.3 };
 
 // days: ennyi napig épül
+export const MANURE = { tyuk: 0.4, juh: 0.8, tehen: 2 };       // napi trágya udvaronként
 export const BUILDINGS = {
   tyuk:    { w: 3, d: 3, cost: 38000,  days: 2, upkeep: 60,  animal: 'tyuk',  count: 6, out: { tojas: 14 },   feed: 1 },
   juh:     { w: 4, d: 3, cost: 72000,  days: 3, upkeep: 90,  animal: 'juh',   count: 5, out: { gyapju: 2.4 }, feed: 1.5 },
@@ -50,7 +53,15 @@ export const MACHINES = {
   kombajn: { cost: 170000, max: 2, upkeep: 170, speed: 1.9, does: 'harvest', thirst: 1.5, service: 3900 },
 };
 
-export const COST = { fieldTile: 900, irrigTile: 1100, irrigDay: 26, clearTree: 700, feedPrice: 1.25, roadTile: 600, farmDay: 600, landTile: 6, fuel: 24 };
+export const COST = { fieldTile: 900, irrigTile: 750, irrigDay: 20, clearTree: 700, feedPrice: 1.25, roadTile: 600, farmDay: 600, landTile: 6, fuel: 24, dung: 130, insure: 6 };
+export const SOIL = { start: 78, rest: 0.6, grow: 0.12, dung: 22, dungTile: 0.3, repeat: [0.78, 0.62] };
+export const SAT = 0.1;                   // naponta a telítettség ekkora része múlik el
+// cost: működési költségek, price: árak, risk: viharkár, brk: lerobbanás
+export const DIFF = {
+  konnyu:  { money: 170000, cost: 0.7,  price: 1.08, risk: 0.6, brk: 0.5 },
+  kozepes: { money: 120000, cost: 1,    price: 1,    risk: 1,   brk: 1 },
+  nehez:   { money: 100000, cost: 1.25, price: 0.96, risk: 1.4, brk: 1.4 },
+};
 // a gépek haladása: az úton teljes tempó, a füvön csak döcögnek, sárban még lassabban
 export const GROUND = { off: 0.24, mud: 0.68, work: 0.72 };
 // egy csempényi út fogyasztása (liter) és kopása
@@ -60,7 +71,6 @@ export const ROAD_PACE = 12;              // ennyi csempe út készül el napont
 export const FIELD_MIN = 2, FIELD_MAX = 9;
 export const BASE_STORAGE = 300;
 export const LOAN = { step: 50000, max: 400000, daily: 0.0025 };
-export const START_MONEY = 120000;
 
 export const WEATHER = {
   napos:  { evap: 1.15, rain: 0 },

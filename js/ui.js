@@ -90,23 +90,26 @@ export class UI {
   }
 
   p_tabla(f) {
-    const s = this.sim, U = L.ui; if (!s.fields.includes(f)) return null; const c = CROPS[f.crop], n = f.w * f.d, m = { viz: [f.moist, f.moist < 25] }, x = {}; let h = '';
+    const s = this.sim, U = L.ui; if (!s.fields.includes(f)) return null; const c = CROPS[f.crop], n = f.w * f.d, m = { viz: [f.moist, f.moist < 25], fold: [f.soil, f.soil < 50] }, x = {}, busy = !!f.job; let h = '';
     if (['ures', 'tarlo'].includes(f.stage) && !f.job) {
-      h += `<p class="halk">${f.stage === 'tarlo' ? U.stubble : U.empty} ${U.pickCrop}</p>${meter('viz', U.moisture)}<div class="racs">` + Object.entries(CROPS).map(([k, q]) => {
-        const can = s.canSow(f, k); return `<button class="kartya" id="v-${k}" data-a="vet" data-v="${k}" ${can ? '' : 'disabled'}>${this.img(k)}<b>${q.name}</b><span class="ar">${can ? ft(s.sowCost(f, k)) : U.sowIn(q.sow.map(i => L.seasons[i]))}</span><small>${U.cropLine(q.days, n * q.yield, k)}</small><small>${q.note}</small></button>`;
+      h += `<p class="halk">${f.stage === 'tarlo' ? U.stubble : U.empty} ${U.pickCrop}</p>${meter('fold', U.soil)}${meter('viz', U.moisture)}${f.soil < 50 ? `<p class="baj-t">${U.lowSoil}</p>` : ''}${this.dungBtn(f)}<div class="racs">` + Object.entries(CROPS).sort((a, b) => s.canSow(f, b[0]) - s.canSow(f, a[0])).map(([k, q]) => {
+        const can = s.canSow(f, k), rot = s.rotation(f, k); return `<button class="kartya" id="v-${k}" data-a="vet" data-v="${k}" ${can ? '' : 'disabled'}>${this.img(k)}<b>${q.name}</b><span class="ar">${can ? ft(s.sowCost(f, k)) : U.sowIn(q.sow.map(i => L.seasons[i]))}</span><small>${U.cropLine(q.days, Math.round(n * q.yield * s.soilK(f) * rot), k)}</small>${!can ? '' : rot < 1 ? `<small class="baj-t">${U.same(Math.round((1 - rot) * 100))}</small>` : f.last ? `<small class="jo-t">${U.change}</small>` : ''}${can && !s.makesIt(k) ? `<small class="baj-t">${U.tooLate}</small>` : ''}<small>${q.note}</small></button>`;
       }).join('') + '</div>';
     } else {
       const st = U.stages[f.stage === 'aratas' && f.full ? 'tele' : f.stage];
-      h += `<div class="aru" style="grid-template-columns:72px minmax(0,1fr)">${this.img(f.crop).replace('<img', '<img style="width:72px;height:60px"')}<div><b>${c.name}</b><small>${st}</small><small id="varhato"></small></div></div>${meter('no', U.growth)}${meter('viz', U.moisture)}${meter('eg', U.health)}`;
+      h += `<div class="aru" style="grid-template-columns:72px minmax(0,1fr)">${this.img(f.crop).replace('<img', '<img style="width:72px;height:60px"')}<div><b>${c.name}</b><small>${st}</small><small id="varhato"></small></div></div>${meter('no', U.growth)}${meter('viz', U.moisture)}${meter('eg', U.health)}${meter('fold', U.soil)}`;
       m.no = [f.growth * 100]; m.eg = [f.health, f.health < 50]; x.varhato = f.stage === 'aratas' ? U.soFar(f.reaped || 0, f.crop) : U.expected(s.expected(f), f.crop, s.beeBonus(f) > 1);
       if (f.stage === 'erett') h += `<button class="gomb" id="arat" data-a="arat">${ico('sarlo')}${U.startHarvest}</button>`;
+      if (s.canEarly(f)) h += `<button class="gomb m" id="felerve" data-a="felerve">${ico('sarlo')}${U.earlyHarvest(Math.round(s.expected(f, true) / 5) * 5, f.crop)}</button>`;
+      if (f.stage === 'no' && !busy) h += this.dungBtn(f);
       if (f.stage === 'no' && !c.hardy && s.season === 2) h += `<p class="halk">${U.frost}</p>`;
       h += `<button class="kapcs" id="auto" role="switch" aria-checked="${f.auto}" data-a="auto">${U.autoHarvest}</button>`;
     }
-    h += f.irrig ? `<button class="kapcs" id="pumpa" role="switch" aria-checked="${f.pumpOn}" data-a="pumpa"><span>${U.irrigation(ft(n * COST.irrigDay * (s.has('szelkut') ? 0.5 : 1)))}</span></button>` : `<button class="gomb m" id="ontoz" data-a="ontoz">${ico('csepp')}${U.installIrrig(ft(n * COST.irrigTile))}</button>`;
+    h += f.irrig ? `<button class="kapcs" id="pumpa" role="switch" aria-checked="${f.pumpOn}" data-a="pumpa"><span>${U.irrigation(ft(s.pumpCost(f)))}</span></button>` : `<button class="gomb m" id="ontoz" data-a="ontoz">${ico('csepp')}${U.installIrrig(ft(n * COST.irrigTile))}</button>`;
     if (!f.busy) h += `<button class="gomb m" id="szunt" data-a="szunt">${U.removeField}</button>`;
     return { t: U.fieldTitle(f.w, f.d), h, m, x };
   }
+  dungBtn(f) { const U = L.ui, p = this.sim.dungPlan(f); return `<button class="gomb m" id="tragya" data-a="tragya" ${f.soil >= 97 || p.cost > this.sim.money ? 'disabled' : ''}>${p.cost ? U.dung(ft(p.cost)) : U.dungOwn}</button><p class="halk">${U.dungHint(this.sim.dung)}</p>`; }
   p_epulet(b) {
     const s = this.sim, U = L.ui; if (!s.buildings.includes(b)) return null; const B = BUILDINGS[b.type];
     if (b.fixed) return { t: FIXED[b.type].name, h: `<p>${FIXED[b.type].info}</p>${b.type === 'gepszin' ? `<button class="gomb" id="ujgep" data-a="lap" data-v="gep">${U.openMachines}</button>` : ''}` };
@@ -124,7 +127,7 @@ export class UI {
     const s = this.sim, U = L.ui, st = U.machineStates;
     const mm = {}, xx = {}, row = (m, i) => {
       const M = MACHINES[m.type]; mm['g' + i] = [100 - m.wear, m.wear > 60]; if (m.fix) xx['gf' + i] = U.readyIn(Math.max(0.1, m.fix));
-      const act = m.fix ? `<p class="halk" id="gf${i}"></p>` : m.broken ? `<div class="ket"><button class="gomb m" id="jav-${i}" data-a="javit" data-v="${i}">${U.repair(BREAK.days, ft(s.repairCost(m)))}</button><button class="gomb" id="gyors-${i}" data-a="gyors" data-v="${i}">${U.repairFast(1, ft(s.repairCost(m, true)))}</button></div>` : m.wear > 12 ? `<button class="gomb m" id="szerv-${i}" data-a="szerviz" data-v="${i}" ${m.state === 'all' && s.money >= M.service ? '' : 'disabled'}>${U.service(ft(M.service))}</button>` : '';
+      const act = m.fix ? `<p class="halk" id="gf${i}"></p>` : m.broken ? `<div class="ket"><button class="gomb m" id="jav-${i}" data-a="javit" data-v="${i}">${U.repair(BREAK.days, ft(s.repairCost(m)))}</button><button class="gomb" id="gyors-${i}" data-a="gyors" data-v="${i}">${U.repairFast(1, ft(s.repairCost(m, true)))}</button></div>` : m.wear > 12 ? `<button class="gomb m" id="szerv-${i}" data-a="szerviz" data-v="${i}" ${m.state === 'all' && s.money >= s.serviceCost(m) ? '' : 'disabled'}>${U.service(ft(s.serviceCost(m)))}</button>` : '';
       return `<div class="gepsor ${m.broken && !m.fix ? 'baj' : ''}"><button class="adat" id="g-${i}" data-a="kovet" data-v="${i}"><span>${M.name}</span><b class="${m.broken && !m.fix ? 'baj-t' : ''}">${st[m.fix ? (m.broken ? 'javit' : 'szerviz') : m.broken ? 'rossz' : m.waiting ? 'var' : m.state]}</b></button>${meter('g' + i, U.condition)}${act}</div>`;
     };
     return { m: mm, x: xx, t: U.machines, h: `${s.machines.map(row).join('')}<p class="halk">${U.wearHint}</p><p class="halk">${U.tapMachine}</p><div class="racs">${Object.entries(MACHINES).map(([k, M]) => { const n = s.machines.filter(m => m.type === k).length, full = n >= M.max; return `<button class="kartya" id="vm-${k}" data-a="gepvesz" data-v="${k}" ${full || s.money < M.cost ? 'disabled' : ''}>${this.img('m_' + k)}<b>${M.name}</b><span class="ar">${full ? U.noRoom : ft(M.cost)}</span><small>${M.info}</small><small>${U.owned(n, M.max)}</small></button>`; }).join('')}</div>` };
@@ -132,7 +135,7 @@ export class UI {
   p_piac() {
     const s = this.sim, U = L.ui, keys = Object.keys(GOODS).sort((a, b) => (s.stock[b] || 0) * s.price(b) - (s.stock[a] || 0) * s.price(a)), have = keys.filter(k => (s.stock[k] || 0) > 0), rest = keys.filter(k => !have.includes(k));
     const line = k => { const h = s.prices[k].hist, lo = Math.min(...h) * 0.98, hi = Math.max(...h) * 1.02, up = h[h.length - 1] >= h[Math.max(0, h.length - 4)]; return `<svg class="gorbe" viewBox="0 0 78 34" preserveAspectRatio="none" role="img" aria-label="${U.spark(h.length, up)}"><polyline points="${h.map((v, i) => `${(i / (h.length - 1) * 78).toFixed(1)},${(34 - (v - lo) / (hi - lo) * 34).toFixed(1)}`).join(' ')}" fill="none" stroke="${up ? '#3049a6' : '#d0331f'}" stroke-width="2.500" stroke-linejoin="round"/></svg>`; };
-    const row = (k, sell) => { const G = GOODS[k], q = s.stock[k] || 0, half = Math.max(1, Math.floor(q / 2)), p = s.price(k), d = Math.round((p / G.price - 1) * 100); return `<div class="aru">${this.img(k)}<div><b>${G.name}${sell ? `, ${L.amount(q, k)}` : ''}</b><small>${L.per(p, k)}, ${d > 4 ? U.dearer(d) : d < -4 ? U.cheaper(-d) : U.average}</small></div>${line(k)}${sell ? `<div class="ket"><button class="gomb m" id="f-${k}" data-a="elad" data-v="${k}:${half}">${U.sellHalf(ft(s.quote(k, half).total))}</button><button class="gomb" id="o-${k}" data-a="elad" data-v="${k}:${q}">${U.sellAll(ft(s.quote(k, q).total))}</button></div>` : ''}</div>`; };
+    const row = (k, sell) => { const G = GOODS[k], q = s.stock[k] || 0, half = Math.max(1, Math.floor(q / 2)), p = s.price(k), d = Math.round((p / G.price - 1) * 100), gl = Math.round((1 - s.glut(k)) * 100); return `<div class="aru">${this.img(k)}<div><b>${G.name}${sell ? `, ${L.amount(q, k)}` : ''}</b><small>${L.per(p, k)}, ${d > 4 ? U.dearer(d) : d < -4 ? U.cheaper(-d) : U.average}${gl > 7 ? `<span class="baj-t">${U.glut(gl)}</span>` : ''}</small></div>${line(k)}${sell ? `<div class="ket"><button class="gomb m" id="f-${k}" data-a="elad" data-v="${k}:${half}">${U.sellHalf(ft(s.quote(k, half).total))}</button><button class="gomb" id="o-${k}" data-a="elad" data-v="${k}:${q}">${U.sellAll(ft(s.quote(k, q).total))}</button></div>` : ''}</div>`; };
     return { t: U.market, h: `${meter('rak', U.granary)}<p class="halk" id="hely"></p>${have.length ? have.map(k => row(k, true)).join('') : `<p>${U.nothing}</p>`}<h3>${U.otherPrices}</h3>${rest.map(k => row(k)).join('')}`, m: { rak: [Math.min(100, s.used / s.capacity * 100), s.used / s.capacity > 0.9] }, x: { hely: U.storage(s.used, s.capacity) } };
   }
   p_rendel() {
@@ -140,7 +143,7 @@ export class UI {
   }
   p_bank() {
     const s = this.sim, U = L.ui, e = Object.entries(s.ledger).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...e.map(x => Math.abs(x[1]))), sum = e.reduce((a, x) => a + x[1], 0);
-    return { t: U.bank, h: `<div class="adat" style="border:0;padding:0"><span>${U.loan}</span><b>${ft(s.loan)} / ${ft(LOAN.max)}</b></div><div class="adat"><span>${U.interest}</span><b>${ft(s.loan * LOAN.daily)}</b></div><div class="adat"><span>${U.fixedCost}</span><b>${ft(s.dailyCost())}</b></div><p class="halk">${U.fixedCostHint}</p><div class="ket"><button class="gomb m" id="felvesz" data-a="felvesz" ${s.loan >= LOAN.max ? 'disabled' : ''}>${U.borrow(ft(LOAN.step))}</button><button class="gomb" id="torleszt" data-a="torleszt" ${!s.loan || s.money <= 0 ? 'disabled' : ''}>${U.repay(ft(Math.min(LOAN.step, s.loan, Math.max(0, s.money))))}</button></div><h3>${U.thisSeason((sum >= 0 ? '+' : '−') + ft(Math.abs(sum)))}</h3><div class="oszlop">${e.map(([k, v]) => `<div class="${v < 0 ? 'ki' : ''}">${L.ledger[k] ?? esc(k)}<i style="width:${Math.max(3, Math.abs(v) / mx * 100)}%"></i><b>${v > 0 ? '+' : '−'}${ft(Math.abs(v))}</b></div>`).join('') || '<p class="halk">${U.noMoves}</p>'}</div>` };
+    return { t: U.bank, h: `<div class="adat" style="border:0;padding:0"><span>${U.loan}</span><b>${ft(s.loan)} / ${ft(LOAN.max)}</b></div><div class="adat"><span>${U.interest}</span><b>${ft(s.loan * LOAN.daily)}</b></div><div class="adat"><span>${U.fixedCost}</span><b>${ft(s.dailyCost())}</b></div><p class="halk">${U.fixedCostHint}</p><button class="kapcs" id="biztos" role="switch" aria-checked="${s.insured}" data-a="biztos"><span>${U.insurance(ft(s.premium()))}</span></button><p class="halk">${U.insuranceHint}</p><div class="adat"><span>${U.difficulty}</span><b>${U.diff[s.diff][0]}</b></div><div class="ket"><button class="gomb m" id="felvesz" data-a="felvesz" ${s.loan >= LOAN.max ? 'disabled' : ''}>${U.borrow(ft(LOAN.step))}</button><button class="gomb" id="torleszt" data-a="torleszt" ${!s.loan || s.money <= 0 ? 'disabled' : ''}>${U.repay(ft(Math.min(LOAN.step, s.loan, Math.max(0, s.money))))}</button></div><h3>${U.thisSeason((sum >= 0 ? '+' : '−') + ft(Math.abs(sum)))}</h3><div class="oszlop">${e.map(([k, v]) => `<div class="${v < 0 ? 'ki' : ''}">${L.ledger[k] ?? esc(k)}<i style="width:${Math.max(3, Math.abs(v) / mx * 100)}%"></i><b>${v > 0 ? '+' : '−'}${ft(Math.abs(v))}</b></div>`).join('') || '<p class="halk">${U.noMoves}</p>'}</div>` };
   }
   p_menu() {
     const o = { ...this.g.opt, nyelv: L.code }, U = L.ui, sw = (id, n) => `<button class="kapcs" id="o-${id}" role="switch" aria-checked="${!!o[id]}" data-a="opt" data-v="${id}">${n}</button>`, sel = (id, n, l) => `<label for="o-${id}">${n}<select id="o-${id}" data-a="sel-${id}">${Object.entries(l).map(([v, t]) => `<option value="${v}" ${o[id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -159,7 +162,7 @@ export class UI {
       epit: () => g.setTool({ kind: 'build', type: v }), kovet: () => g.follow(s.machines[+v]), gepvesz: () => { if (s.buyMachine(v)) g.sound.play('build'); }, lap: () => this.open(v),
       elad: () => { const [k, q] = v.split(':'); s.sell(k, +q); }, teljesit: () => s.fulfil(+v), felvesz: () => s.borrow(), torleszt: () => s.repay(), opt: () => g.setOpt(v, !g.opt[v]), 'sel-nyelv': () => setLang(v), 'sel-napszak': () => g.setOpt('napszak', v), 'sel-grafika': () => g.setOpt('grafika', v),
       kodki: () => { const c = g.saveCode(); $('kod').value = c; $('kod').select(); navigator.clipboard?.writeText(c).then(() => this.toast({ text: U.codeCopied, kind: 'jo' }), () => this.toast({ text: U.codeSelected, kind: 'hir' })); },
-      kodbe: () => g.loadCode($('kod').value), ujra: () => this.ask(U.newGameQ, U.newGameText, U.newGame, () => g.restart()),
+      kodbe: () => g.loadCode($('kod').value), ujra: () => g.restart(), tragya: () => { if (s.spreadDung(o)) g.sound.play('build'); }, felerve: () => { if (s.orderHarvest(o, true)) g.sound.play('ripe'); }, biztos: () => { s.insured = !s.insured; },
     })[a]?.();
     this.badge(); this.refresh();
   }
@@ -167,6 +170,15 @@ export class UI {
     const d = $('ablak'); d.innerHTML = `<div class="fej"><h2>${t}</h2></div><div class="test"><p>${p}</p><div class="ket" ${no ? '' : 'style="grid-template-columns:1fr"'}>${no ? `<button class="gomb m" id="nem">${no}</button>` : ''}<button class="gomb" id="igen">${yes}</button></div></div>`;
     let done = false; $('igen').onclick = () => { done = true; d.close(); fn(); }; if (no) $('nem').onclick = () => { done = true; d.close(); noFn?.(); };
     d.onclose = () => { if (must && !done && !d.open) d.showModal(); }; d.showModal(); if (must) $('igen').focus();
+  }
+
+  // új játék: nehézség választása
+  newGame(go, { warn, must } = {}) {
+    const d = $('ablak'), U = L.ui; let diff = 'kozepes', done = false;
+    d.innerHTML = `<div class="fej"><h2>${U.newGame}</h2></div><div class="test">${warn ? `<p class="baj-t">${U.newGameText}</p>` : ''}<h3>${U.difficulty}</h3><div class="valaszt" role="radiogroup" aria-label="${U.difficulty}">${Object.entries(U.diff).map(([k, [n, t]]) => `<button role="radio" id="d-${k}" data-d="${k}" aria-checked="${k === diff}"><b>${n}</b><small>${t}</small></button>`).join('')}</div><div class="ket" ${must ? 'style="grid-template-columns:1fr"' : ''}>${must ? '' : `<button class="gomb m" id="nem">${U.cancel}</button>`}<button class="gomb" id="indul">${U.begin}</button></div></div>`;
+    d.querySelector('.valaszt').onclick = e => { const b = e.target.closest('button'); if (!b) return; diff = b.dataset.d; for (const q of d.querySelectorAll('[data-d]')) q.setAttribute('aria-checked', q === b); this.g.sound.play('click'); };
+    $('indul').onclick = () => { done = true; d.close(); go({ diff }); }; if (!must) $('nem').onclick = () => { done = true; d.close(); };
+    d.onclose = () => { if (must && !done && !d.open) d.showModal(); }; d.showModal(); $('indul').focus();
   }
 
   // --- pálya fölötti jelölők -----------------------------------------------

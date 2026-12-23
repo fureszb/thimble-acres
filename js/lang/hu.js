@@ -1,7 +1,7 @@
 // Magyar szövegek. Az angol pár: en.js; a két fájl szerkezetének egyeznie kell (test/i18n.test.mjs ellenőrzi).
 const num = n => (Math.round(n * 10) / 10).toLocaleString('hu-HU');
 const ft = n => `${Math.round(n).toLocaleString('hu-HU')}\u00a0Ft`;
-const UNIT = { tojas: 'db', tej: 'l', gyapju: 'kg', mez: 'kg' }, unit = k => UNIT[k] || 'q';
+const UNIT = { lucerna: 'bála', tojas: 'db', tej: 'l', gyapju: 'kg', mez: 'kg' }, unit = k => UNIT[k] || 'q';
 const low = s => s.toLowerCase();
 
 const goods = {
@@ -12,6 +12,7 @@ const goods = {
   tok: { name: 'Sütőtök', note: 'Ősszel a legdrágább.' },
   paprika: { name: 'Paprika', note: 'Sokat fizet, de öntözni kell.' },
   levendula: { name: 'Levendula', note: 'Évelő: aratás után újranő.' },
+  lucerna: { name: 'Lucerna', note: 'Feljavítja a talajt, és takarmánynak is jó.' },
   tojas: { name: 'Tojás' }, tej: { name: 'Tej' }, gyapju: { name: 'Gyapjú' }, mez: { name: 'Méz' },
 };
 const amount = (q, k) => `${num(q)} ${unit(k)}`, qty = (q, k) => `${amount(q, k)} ${low(goods[k].name)}`;
@@ -57,7 +58,7 @@ export default {
     vagyon: { text: 'Gyűjts 500 000 Ft-ot adósság nélkül', hint: 'A Bank gombnál törlesztheted a hitelt.' },
   },
   // a kulcsok a mentésben is szereplő tételnevek
-  ledger: { 'Öntözés': 'Öntözés', 'Fenntartás': 'Fenntartás', 'Gépek': 'Gépek', 'Kamat': 'Kamat', 'Takarmány': 'Takarmány', 'Eladás': 'Eladás', 'Megrendelés': 'Megrendelés', 'Beruházás': 'Beruházás', 'Vetés': 'Vetés', 'Visszabontás': 'Visszabontás', 'Jutalom': 'Jutalom', 'Üzemanyag': 'Üzemanyag', 'Javítás': 'Javítás' },
+  ledger: { 'Öntözés': 'Öntözés', 'Fenntartás': 'Fenntartás', 'Gépek': 'Gépek', 'Kamat': 'Kamat', 'Takarmány': 'Takarmány', 'Eladás': 'Eladás', 'Megrendelés': 'Megrendelés', 'Beruházás': 'Beruházás', 'Vetés': 'Vetés', 'Visszabontás': 'Visszabontás', 'Jutalom': 'Jutalom', 'Üzemanyag': 'Üzemanyag', 'Javítás': 'Javítás', 'Trágyázás': 'Trágyázás', 'Biztosítás': 'Biztosítás' },
 
   // a szimuláció üzenetei
   msg: {
@@ -75,7 +76,7 @@ export default {
     full: 'Tele a magtár, a kombájn vár. Adj el terményt.',
     harvested: (q, k) => `Betakarítva: ${qty(q, k)}`,
     noFit: 'Ide nem fér el.', roadThere: 'Itt már van út.',
-    built: name => `Elkészült: ${low(name)}`, broke: name => `Lerobbant: ${low(name)}. A Gépek gombnál megjavíttathatod.`, repaired: name => `Megjavítva: ${low(name)}`, serviced: name => `Szervizelve: ${low(name)}`,
+    built: name => `Elkészült: ${low(name)}`, broke: name => `Lerobbant: ${low(name)}. A Gépek gombnál megjavíttathatod.`, repaired: name => `Megjavítva: ${low(name)}`, serviced: name => `Szervizelve: ${low(name)}`, payout: x => `Kárt térített a biztosító: ${x}`,
   },
 
   // a kezelőfelület
@@ -100,7 +101,9 @@ export default {
     stages: { vetes: 'A traktor szánt és vet', no: 'Növekszik', erett: 'Beért, aratható', tele: 'Tele a magtár, a kombájn vár', aratas: 'Aratás folyik' },
     soFar: (q, k) => `Eddig ${amount(q, k)}`,
     expected: (q, k, bees) => `Várható termés: ${amount(q, k)}${bees ? ', méhekkel' : ''}`,
-    startHarvest: 'Aratás indítása', frost: 'Fagyérzékeny: télen elpusztul, ha addig nem ér be.', autoHarvest: 'Aratás magától, ha beért',
+    startHarvest: 'Aratás indítása', earlyHarvest: (q, k) => `Aratás félérve, kb. ${amount(q, k)}`,
+    soil: 'Talajerő', dung: cost => `Trágyázás, ${cost}`, dungOwn: 'Trágyázás saját trágyával', dungHint: own => `Istállótrágya: ${num(own)} egység. A tábla erejét 22%-kal növeli.`, lowSoil: 'Kimerült a talaj: pihentesd, trágyázd, vagy vess lucernát.',
+    same: p => `Ugyanaz a család, mint legutóbb: −${p}%`, change: 'Jó vetésváltás', tooLate: 'Tél előtt már nem érik be', frost: 'Fagyérzékeny: télen elpusztul, ha addig nem ér be.', autoHarvest: 'Aratás magától, ha beért',
     irrigation: cost => `Öntözés, napi ${cost}`, installIrrig: cost => `Öntöző felszerelése, ${cost}`, removeField: 'Tábla megszüntetése',
     fieldTitle: (w, d) => `Tábla, ${w}×${d}`,
 
@@ -114,16 +117,18 @@ export default {
     tapMachine: 'Koppints egy gépre, és a kamera vele tart.', noRoom: 'Nincs több hely', owned: (n, max) => `${n} / ${max} darab`,
 
     market: 'Piac', granary: 'Magtár', spark: (n, up) => `Az elmúlt ${n} nap ára, most ${up ? 'emelkedik' : 'csökken'}`,
-    dearer: p => `${p}%-kal drágább`, cheaper: p => `${p}%-kal olcsóbb`, average: 'átlagos ár',
+    dearer: p => `${p}%-kal drágább`, cheaper: p => `${p}%-kal olcsóbb`, average: 'átlagos ár', glut: p => `, telített piac: −${p}%`,
     sellHalf: total => `Fele: ${total}`, sellAll: total => `Mind: ${total}`,
     nothing: 'Most nincs eladó árud. Az első búzatábla hamarosan beérik.', otherPrices: 'Többi ár',
-    storage: (used, cap) => `${num(used)} / ${cap} q. Nagy tétel eladása lenyomja az árat.`,
+    storage: (used, cap) => `${num(used)} / ${cap} q. Amit sokat adsz el, annak napokig alacsony marad az ára.`,
 
     orders: 'Megrendelések', daysLeft: (who, n) => `${who}, még ${n} nap`, inStock: (q, k) => `Raktáron: ${amount(q, k)}`,
     deliver: 'Leszállítás', missing: (q, k) => `Hiányzik ${amount(q, k)}`, noOrders: 'Most nincs nyitott megrendelés. Pár naponta érkezik új.',
     reputation: 'Hírneved', repHint: 'Minden teljesített rendelés javítja a híredet, és a következők többet fizetnek.',
 
     bank: 'Bank', loan: 'Hitel', interest: 'Napi kamat', borrow: x => `Felvétel, ${x}`, repay: x => `Törlesztés, ${x}`,
+    insurance: cost => `Vihar- és aszálykár-biztosítás, napi ${cost}`, insuranceHint: 'A tönkrement termés értékének négyötödét megtéríti.',
+    difficulty: 'Nehézség', diff: { konnyu: ['Könnyű', 'Több kezdőpénz, olcsóbb fenntartás, enyhe viharok.'], kozepes: ['Közepes', 'Ésszel gazdálkodva szépen gyarapszik a tanya.'], nehez: ['Nehéz', 'Kevés pénz, drága üzem, erős viharok. Tartalék nélkül csőd.'] }, begin: 'Kezdjük!',
     thisSeason: x => `Ez az évszak: ${x}`, noMoves: 'Még nem volt mozgás.',
 
     music: 'Zene', dof: 'Makett-hatás (mélységélesség)', cuts: 'Filmes közbevágások tétlenségkor',
@@ -139,7 +144,7 @@ export default {
     sowStart: name => `Indul a traktor: ${low(name)}`,
     removeFieldQ: 'Megszünteted a táblát?', removeFieldText: 'A rajta lévő növény is elvész, és a befektetett pénz nem jár vissza.', removeFieldYes: 'Megszüntetés',
     demolishQ: name => `${name}: visszabontás?`, demolishText: back => `Az ár felét, ${back} összeget kapod vissza.`, demolishYes: 'Visszabontás',
-    newGameQ: 'Új játékot kezdesz?', newGameText: 'A mostani tanyád mentése elvész.', cancel: 'Mégse',
+    newGameText: 'A mostani tanyád mentése elvész.', cancel: 'Mégse',
     marks: { tele: 'Tele a magtár', sarlo: 'Aratható', csepp: 'Szomjazik', mag: 'Vethető', epul: 'Épül', csavar: 'Lerobbant' },
 
     goalDone: (text, reward) => `Cél teljesítve: ${text}. Jutalom: ${reward}`,

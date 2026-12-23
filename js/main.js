@@ -53,13 +53,13 @@ class Game {
     for (const o of [this.world.rain, this.world.snow]) o.visible = true; this.r.shadowMap.needsUpdate = true; this.r.compile(this.scene, this.cam); this.post.render(this.scene, this.cam);
     this.frame(performance.now()); progress(1);
     const b = $('ujjatek'); b.disabled = false; say(b, this.hasSave ? 'newGame' : 'letsGo'); $('folytat').hidden = !this.hasSave; setTimeout(() => $('toltes').hidden = true, 350);
-    $('folytat').onclick = () => this.start(); b.onclick = () => { if (this.hasSave) this.ui.ask(L.ui.newGameQ, L.ui.newGameText, L.ui.newGame, () => { this.build(null); this.start(); }); else this.start(); };
+    $('folytat').onclick = () => this.start(); b.onclick = () => this.ui.newGame(o => { this.build(null, o); this.start(); }, { warn: this.hasSave });
     this.bind(); requestAnimationFrame(t => this.loop(t)); if (hot?.playing) this.start(true);
   }
 
   // új vagy betöltött tanya felépítése
-  build(save) {
-    try { this.sim = new Sim(save || undefined); } catch (e) { console.warn('A mentés nem olvasható, új játék indul.', e); this.sim = new Sim(); }
+  build(save, opt) {
+    try { this.sim = new Sim(save || undefined, opt); } catch (e) { console.warn('A mentés nem olvasható, új játék indul.', e); this.sim = new Sim(); }
     const s = this.sim; this.fleet = new Fleet(s); this.tool = null; this.sel = null;
     this.scene?.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); this.scene = new THREE.Scene();
     if (!this.env) { const p = new THREE.PMREMGenerator(this.r); this.env = p.fromScene(new RoomEnvironment(), 0.04).texture; p.dispose(); } this.scene.environment = this.env;
@@ -87,10 +87,10 @@ class Game {
     Object.assign(this.rig.goal, { x: 0.8, y: 0, z: 2.6, yaw: 0.45, pitch: 0.7, dist: Math.min(this.rig.far, this.cam.aspect < 1 ? 34 : 27), fov: 26 }); this.rig.stiff = instant || calm ? 30 : 1.5; this.sound.play('rooster');
   }
   broke() {
-    const s = this.sim, U = L.ui; if (!s.rescued) this.ui.ask(U.brokeQ, U.brokeText, U.accept, () => s.rescue(), U.newGame, () => this.restart(), true);
-    else this.ui.ask(U.overQ, U.overText(s.year, s.seasonName, s.stats.harvests), U.newGame, () => this.restart(), '', null, true);
+    const s = this.sim, U = L.ui; if (!s.rescued) this.ui.ask(U.brokeQ, U.brokeText, U.accept, () => s.rescue(), U.newGame, () => this.restart(true), true);
+    else this.ui.ask(U.overQ, U.overText(s.year, s.seasonName, s.stats.harvests), U.newGame, () => this.restart(true), '', null, true);
   }
-  restart() { store.del(KEY); this.build(null); this.start(); }
+  restart(must) { this.ui.newGame(o => { store.del(KEY); this.build(null, o); this.start(); }, { must, warn: !must }); }
 
   // --- mentés, beállítások ------------------------------------------------
   save() { if (this.playing && !this.sim.over) store.set(KEY, this.sim.save()); }

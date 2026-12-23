@@ -34,6 +34,7 @@ function play(years, strategy) {
 
 const lazy = () => {};
 const simple = crop => s => {
+  for (const m of s.machines) if (m.broken && !m.fix) s.repair(m);
   for (const f of s.fields) {
     if (f.stage === 'erett') s.orderHarvest(f);
     if (['ures', 'tarlo'].includes(f.stage) && !f.job) {

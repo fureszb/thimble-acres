@@ -12,14 +12,15 @@ const goods = {
   tok: { name: 'Pumpkins', note: 'Sells best in autumn.' },
   paprika: { name: 'Paprika', note: 'Pays well but needs irrigation.' },
   levendula: { name: 'Lavender', note: 'Perennial: grows back after harvest.' },
+  lucerna: { name: 'Alfalfa', note: 'Restores the soil and makes good feed.' },
   tojas: { name: 'Eggs' }, tej: { name: 'Milk' }, gyapju: { name: 'Wool' }, mez: { name: 'Honey' },
 };
-const amount = (q, k) => k === 'tojas' ? num(q) : k === 'tej' ? `${num(q)} L` : k === 'gyapju' || k === 'mez' ? `${num(q)} kg` : `${num(q)} ${s(q, 'sack')}`;
+const amount = (q, k) => k === 'lucerna' ? `${num(q)} ${s(q, 'bale')}` : k === 'tojas' ? num(q) : k === 'tej' ? `${num(q)} L` : k === 'gyapju' || k === 'mez' ? `${num(q)} kg` : `${num(q)} ${s(q, 'sack')}`;
 const qty = (q, k) => k === 'tojas' ? `${num(q)} ${s(q, 'egg')}` : `${amount(q, k)} of ${goods[k].of || low(goods[k].name)}`;
 
 export default {
   code: 'en', label: 'English', num, ft, amount, qty, goods,
-  per: (p, k) => `${ft(p)}${k === 'tojas' ? ' each' : k === 'tej' ? '/L' : k === 'gyapju' || k === 'mez' ? '/kg' : '/sack'}`,
+  per: (p, k) => `${ft(p)}${k === 'tojas' ? ' each' : k === 'tej' ? '/L' : k === 'gyapju' || k === 'mez' ? '/kg' : k === 'lucerna' ? '/bale' : '/sack'}`,
   seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
   weather: { napos: 'Sunny', felhos: 'Cloudy', eso: 'Rain', vihar: 'Storm', hoseg: 'Heat wave', ho: 'Snow' },
   buildings: {
@@ -57,7 +58,7 @@ export default {
     fajta: { text: 'Harvest five different crops', hint: 'Each one needs its own season and amount of water.' },
     vagyon: { text: 'Save up 500,000 Ft with no debt', hint: 'You can pay back your loan under the Bank button.' },
   },
-  ledger: { 'Öntözés': 'Irrigation', 'Fenntartás': 'Upkeep', 'Gépek': 'Machines', 'Kamat': 'Interest', 'Takarmány': 'Feed', 'Eladás': 'Sales', 'Megrendelés': 'Orders', 'Beruházás': 'Investments', 'Vetés': 'Sowing', 'Visszabontás': 'Demolition', 'Jutalom': 'Rewards', 'Üzemanyag': 'Fuel', 'Javítás': 'Repairs' },
+  ledger: { 'Öntözés': 'Irrigation', 'Fenntartás': 'Upkeep', 'Gépek': 'Machines', 'Kamat': 'Interest', 'Takarmány': 'Feed', 'Eladás': 'Sales', 'Megrendelés': 'Orders', 'Beruházás': 'Investments', 'Vetés': 'Sowing', 'Visszabontás': 'Demolition', 'Jutalom': 'Rewards', 'Üzemanyag': 'Fuel', 'Javítás': 'Repairs', 'Trágyázás': 'Manure', 'Biztosítás': 'Insurance' },
 
   msg: {
     ripe: (name, w, d) => `Ripe: ${low(name)} (${w}×${d} tiles)`,
@@ -74,7 +75,7 @@ export default {
     full: 'The granary is full and the combine is waiting. Sell some crops.',
     harvested: (q, k) => `Harvested: ${qty(q, k)}`,
     noFit: 'It doesn\'t fit here.', roadThere: 'There is already a road here.',
-    built: name => `Finished: ${low(name)}`, broke: name => `Your ${low(name)} has broken down. Get it repaired under Machines.`, repaired: name => `Repaired: ${low(name)}`, serviced: name => `Serviced: ${low(name)}`,
+    built: name => `Finished: ${low(name)}`, broke: name => `Your ${low(name)} has broken down. Get it repaired under Machines.`, repaired: name => `Repaired: ${low(name)}`, serviced: name => `Serviced: ${low(name)}`, payout: x => `Insurance payout: ${x}`,
   },
 
   ui: {
@@ -98,7 +99,9 @@ export default {
     stages: { vetes: 'The tractor is plowing and sowing', no: 'Growing', erett: 'Ripe, ready to harvest', tele: 'The granary is full, the combine is waiting', aratas: 'Harvesting' },
     soFar: (q, k) => `${amount(q, k)} so far`,
     expected: (q, k, bees) => `Expected yield: ${amount(q, k)}${bees ? ', thanks to the bees' : ''}`,
-    startHarvest: 'Start harvesting', frost: 'Frost-tender: it dies in winter unless it ripens first.', autoHarvest: 'Harvest automatically when ripe',
+    startHarvest: 'Start harvesting', earlyHarvest: (q, k) => `Harvest early, about ${amount(q, k)}`,
+    soil: 'Soil', dung: cost => `Spread manure, ${cost}`, dungOwn: 'Spread your own manure', dungHint: own => `Farmyard manure: ${num(own)} units. One spreading adds 22% to the soil.`, lowSoil: 'The soil is worn out: rest it, manure it or sow alfalfa.',
+    same: p => `Same family as last time: −${p}%`, change: 'Good crop rotation', tooLate: 'Too late to ripen before winter', frost: 'Frost-tender: it dies in winter unless it ripens first.', autoHarvest: 'Harvest automatically when ripe',
     irrigation: cost => `Irrigation, ${cost} a day`, installIrrig: cost => `Install irrigation, ${cost}`, removeField: 'Remove this field',
     fieldTitle: (w, d) => `Field, ${w}×${d}`,
 
@@ -112,16 +115,18 @@ export default {
     tapMachine: 'Tap a machine and the camera will follow it.', noRoom: 'No more room', owned: (n, max) => `${n} of ${max} owned`,
 
     market: 'Market', granary: 'Granary', spark: (n, up) => `Price over the last ${n} days, now ${up ? 'rising' : 'falling'}`,
-    dearer: p => `${p}% above average`, cheaper: p => `${p}% below average`, average: 'average price',
+    dearer: p => `${p}% above average`, cheaper: p => `${p}% below average`, average: 'average price', glut: p => `, market glut: −${p}%`,
     sellHalf: total => `Half: ${total}`, sellAll: total => `All: ${total}`,
     nothing: 'You have nothing to sell yet. The first wheat field will be ripe soon.', otherPrices: 'Other prices',
-    storage: (used, cap) => `${num(used)} of ${num(cap)} sacks. Selling a lot at once pushes the price down.`,
+    storage: (used, cap) => `${num(used)} of ${num(cap)} sacks. Sell a lot of one thing and its price stays low for days.`,
 
     orders: 'Orders', daysLeft: (who, n) => `${who}, ${n} ${s(n, 'day')} left`, inStock: (q, k) => `In stock: ${amount(q, k)}`,
     deliver: 'Deliver', missing: (q, k) => `${amount(q, k)} short`, noOrders: 'No open orders right now. A new one comes in every few days.',
     reputation: 'Your reputation', repHint: 'Every completed order improves your reputation, and later orders pay more.',
 
     bank: 'Bank', loan: 'Loan', interest: 'Daily interest', borrow: x => `Borrow ${x}`, repay: x => `Repay ${x}`,
+    insurance: cost => `Storm and drought insurance, ${cost} a day`, insuranceHint: 'It pays back four fifths of the value of the lost crop.',
+    difficulty: 'Difficulty', diff: { konnyu: ['Easy', 'More starting money, cheaper upkeep, mild storms.'], kozepes: ['Normal', 'Farm sensibly and your land will prosper.'], nehez: ['Hard', 'Little money, high costs, fierce storms. No savings means bankruptcy.'] }, begin: 'Let\'s go!',
     thisSeason: x => `This season: ${x}`, noMoves: 'No transactions yet.',
 
     music: 'Music', dof: 'Miniature effect (depth of field)', cuts: 'Cinematic shots when idle',
@@ -137,7 +142,7 @@ export default {
     sowStart: name => `The tractor is on its way: ${low(name)}`,
     removeFieldQ: 'Remove this field?', removeFieldText: 'The crop on it is lost too, and you don\'t get your money back.', removeFieldYes: 'Remove',
     demolishQ: name => `Demolish: ${low(name)}?`, demolishText: back => `You get half the price back: ${back}.`, demolishYes: 'Demolish',
-    newGameQ: 'Start a new game?', newGameText: 'The save of your current farm will be lost.', cancel: 'Cancel',
+    newGameText: 'The save of your current farm will be lost.', cancel: 'Cancel',
     marks: { tele: 'Granary full', sarlo: 'Ready to harvest', csepp: 'Thirsty', mag: 'Ready to sow', epul: 'Under construction', csavar: 'Broken down' },
 
     goalDone: (text, reward) => `Goal reached: ${low(text[0]) + text.slice(1)}. Reward: ${reward}`,
