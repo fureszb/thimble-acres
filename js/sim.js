@@ -2,7 +2,7 @@
 import { N, idx, inMap, baseGrid, clamp, hash, tileX, PARK_I, PARK_J } from './map.js';
 import { L, LANGS } from './i18n.js';
 import {
-  DAY_SEC, SEASON_DAYS, CROPS, GOODS, BULK, BUILDINGS, MACHINES, COST, FIELD_MIN, FIELD_MAX,
+  DAY_SEC, SEASON_DAYS, CROPS, GOODS, BULK, BUILDINGS, MACHINES, COST, GROUND, RUN, BREAK, ROAD_PACE, FIELD_MIN, FIELD_MAX,
   BASE_STORAGE, LOAN, START_MONEY, WEATHER, WEATHER_ODDS, EVAP, GOALS, FIXED,
 } from './data.js';
 
@@ -11,7 +11,7 @@ export const T_RAW = 0, T_SOWN = 1, T_CUT = 2;   // csempeállapotok egy táblá
 export class Sim {
   constructor(save) {
     this.handlers = {};
-    this.grid = baseGrid();
+    this.flat = baseGrid(); this.grid = [...this.flat];
     if (save) this.load(save); else this.fresh();
   }
   on(type, fn) { (this.handlers[type] ||= []).push(fn); return this; }
@@ -31,7 +31,7 @@ export class Sim {
     Object.assign(this, {
       time: 0, day: 0, money: START_MONEY, loan: 50000, negDays: 0, rescued: false, over: false,
       stock: { kukorica: 30 }, fields: [], buildings: [], machines: [], orders: [], nextId: 1, reputation: 3,
-      goal: 0, ledger: {}, lastLedger: null, nextOrder: 2,
+      goal: 0, ledger: {}, lastLedger: null, nextOrder: 2, roads: new Set(), roadJobs: [], roadWork: 0, fuel: 0, dogHappy: 0,
       stats: { sown: 0, harvests: 0, sales: 0, fieldsMade: 0, orders: 0, pets: 0, kinds: [] },
     });
     this.prices = {};
@@ -61,27 +61,29 @@ export class Sim {
     }
   }
   save() {
-    const keep = ['seed', 'time', 'day', 'money', 'loan', 'negDays', 'rescued', 'over', 'stock', 'orders', 'nextId', 'reputation', 'goal', 'ledger', 'lastLedger', 'nextOrder', 'stats', 'weather', 'forecast', 'prices'];
+    const keep = ['seed', 'time', 'day', 'money', 'loan', 'negDays', 'rescued', 'over', 'stock', 'orders', 'nextId', 'reputation', 'goal', 'ledger', 'lastLedger', 'nextOrder', 'stats', 'weather', 'forecast', 'prices', 'roadJobs', 'fuel', 'dogHappy'];
     const o = { v: 1 };
     for (const k of keep) o[k] = this[k];
     o.fields = this.fields.map(({ busy, full, ...f }) => ({ ...f, tiles: Array.from(f.tiles).join('') }));
-    o.buildings = this.buildings.map(b => [b.id, b.type, b.i, b.j, b.fixed ? 1 : 0, b.happy | 0]);
-    o.machines = this.machines.map(m => m.type);
+    o.buildings = this.buildings.map(b => [b.id, b.type, b.i, b.j, b.fixed ? 1 : 0, b.happy | 0, b.left ? Math.round(b.left * 100) / 100 : 0]);
+    o.machines = this.machines.map(m => [m.type, Math.round(m.wear * 10) / 10, m.broken || 0, m.fix || 0]);
+    o.roads = [...this.roads];
     return JSON.parse(JSON.stringify(o));
   }
   load(o) {
-    const { fields, buildings, machines, ...rest } = o;
-    Object.assign(this, rest);
+    const { fields, buildings, machines, roads, ...rest } = o;
+    Object.assign(this, { roadJobs: [], fuel: 0, dogHappy: 0 }, structuredClone(rest)); this.roads = new Set(roads || []); this.roadWork = 0;
+    for (const k of this.roads) this.grid[k] = 'ut'; for (const k of this.roadJobs) this.grid[k] = 'utalap';
     this.fields = []; this.buildings = []; this.machines = [];
-    for (const [id, type, i, j, fixed, happy] of buildings) {
+    for (const [id, type, i, j, fixed, happy, left] of buildings) {
       const b = fixed ? this.putFixed(type, i, j) : this.putBuilding(type, i, j, true);
-      b.id = id; b.happy = happy;
+      b.id = id; b.happy = happy; if (left) b.left = left;
     }
     for (const f of fields) {
       const g = { ...f, tiles: Uint8Array.from(f.tiles, Number) };
       this.fields.push(g); this.markField(g);
     }
-    for (const t of machines) this.addMachine(t);
+    for (const t of machines) { const [type, wear, broken, fix] = Array.isArray(t) ? t : [t], m = this.addMachine(type); Object.assign(m, { wear: wear || 0, broken: broken || null, fix: fix || 0 }); }   // régi mentés: csak a gép neve
     for (const q of this.orders) if (typeof q.who === 'string') q.who = Math.max(0, LANGS.hu.customers.indexOf(q.who));   // régi mentés: még névvel
     this.nextId = o.nextId;
   }
@@ -96,8 +98,16 @@ export class Sim {
     if (this.over) return;
     const d = dt / DAY_SEC;
     for (const f of this.fields) this.growField(f, d);
+    this.progress(d);
     this.time += d;
     while (this.time >= 1) { this.time -= 1; this.newDay(); }
+  }
+
+  // ami menet közben készül: épületek, utak, javítások
+  progress(d) {
+    for (const b of this.buildings) if (b.left && (b.left -= d) <= 0) { delete b.left; this.emit('buildingDone', b); this.toast(L.msg.built(BUILDINGS[b.type].name), 'jo', b); }
+    if (this.roadJobs.length) for (this.roadWork += d * ROAD_PACE; this.roadWork >= 1 && this.roadJobs.length; this.roadWork--) { const k = this.roadJobs.shift(); this.grid[k] = 'ut'; this.roads.add(k); this.emit('road', k); }
+    for (const m of this.machines) if (m.fix && (m.fix -= d) <= 0) { m.fix = 0; m.wear = m.broken ? Math.max(0, m.wear - 40) : 0; const was = m.broken; m.broken = null; this.toast(was ? L.msg.repaired(MACHINES[m.type].name) : L.msg.serviced(MACHINES[m.type].name), 'jo', m); this.emit('machine', m); }
   }
 
   growField(f, d) {
@@ -157,7 +167,7 @@ export class Sim {
     // állatok, méhek
     for (const b of this.buildings) {
       const B = BUILDINGS[b.type];
-      if (!B || b.fixed) continue;
+      if (!B || b.fixed || b.left) continue;
       if (B.upkeep) this.spend(B.upkeep, 'Fenntartás');
       if (!B.out) continue;
       let k = 1 + 0.15 * (b.happy > 0 ? 1 : 0);
@@ -170,7 +180,10 @@ export class Sim {
         if (got > 0) this.emit('product', { b, good: g, qty: got });
       }
     }
+    this.spend(this.farmCost(), 'Fenntartás');
     for (const m of this.machines) this.spend(MACHINES[m.type].upkeep, 'Gépek');
+    if (this.fuel > 0) { this.spend(this.fuel * COST.fuel, 'Üzemanyag'); this.fuel = 0; }
+    if (this.dogHappy > 0) this.dogHappy--;
     if (this.loan) this.spend(this.loan * LOAN.daily, 'Kamat');
 
     this.movePrices();
@@ -194,7 +207,9 @@ export class Sim {
     if (this.money >= n) return true;
     this.toast(L.msg.noMoney, 'baj'); return false;
   }
-  get capacity() { return BASE_STORAGE + this.buildings.reduce((s, b) => s + (BUILDINGS[b.type]?.storage || 0), 0); }
+  farmCost() { return COST.farmDay + this.fields.reduce((s, f) => s + f.w * f.d, 0) * COST.landTile; }      // ház, adó, földbér
+  dailyCost() { return this.farmCost() + this.loan * LOAN.daily + this.machines.reduce((s, m) => s + MACHINES[m.type].upkeep, 0) + this.buildings.reduce((s, b) => s + (b.left ? 0 : BUILDINGS[b.type]?.upkeep || 0), 0); }
+  get capacity() { return BASE_STORAGE + this.buildings.reduce((s, b) => s + (b.left ? 0 : BUILDINGS[b.type]?.storage || 0), 0); }
   get used() { let s = 0; for (const k in this.stock) s += this.stock[k] * (BULK[k] || 1); return s; }
   addStock(k, q) {
     const room = Math.max(0, this.capacity - this.used) / (BULK[k] || 1);
@@ -210,7 +225,7 @@ export class Sim {
     }
     this.spend(q * GOODS.kukorica.price * COST.feedPrice, 'Takarmány');
   }
-  has(type) { return this.buildings.some(b => b.type === type); }
+  has(type) { return this.buildings.some(b => b.type === type && !b.left); }
 
   // --- piac ---------------------------------------------------------------
   movePrices() {
@@ -293,17 +308,21 @@ export class Sim {
   // --- táblák -------------------------------------------------------------
   cell(i, j) { return inMap(i, j) ? this.grid[idx(i, j)] : 'szel'; }
   isFree(i, j) { return this.cell(i, j) === null; }
+  // fát útban lévőnek nem veszünk, de a kivágása pénzbe kerül
+  open(i, j) { return this.isFree(i, j) || (this.cell(i, j)?.type === 'fa' && this.flat[idx(i, j)] === null); }
+  fell(list) { let n = 0; for (const [i, j] of list) { const b = this.cell(i, j); if (b?.type === 'fa') { this.drop(b); n++; } } return n; }
+  trees(list) { return list.filter(([i, j]) => this.cell(i, j)?.type === 'fa').length; }
   checkField(i, j, w, d) {
     if (w < FIELD_MIN || d < FIELD_MIN) return { ok: false, why: L.msg.fieldMin(FIELD_MIN) };
-    for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) if (!this.isFree(i + a, j + b)) return { ok: false, why: L.msg.blocked };
-    const cost = w * d * COST.fieldTile;
-    return { ok: true, cost };
+    const area = []; for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) area.push([i + a, j + b]);
+    if (area.some(([a, b]) => !this.open(a, b))) return { ok: false, why: L.msg.blocked };
+    return { ok: true, cost: w * d * COST.fieldTile + this.trees(area) * COST.clearTree, area };
   }
   buildField(i, j, w, d) {
     const c = this.checkField(i, j, w, d);
     if (!c.ok) { this.toast(c.why, 'baj'); return null; }
     if (!this.afford(c.cost)) return null;
-    this.spend(c.cost, 'Beruházás'); this.stats.fieldsMade++;
+    this.spend(c.cost, 'Beruházás'); this.stats.fieldsMade++; this.fell(c.area);
     return this.putField(i, j, w, d);
   }
   putField(i, j, w, d) {
@@ -322,7 +341,7 @@ export class Sim {
   clearCrop(f) { Object.assign(f, { crop: null, stage: 'ures', growth: 0, health: 100, job: f.busy ? f.job : null }); f.tiles.fill(T_RAW); this.emit('field', f); }
 
   canSow(f, k) { return CROPS[k].sow.includes(this.season); }
-  sowCost(f, k) { return f.w * f.d * (CROPS[k].seed + COST.fuelTile); }
+  sowCost(f, k) { return f.w * f.d * CROPS[k].seed; }
   orderSow(f, k) {
     if (f.job || !['ures', 'tarlo'].includes(f.stage)) return false;
     if (!this.canSow(f, k)) { this.toast(L.msg.cantSow(CROPS[k].name), 'baj'); return false; }
@@ -379,7 +398,7 @@ export class Sim {
   beeBonus(f) {
     if (!CROPS[f.crop].bee) return 1;
     const cx = f.i + f.w / 2, cz = f.j + f.d / 2;
-    return this.buildings.some(b => b.type === 'mehes' && Math.hypot(b.i + 1 - cx, b.j + 0.5 - cz) <= BUILDINGS.mehes.range + Math.max(f.w, f.d) / 2) ? 1.2 : 1;
+    return this.buildings.some(b => b.type === 'mehes' && !b.left && Math.hypot(b.i + 1 - cx, b.j + 0.5 - cz) <= BUILDINGS.mehes.range + Math.max(f.w, f.d) / 2) ? 1.2 : 1;
   }
   expected(f) { const c = CROPS[f.crop]; return Math.round(f.w * f.d * c.yield * (0.35 + 0.65 * f.health / 100) * this.beeBonus(f)); }
   installIrrig(f) {
@@ -398,10 +417,10 @@ export class Sim {
     if (!this.checkBuilding(type, i, j)) { this.toast(L.msg.noFit, 'baj'); return null; }
     if (!this.afford(BUILDINGS[type].cost)) return null;
     this.spend(BUILDINGS[type].cost, 'Beruházás');
-    return this.putBuilding(type, i, j);
+    return this.putBuilding(type, i, j, false, BUILDINGS[type].days);
   }
-  putBuilding(type, i, j, quiet) {
-    const B = BUILDINGS[type], b = { id: this.nextId++, type, i, j, w: B.w, d: B.d, happy: 0 };
+  putBuilding(type, i, j, quiet, days) {
+    const B = BUILDINGS[type], b = { id: this.nextId++, type, i, j, w: B.w, d: B.d, happy: 0 }; if (days) b.left = days;
     return this.place(b, quiet);
   }
   putFixed(type, i, j) { const B = FIXED[type]; return this.place({ id: this.nextId++, type, i, j, w: B.w, d: B.d, fixed: true, happy: 0 }, true); }
@@ -414,13 +433,61 @@ export class Sim {
     if (b.fixed) return false;
     const B = BUILDINGS[b.type];
     if (b.type === 'fa') { if (!this.afford(COST.clearTree)) return false; this.spend(COST.clearTree, 'Beruházás'); }
-    else this.earn(B.cost * 0.5, 'Visszabontás');
-    const base = baseGrid();
-    for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) { const k = idx(b.i + x, b.j + y); this.grid[k] = base[k]; }
-    this.buildings.splice(this.buildings.indexOf(b), 1);
-    this.emit('buildingGone', b);
-    return true;
+    else this.earn(this.salvage(b), 'Visszabontás');
+    this.drop(b); return true;
   }
+  drop(b) {
+    for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) { const k = idx(b.i + x, b.j + y); this.grid[k] = this.flat[k]; }
+    this.buildings.splice(this.buildings.indexOf(b), 1); this.emit('buildingGone', b);
+  }
+  salvage(b) { return BUILDINGS[b.type].cost * (b.left ? 0.8 : 0.5); }
+
+  // --- utak ---------------------------------------------------------------
+  // egyenes vagy L alakú nyomvonal; ami már út, az nem kerül pénzbe
+  roadPath([ai, aj], [bi, bj]) {
+    const out = [], flat = Math.abs(bi - ai) >= Math.abs(bj - aj), si = Math.sign(bi - ai), sj = Math.sign(bj - aj);
+    const row = j => { for (let i = ai; ; i += si) { out.push([i, j]); if (i === bi) break; } }, col = i => { for (let j = aj; ; j += sj) { out.push([i, j]); if (j === bj) break; } };
+    if (flat) { row(aj); if (sj) { out.pop(); col(bi); } } else { col(ai); if (si) { out.pop(); row(bj); } }
+    return out;
+  }
+  checkRoad(path) {
+    const fresh = path.filter(([i, j]) => !['ut', 'utalap'].includes(this.cell(i, j)));
+    if (fresh.some(([i, j]) => !this.open(i, j))) return { ok: false, why: L.msg.blocked };
+    return { ok: fresh.length > 0, why: L.msg.roadThere, cost: fresh.length * COST.roadTile + this.trees(fresh) * COST.clearTree, fresh };
+  }
+  buildRoad(path) {
+    const c = this.checkRoad(path); if (!c.ok) { this.toast(c.why, 'baj'); return false; }
+    if (!this.afford(c.cost)) return false;
+    this.spend(c.cost, 'Beruházás'); this.fell(c.fresh); for (const [i, j] of c.fresh) { this.grid[idx(i, j)] = 'utalap'; this.roadJobs.push(idx(i, j)); }
+    this.emit('roadNew'); return true;
+  }
+  removeRoad(i, j) {
+    const k = idx(i, j); if (!this.roads.has(k) && !this.roadJobs.includes(k)) return false;
+    this.roads.delete(k); this.roadJobs = this.roadJobs.filter(q => q !== k); this.grid[k] = null; this.earn(COST.roadTile * 0.4, 'Visszabontás'); this.emit('road', k); return true;
+  }
+
+  // --- gépek állapota -------------------------------------------------------
+  // hol jár a gép: ettől függ a tempó, a fogyasztás és a kopás
+  ground(m) { return m.state === 'munka' ? 'work' : this.cell(Math.floor(m.x + N / 2), Math.floor(m.z + N / 2)) === 'ut' ? 'road' : 'off'; }
+  pace(m) { const g = this.ground(m); return g === 'work' ? GROUND.work : g === 'road' ? 1 : GROUND.off * (['eso', 'vihar', 'ho'].includes(this.weather) ? GROUND.mud : 1); }
+  drove(m, tiles) {
+    const M = MACHINES[m.type], r = RUN[this.ground(m)]; this.fuel += tiles * r.fuel * M.thirst; m.wear = Math.min(100, m.wear + tiles * r.wear);
+    if (this.day >= BREAK.grace && this.rnd() < tiles * BREAK.base * (1 + (m.wear / 38) ** 2)) this.breakDown(m);
+  }
+  breakDown(m) {
+    const [a, b] = BREAK.cost; m.broken = Math.round(MACHINES[m.type].cost * (a + this.rnd() * (b - a)) / 100) * 100; m.fix = 0; m.wear = Math.max(m.wear, 45);
+    this.toast(L.msg.broke(MACHINES[m.type].name), 'baj', m); this.emit('broken', m);
+  }
+  repairCost(m, fast) { return Math.round(m.broken * (fast ? BREAK.fast : 1) / 100) * 100; }
+  repair(m, fast) {                        // hitelre is megcsinálják, különben a gép örökre ott maradna
+    if (!m.broken || m.fix) return false;
+    this.spend(this.repairCost(m, fast), 'Javítás'); m.fix = fast ? 1 : BREAK.days; this.emit('machine', m); return true;
+  }
+  service(m) {
+    const c = MACHINES[m.type].service; if (m.broken || m.fix || m.state !== 'all' || !this.afford(c)) return false;
+    this.spend(c, 'Javítás'); m.fix = 0.5; this.emit('machine', m); return true;
+  }
+
   buildingAt(i, j) { const c = this.cell(i, j); return c && c.type ? c : null; }
   buyMachine(type) {
     const M = MACHINES[type];
@@ -432,11 +499,11 @@ export class Sim {
     let slot = type === 'traktor' ? 0 : 4;
     while (taken.has(slot)) slot += type === 'traktor' ? 1 : -1;
     const x = tileX(PARK_I + slot), z = tileX(PARK_J);
-    const m = { id: this.nextId++, type, slot, home: [x, z], x, z, h: Math.PI / 2, state: 'all', v: 0, work: false };
+    const m = { id: this.nextId++, type, slot, home: [x, z], x, z, h: Math.PI / 2, state: 'all', v: 0, work: false, wear: 0, broken: null, fix: 0 };
     this.machines.push(m); this.emit('machineNew', m);
     return m;
   }
-  pet(b) { if (b) b.happy = 2; this.stats.pets++; }
+  pet(b) { if (b) b.happy = 2; else this.dogHappy = 3; this.stats.pets++; }
 
   // --- célok --------------------------------------------------------------
   checkGoal() {

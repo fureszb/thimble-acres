@@ -5,11 +5,13 @@ const KIND = {                             // szín, méret, élettartam, gravit
   por:    ['#c2a27a', 0.07, 1.3, -0.12, 1.6, 1.6],
   pelyva: ['#ecca6a', 0.04, 1.2, 1.4, 0.2, 1.2],
   fust:   ['#d9d6d6', 0.07, 3.0, -0.28, 2.2, 0.8],
+  korom:  ['#4b4a50', 0.08, 2.4, -0.3, 2.0, 0.9],
   viz:    ['#d8f1ff', 0.026, 0.85, 3.6, 0, 0.2],
   sziv:   ['#ff4d6a', 0.06, 1.5, -0.5, 0.3, 1.5],
   erme:   ['#ffcf3a', 0.055, 1.4, 1.8, 0, 0.6],
   meh:    ['#f2b51d', 0.018, 2.6, 0, 0, 0],
 };
+const SOFT = new Set(['por', 'fust', 'korom']);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), C = new THREE.Color();
 
 export class Fx {
@@ -36,12 +38,12 @@ export class Fx {
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     }
     let k = 0;
-    for (const p of this.p) if (p.kind === 'por' || p.kind === 'fust') {
+    for (const p of this.p) if (SOFT.has(p.kind)) {
       const t = p.t / p.d[2]; this.aP.setXYZW(k, p.x, p.y, p.z, p.d[1] * p.k * (1.5 + p.d[4] * t * 1.6)); this.aA.setX(k, 0.5 * Math.min(1, t * 6) * (1 - t) ** 1.4); C.set(p.d[0]); this.aC.setXYZ(k++, C.r, C.g, C.b);
     }
     this.ig.instanceCount = k; this.aP.needsUpdate = this.aA.needsUpdate = this.aC.needsUpdate = true;
     for (const p of this.p) {
-      if (p.kind === 'por' || p.kind === 'fust') continue;
+      if (SOFT.has(p.kind)) continue;
       const t = p.t / p.d[2], s = p.d[1] * p.k * (1 + p.d[4] * t) * Math.min(1, t * 8) * (1 - t ** 3);
       const sq = p.kind === 'erme' ? 0.25 : 1;
       this.m.setMatrixAt(n, M.compose(P.set(p.x, p.y, p.z), Q.setFromEuler(E.set(p.r + p.t * 3, p.r, p.t * 2)), S.set(s, s * sq, s))); this.m.setColorAt(n++, C.set(p.d[0]));

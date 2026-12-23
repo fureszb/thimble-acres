@@ -1,8 +1,8 @@
 // A makett maga: domborzat, metszett földrétegek, víz, fű, fák, táblák, felhők, csapadék, fények.
 import * as THREE from 'three';
 import { L } from './i18n.js';
-import { N, HALF, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, streamInfo } from './map.js';
-import { CROPS } from './data.js';
+import { N, HALF, inMap, toTile, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, streamInfo } from './map.js';
+import { CROPS, BUILDINGS } from './data.js';
 import { T_RAW, T_SOWN, T_CUT } from './sim.js';
 import { Kit, U, mesh, patch, std, matProp, matTree, matCrop, matGrass, matGlow, depthTree, depthCrop, reseed, rnd } from './kit.js';
 import { building, treeGeo, cropGeo, CROP_GRID } from './models.js';
@@ -41,7 +41,8 @@ export class World {
     this.buildings = new Map();
     for (const b of sim.buildings) this.addBuilding(b, true);
     this.applySeason(1);
-    sim.on('buildingNew', ({ b, quiet }) => this.addBuilding(b, quiet)).on('buildingGone', b => this.dropBuilding(b));
+    sim.on('buildingNew', ({ b, quiet }) => this.addBuilding(b, quiet)).on('buildingGone', b => this.dropBuilding(b)).on('buildingDone', b => this.finish(b));
+    const road = () => this.dirtyRoad = this.dirtyGrass = true; sim.on('road', road).on('roadNew', road); if (sim.roads.size || sim.roadJobs.length) road();
   }
 
   // --- fények és háttér ---------------------------------------------------
@@ -100,7 +101,27 @@ export class World {
         gr = mix(gr, dirt * (1.0 - 0.16*rut), rd);
         diffuseColor.rgb = gr * (1.0 - 0.28*uWet);`,
     });
+    this.roadBase = mask.filter((_, k) => k % 3 === 0);
     const m = this.ground = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = true; this.scene.add(m);
+  }
+  // a játékos útjai: a csempék közepét összekötő sávok; negatív = rajta vagyunk, soft: még készül
+  builtRoad(x, z) {
+    const s = this.sim, ti = toTile(x), tj = toTile(z); let d = 9, soft = false;
+    for (let j = tj - 1; j <= tj + 1; j++) for (let i = ti - 1; i <= ti + 1; i++) {
+      if (!inMap(i, j)) continue; const c = s.grid[idx(i, j)], wip = c === 'utalap'; if (!wip && !s.roads.has(idx(i, j))) continue;
+      const cx = tileX(i), cz = tileX(j); let q = Math.hypot(x - cx, z - cz);
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!['ut', 'utalap'].includes(s.cell(i + a, j + b)) && inMap(i + a, j + b)) continue; const t = clamp((x - cx) * a + (z - cz) * b, 0, 0.6); q = Math.min(q, Math.hypot(x - cx - a * t, z - cz - b * t)); }
+      if (q - 0.37 < d) { d = q - 0.37; soft = wip; }
+    }
+    return { d, soft };
+  }
+  paintRoads() {
+    const a = this.ground.geometry.attributes.aMask, n = N * 4 + 1;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, x = i / 4 - HALF, z = j / 4 - HALF, r = this.builtRoad(clamp(x, -HALF + 0.01, HALF - 0.01), clamp(z, -HALF + 0.01, HALF - 0.01));
+      a.array[k * 3] = r.d > 1 ? this.roadBase[k] : Math.max(this.roadBase[k], (1 - smooth(-0.1, 0.16, r.d + (noise(x * 1.7, z * 1.7) - 0.5) * 0.12)) * (r.soft ? 0.5 : 1));
+    }
+    a.needsUpdate = true;
   }
   skirt() {
     const rows = 22, bot = -2.25, pos = [], colr = [], index = [], c = new THREE.Color();
@@ -214,7 +235,8 @@ export class World {
     const per = this.q.grass;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const c = this.sim.grid[idx(i, j)], open = c === null || c === 'domb' || c === 'viz' || c === 'ut' || c?.type === 'fa';
-      for (let q = 0; q < per; q++) { const n = idx(i, j) * per + q, m = this.tuftM[n]; this.tufts.setMatrixAt(n, open && m ? m : ZERO); }
+      const road = c === 'utalap' || this.sim.roads.has(idx(i, j));
+      for (let q = 0; q < per; q++) { const n = idx(i, j) * per + q, m = this.tuftM[n]; this.tufts.setMatrixAt(n, m && (open || road) && !(road && this.builtRoad(m.elements[12], m.elements[14]).d < 0.1) ? m : ZERO); }
     }
     this.tufts.instanceMatrix.needsUpdate = true;
   }
@@ -245,11 +267,27 @@ export class World {
     const g = building(b.type), x = b.i - HALF + b.w / 2, z = b.j - HALF + b.d / 2;
     let y = 0; if (b.type === 'malom') { y = 9; for (const [a, c] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) y = Math.min(y, height(x + a, z + c)); y += 0.06; }
     g.position.set(x, y, z); this.scene.add(g); this.buildings.set(b, g); this.dirtyGrass = true;
-    if (!quiet) { g.userData.pop = 0; g.scale.setScalar(0.01); }
+    if (b.left) this.scaffold(b, g); else if (!quiet) { g.userData.pop = 0; g.scale.setScalar(0.01); }
+  }
+  // építkezés: a ház alulról fölfelé készül el, körülötte állvány és faanyag
+  scaffold(b, g) {
+    g.updateMatrixWorld(true); const h = new THREE.Box3().setFromObject(g).max.y, plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), k = new Kit(), W = b.w / 2 - 0.12, D = b.d / 2 - 0.12, H = Math.min(1.7, Math.max(0.7, h * 0.8)); reseed(b.i * 31 + b.j * 7 + 3);
+    g.traverse(o => { if (!o.isMesh) return; const m = o.material.clone(); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; m.clippingPlanes = [plane]; m.clipShadows = true; m.side = THREE.DoubleSide; o.userData.done = o.material; o.material = m; });
+    const nx = Math.max(1, Math.round(b.w / 1.4)), nz = Math.max(1, Math.round(b.d / 1.4));
+    for (let a = 0; a <= nx; a++) for (const s of [-1, 1]) k.rod([-W + 2 * W * a / nx, 0, s * D], [-W + 2 * W * a / nx, H, s * D], 0.022, '#c7a36c', { vary: 0.1 });
+    for (let a = 1; a < nz; a++) for (const s of [-1, 1]) k.rod([s * W, 0, -D + 2 * D * a / nz], [s * W, H, -D + 2 * D * a / nz], 0.022, '#c7a36c', { vary: 0.1 });
+    for (const y of [0.45, 0.92, 1.4]) if (y < H) { for (const s of [-1, 1]) { k.box(2 * W + 0.12, 0.025, 0.16, '#b98f5a', 0, y, s * D, { vary: 0.12 }); k.box(0.16, 0.025, 2 * D + 0.12, '#b98f5a', s * W, y, 0, { vary: 0.12 }); } }
+    k.rod([-W + 0.1, 0, D + 0.1], [-W + 0.35, H, D + 0.02], 0.014, '#8a6242'); k.rod([-W + 0.24, 0, D + 0.1], [-W + 0.49, H, D + 0.02], 0.014, '#8a6242'); for (let i = 1; i < H * 7; i++) { const t = i / (H * 7); k.rod([-W + 0.1 + 0.25 * t, H * t, D + 0.1 - 0.08 * t], [-W + 0.24 + 0.25 * t, H * t, D + 0.1 - 0.08 * t], 0.01, '#8a6242', { seg: 4 }); }
+    for (let i = 0; i < 6; i++) k.box(0.75, 0.05, 0.1, '#cfa771', W * 0.45 + (i % 2) * 0.05, 0.03 + (i / 3 | 0) * 0.055, D * 0.55 + (i % 3) * 0.12, { vary: 0.14 }); k.add(new THREE.ConeGeometry(0.24, 0.2, 10), '#d9c08c', { p: [-W * 0.4, 0.1, D * 0.6] });
+    const s = mesh(k.build()); s.position.copy(g.position); this.scene.add(s); g.userData.site = { b, plane, h, s, base: g.position.y };
+  }
+  finish(b) {
+    const g = this.buildings.get(b), q = g?.userData.site; if (!q) return; this.scene.remove(q.s); q.s.traverse(o => o.geometry?.dispose()); delete g.userData.site;
+    g.traverse(o => { if (o.userData.done) { o.material.dispose(); o.material = o.userData.done; delete o.userData.done; } }); g.userData.pop = 0.35;
   }
   dropBuilding(b) {
     if (b.type === 'fa') { this.dirtyTrees = true; return; }
-    const g = this.buildings.get(b); if (g) { this.scene.remove(g); this.buildings.delete(b); } this.dirtyGrass = true;
+    const g = this.buildings.get(b); if (g) { if (g.userData.site) this.scene.remove(g.userData.site.s); this.scene.remove(g); this.buildings.delete(b); } this.dirtyGrass = true;
   }
 
   // --- táblák -------------------------------------------------------------
@@ -386,6 +424,7 @@ export class World {
     this.rain.visible = this.rainAmt > 0.02; this.rain.material.uniforms.uA.value = this.rainAmt; this.snow.visible = this.snowAmt > 0.02; this.snow.material.uniforms.uA.value = this.snowAmt; this.snow.material.uniforms.uPx.value = innerHeight / Math.tan(cam.fov * Math.PI / 360);
 
     for (const g of this.buildings.values()) {
+      const q = g.userData.site; if (q) { const p = 1 - q.b.left / (BUILDINGS[q.b.type].days || 1); q.plane.constant = q.base + 0.06 + (q.h - q.base) * clamp(p * 1.03, 0, 1); if (simDt > 0 && Math.random() < dt * 3) fx.spawn('por', q.b.i - HALF + Math.random() * q.b.w, q.plane.constant, q.b.j - HALF + Math.random() * q.b.d, 0, 0.1, 0, 0.8); }
       g.userData.anim?.(U.uTime.value, dt, U.uWind.value, this.sim.season);
       if (g.userData.pop !== undefined) { const p = g.userData.pop = g.userData.pop + dt * 2.2; const e = p >= 1 ? 1 : 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2; g.scale.set(1, Math.max(0.01, e), 1).multiplyScalar(Math.min(1, 0.6 + p * 0.4)); if (p >= 1) { g.scale.setScalar(1); delete g.userData.pop; } }
     }
@@ -393,6 +432,7 @@ export class World {
     this.fieldT -= dt; if (this.fieldT <= 0) { this.fieldT = 0.3; for (const f of this.sim.fields) if (f.stage === 'no') this.syncField(f); this.dirtySoil = true; }
     if (this.dirtySoil) { this.syncSoil(); this.dirtySoil = false; }
     if (this.dirtyTrees) { this.refreshTrees(); this.dirtyTrees = false; }
+    if (this.dirtyRoad) { this.paintRoads(); this.dirtyRoad = false; }
     if (this.dirtyGrass) { this.refreshGrass(); this.dirtyGrass = false; }
     if (this.sim.season !== 3 && simDt > 0) for (const f of this.sim.fields) if (f.irrig && f.pumpOn && f.moist < 73) for (const h of this.fv.get(f)?.heads || []) if (Math.random() < dt * 26) { const a = U.uTime.value * 2.4 + h[0], v = 0.7 + Math.random() * 0.7; fx.spawn('viz', h[0], h[1], h[2], Math.cos(a) * v, 1.5, Math.sin(a) * v); }
   }

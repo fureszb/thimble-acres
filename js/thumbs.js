@@ -33,6 +33,7 @@ export async function makeThumbs(r, tick) {
   for (const id in CROPS) jobs.push(() => shot(id, crop(id), 0.5, 0.36, id === 'tok' || id === 'krumpli' ? 0.95 : 0.9));
   for (const id in goods) jobs.push(() => { reseed(5); const k = new Kit(); goods[id](k); shot(id, mesh(k.build()), 0.35, 0.4); });
   for (const id in BUILDINGS) jobs.push(() => { if (id === 'fa') { reseed(400); shot(id, new THREE.Mesh(treeGeo.akac(), matTree), 0.5, 0.2); } else shot('b_' + id, building(id), 0.55, 0.42, 0.86); });
+  jobs.push(() => { reseed(7); const k = new Kit(); k.box(2.4, 0.1, 1.5, '#86ab4c', 0, 0, 0); k.box(2.4, 0.03, 0.62, '#b08a5c', 0, 0.09, 0); for (const z of [-0.16, 0.16]) k.box(2.4, 0.012, 0.09, '#8f6d47', 0, 0.115, z); for (let i = 0; i < 26; i++) k.blob(0.03, '#cbb18a', (i / 26 - 0.5) * 2.3, 0.12, (i % 2 ? 1 : -1) * (0.27 + (i % 5) * 0.012), { det: 1 }); shot('b_ut', mesh(k.build()), 0.75, 0.5, 0.86); });
   for (const id in MACHINES) jobs.push(() => shot('m_' + id, vehicle(id), 0.75, 0.32, 0.9));
   for (let i = 0; i < jobs.length; i++) { jobs[i](); if (i % 4 === 3) { tick(i / jobs.length); await new Promise(f => setTimeout(f, 0)); } }
   out.b_fa = out.fa; r.setClearColor(old, oa); a.dispose(); b.dispose();

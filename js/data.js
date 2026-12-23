@@ -24,15 +24,16 @@ export const GOODS = { ...CROPS, ...PRODUCTS };
 // mennyi helyet foglal egy egység a raktárban
 export const BULK = { tojas: 0.05, tej: 0.1, gyapju: 0.3, mez: 0.3 };
 
+// days: ennyi napig épül
 export const BUILDINGS = {
-  tyuk:    { w: 3, d: 3, cost: 38000,  upkeep: 60,  animal: 'tyuk',  count: 6, out: { tojas: 14 },   feed: 1 },
-  juh:     { w: 4, d: 3, cost: 72000,  upkeep: 90,  animal: 'juh',   count: 5, out: { gyapju: 2.4 }, feed: 1.5 },
-  tehen:   { w: 4, d: 4, cost: 130000, upkeep: 160, animal: 'tehen', count: 4, out: { tej: 17 },     feed: 3 },
-  mehes:   { w: 2, d: 1, cost: 24000,  upkeep: 20,  range: 6, out: { mez: 0.9 }, bee: true },
-  silo:    { w: 2, d: 2, cost: 45000,  upkeep: 40,  storage: 250 },
-  szelkut: { w: 1, d: 1, cost: 36000, upkeep: 20,  pump: true },
+  tyuk:    { w: 3, d: 3, cost: 38000,  days: 2, upkeep: 60,  animal: 'tyuk',  count: 6, out: { tojas: 14 },   feed: 1 },
+  juh:     { w: 4, d: 3, cost: 72000,  days: 3, upkeep: 90,  animal: 'juh',   count: 5, out: { gyapju: 2.4 }, feed: 1.5 },
+  tehen:   { w: 4, d: 4, cost: 130000, days: 4, upkeep: 160, animal: 'tehen', count: 4, out: { tej: 17 },     feed: 3 },
+  mehes:   { w: 2, d: 1, cost: 24000,  days: 1, upkeep: 20,  range: 6, out: { mez: 0.9 }, bee: true },
+  silo:    { w: 2, d: 2, cost: 45000,  days: 3, upkeep: 40,  storage: 250 },
+  szelkut: { w: 1, d: 1, cost: 36000,  days: 2, upkeep: 20,  pump: true },
   fa:      { w: 1, d: 1, cost: 1500,   upkeep: 0,   deco: true },
-  golya:   { w: 1, d: 1, cost: 9000,   upkeep: 0,   deco: true },
+  golya:   { w: 1, d: 1, cost: 9000,   days: 1, upkeep: 0,   deco: true },
   bala:    { w: 1, d: 1, cost: 800,    upkeep: 0,   deco: true },
   viragos: { w: 1, d: 1, cost: 1200,   upkeep: 0,   deco: true },
 };
@@ -45,11 +46,17 @@ export const FIXED = {
 };
 
 export const MACHINES = {
-  traktor: { cost: 110000, max: 3, upkeep: 110, speed: 2.1, does: 'sow' },
-  kombajn: { cost: 170000, max: 2, upkeep: 170, speed: 1.9, does: 'harvest' },
+  traktor: { cost: 110000, max: 3, upkeep: 110, speed: 2.1, does: 'sow',     thirst: 1,   service: 2600 },
+  kombajn: { cost: 170000, max: 2, upkeep: 170, speed: 1.9, does: 'harvest', thirst: 1.5, service: 3900 },
 };
 
-export const COST = { fieldTile: 900, irrigTile: 1100, irrigDay: 26, fuelTile: 35, clearTree: 700, feedPrice: 1.25 };
+export const COST = { fieldTile: 900, irrigTile: 1100, irrigDay: 26, clearTree: 700, feedPrice: 1.25, roadTile: 600, farmDay: 600, landTile: 6, fuel: 24 };
+// a gépek haladása: az úton teljes tempó, a füvön csak döcögnek, sárban még lassabban
+export const GROUND = { off: 0.24, mud: 0.68, work: 0.72 };
+// egy csempényi út fogyasztása (liter) és kopása
+export const RUN = { road: { fuel: 0.5, wear: 0.15 }, off: { fuel: 1.4, wear: 0.55 }, work: { fuel: 1.6, wear: 0.25 } };
+export const BREAK = { base: 0.0009, grace: 9, cost: [0.035, 0.075], days: 2, fast: 1.7 };   // esély csempénként, türelmi napok, a javítás ára a gép árához képest
+export const ROAD_PACE = 12;              // ennyi csempe út készül el naponta
 export const FIELD_MIN = 2, FIELD_MAX = 9;
 export const BASE_STORAGE = 300;
 export const LOAN = { step: 50000, max: 400000, daily: 0.0025 };
@@ -79,7 +86,7 @@ export const GOALS = [
   { id: 'rendel',  reward: 12000, check: s => s.stats.orders >= 1 },
   { id: 'seta',    reward: 6000,  check: s => s.stats.pets >= 1 },
   { id: 'ontozes', reward: 12000, check: s => s.fields.some(f => f.irrig) },
-  { id: 'allat',   reward: 25000, check: s => new Set(s.buildings.map(b => b.type).filter(t => ['tyuk', 'juh', 'tehen'].includes(t))).size >= 2 },
+  { id: 'allat',   reward: 25000, check: s => new Set(s.buildings.filter(b => !b.left).map(b => b.type).filter(t => ['tyuk', 'juh', 'tehen'].includes(t))).size >= 2 },
   { id: 'fajta',   reward: 30000, check: s => s.stats.kinds.length >= 5 },
   { id: 'vagyon',  reward: 50000, check: s => s.money >= 500000 && s.loan === 0 },
 ];

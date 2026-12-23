@@ -50,14 +50,14 @@ export default {
     eladas: { text: 'Adj el 30 000 Ft értékű árut', hint: 'A Piac gombnál látod, minek mennyi az ára.' },
     ujtabla: { text: 'Szántass fel egy új táblát', hint: 'Szántó eszköz: húzz téglalapot a fűre.' },
     rendel: { text: 'Teljesíts egy megrendelést', hint: 'A megrendelők a piacinál jobb árat adnak.' },
-    seta: { text: 'Simogass meg egy állatot', hint: 'Válts Séta kamerára, és menj be a tyúkudvarba.' },
+    seta: { text: 'Simogass meg egy állatot', hint: 'Kattints a pulira, vagy Séta kamerával menj be a tyúkudvarba.' },
     ontozes: { text: 'Szerelj öntözőt egy táblára', hint: 'A tábla ablakában találod.' },
     allat: { text: 'Tarts legalább kétféle állatot', hint: 'Építs juhhodályt vagy tehénistállót.' },
     fajta: { text: 'Takaríts be ötféle terményt', hint: 'Mindegyiknek más évszak és vízigény kell.' },
     vagyon: { text: 'Gyűjts 500 000 Ft-ot adósság nélkül', hint: 'A Bank gombnál törlesztheted a hitelt.' },
   },
   // a kulcsok a mentésben is szereplő tételnevek
-  ledger: { 'Öntözés': 'Öntözés', 'Fenntartás': 'Fenntartás', 'Gépek': 'Gépek', 'Kamat': 'Kamat', 'Takarmány': 'Takarmány', 'Eladás': 'Eladás', 'Megrendelés': 'Megrendelés', 'Beruházás': 'Beruházás', 'Vetés': 'Vetés', 'Visszabontás': 'Visszabontás', 'Jutalom': 'Jutalom' },
+  ledger: { 'Öntözés': 'Öntözés', 'Fenntartás': 'Fenntartás', 'Gépek': 'Gépek', 'Kamat': 'Kamat', 'Takarmány': 'Takarmány', 'Eladás': 'Eladás', 'Megrendelés': 'Megrendelés', 'Beruházás': 'Beruházás', 'Vetés': 'Vetés', 'Visszabontás': 'Visszabontás', 'Jutalom': 'Jutalom', 'Üzemanyag': 'Üzemanyag', 'Javítás': 'Javítás' },
 
   // a szimuláció üzenetei
   msg: {
@@ -74,7 +74,8 @@ export default {
     cantSow: name => `${name} most nem vethető.`,
     full: 'Tele a magtár, a kombájn vár. Adj el terményt.',
     harvested: (q, k) => `Betakarítva: ${qty(q, k)}`,
-    noFit: 'Ide nem fér el.',
+    noFit: 'Ide nem fér el.', roadThere: 'Itt már van út.',
+    built: name => `Elkészült: ${low(name)}`, broke: name => `Lerobbant: ${low(name)}. A Gépek gombnál megjavíttathatod.`, repaired: name => `Megjavítva: ${low(name)}`, serviced: name => `Szervizelve: ${low(name)}`,
   },
 
   // a kezelőfelület
@@ -105,8 +106,11 @@ export default {
 
     openMachines: 'Gépek megnyitása', animals: 'Állatok', mood: 'Kedvük', moodGreat: 'Remek, 15%-kal többet adnak', moodGood: 'Jó. Simogasd meg őket séta közben!',
     upkeep: 'Napi fenntartás', demolish: back => `Visszabontás, +${back}`,
-    build: 'Építés', decor: 'Dísz',
-    machines: 'Gépek', machineStates: { all: 'Parkol', haza: 'Hazatart', uton: 'Úton a táblához', munka: 'Dolgozik', var: 'Vár: tele a magtár' },
+    build: 'Építés', decor: 'Dísz', buildDays: n => `${n} nap alatt készül el`, buildLeft: n => `Épül, még ${num(n)} nap.`, progress: 'Készültség', cancelBuild: back => `Építkezés leállítása, +${back}`, cancelBuildText: back => `Az építkezés leáll, ${back} összeget kapsz vissza.`,
+    road: 'Út', perTile: cost => `${cost} / csempe`, roadInfo: 'Úton a gépek négyszer gyorsabbak, és harmadannyi üzemanyag is elég nekik.', roadHelp: cost => `Húzz vonalat a fűre. Csempénként ${cost}.`,
+    condition: 'Állapot', readyIn: n => `Kész: ${num(n)} nap múlva`, repair: (days, cost) => `Javítás: ${days} nap, ${cost}`, repairFast: (days, cost) => `Sürgős: ${days} nap, ${cost}`, service: cost => `Szerviz, ${cost}`, wearHint: 'A kopott gép gyakrabban robban le. A füvön járás koptatja a leggyorsabban: építs utat a táblákhoz!',
+    fixedCost: 'Napi állandó költség', fixedCostHint: 'Tanya, föld, gépek, állatok, kamat. Az üzemanyag, a takarmány és a javítás ezen felül van.',
+    machines: 'Gépek', machineStates: { all: 'Parkol', haza: 'Hazatart', uton: 'Úton a táblához', munka: 'Dolgozik', var: 'Vár: tele a magtár', rossz: 'Lerobbant', javit: 'Javítják', szerviz: 'Szervizben' },
     tapMachine: 'Koppints egy gépre, és a kamera vele tart.', noRoom: 'Nincs több hely', owned: (n, max) => `${n} / ${max} darab`,
 
     market: 'Piac', granary: 'Magtár', spark: (n, up) => `Az elmúlt ${n} nap ára, most ${up ? 'emelkedik' : 'csökken'}`,
@@ -136,17 +140,17 @@ export default {
     removeFieldQ: 'Megszünteted a táblát?', removeFieldText: 'A rajta lévő növény is elvész, és a befektetett pénz nem jár vissza.', removeFieldYes: 'Megszüntetés',
     demolishQ: name => `${name}: visszabontás?`, demolishText: back => `Az ár felét, ${back} összeget kapod vissza.`, demolishYes: 'Visszabontás',
     newGameQ: 'Új játékot kezdesz?', newGameText: 'A mostani tanyád mentése elvész.', cancel: 'Mégse',
-    marks: { tele: 'Tele a magtár', sarlo: 'Aratható', csepp: 'Szomjazik', mag: 'Vethető' },
+    marks: { tele: 'Tele a magtár', sarlo: 'Aratható', csepp: 'Szomjazik', mag: 'Vethető', epul: 'Épül', csavar: 'Lerobbant' },
 
     goalDone: (text, reward) => `Cél teljesítve: ${text}. Jutalom: ${reward}`,
     brokeQ: 'Üres a kassza', brokeText: 'A bank egyszer átütemezi a tartozásodat: nullázza a mínuszt, és ad 60 000 Ft-ot, de mindez a hiteledet növeli.', accept: 'Elfogadom',
     overQ: 'Csődbe ment a tanya', overText: (year, season, n) => `${year}. év, ${low(season)}. ${n} betakarítás után a gazdaság megszűnt. Legközelebb kevesebb hitellel?`,
 
-    fieldHelp: cost => `Húzz téglalapot a fűre. Csempénként ${cost}.`, removeHelp: cost => `Koppints fára, táblára vagy épületre. Favágás: ${cost}.`,
+    fieldHelp: cost => `Húzz téglalapot a fűre. Csempénként ${cost}.`, removeHelp: cost => `Koppints fára, útra, táblára vagy épületre. Favágás: ${cost}.`,
     placeTouch: name => `${name}: húzd a helyére, aztán tedd le.`, placeMouse: name => `${name}: kattints a helyére.`,
     place: 'Lerakás', done: 'Kész', noFit: 'Ide nem fér el', dragRect: 'Tartsd nyomva, és húzz egy téglalapot.', fixedThing: 'Ez a tanya része, nem bontható.',
     followHint: name => `${name}. A gomb újabb megnyomása a következő gépre vált.`,
-    walkHint: 'W A S D: séta, Shift: futás, húzás: körülnézés, F: művelet',
+    walkHint: 'W A S D: séta, Shift: futás, húzás: körülnézés, F G R: műveletek',
     pet: { tyuk: 'Tyúk simogatása', juh: 'Juh simogatása', tehen: 'Tehén simogatása', puli: 'Kutya simogatása' },
     ride: name => `Felülök: ${low(name)}`, manageField: 'Tábla kezelése', books: 'Bemegyek a pénzügyekhez',
   },

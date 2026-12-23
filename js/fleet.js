@@ -8,9 +8,9 @@ function findPath(sim, from, to) {
   const cost = (i, j) => {
     const c = sim.cell(i, j);
     if (c === 'ut') return 1;
-    if (c === null) return 1.5;
-    if (c && c.tiles) return 3;
-    return idx(i, j) === goal || idx(i, j) === start ? 2 : 1e6;
+    if (c === null || c === 'utalap') return 4;
+    if (c && c.tiles) return 5;
+    return idx(i, j) === goal || idx(i, j) === start ? 4 : 1e6;
   };
   const g = new Float64Array(N * N).fill(Infinity), came = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N);
   g[start] = 0;
@@ -124,6 +124,7 @@ export class Fleet {
   }
   step(m, dt) {
     const sim = this.sim, M = MACHINES[m.type];
+    if (m.broken || m.fix) { m.v = 0; m.work = false; return; }
     if (m.state === 'all' || m.state === 'haza') {
       const f = sim.fields.filter(f => f.job === M.does && !f.busy).sort((a, b) => this.dist(m, a) - this.dist(m, b))[0];
       if (f) {
@@ -136,8 +137,8 @@ export class Fleet {
     if (m.state === 'all') { m.v = 0; m.work = false; return; }
     if (m.field && !sim.fields.includes(m.field)) { m.field = null; this.home(m); return; }
 
-    const slow = m.state === 'munka' ? 0.72 : 1;
-    let step = M.speed * slow * dt;
+    m.pace = (m.pace ?? 1) + (sim.pace(m) - (m.pace ?? 1)) * Math.min(1, dt * 5);      // az út szélén lelassít
+    let step = M.speed * m.pace * dt;
     m.waiting = false;
     if (m.state === 'munka') {
       const mk = m.track.marks;
@@ -146,7 +147,7 @@ export class Fleet {
         m.mark++;
       }
     }
-    m.s += step; m.v = dt > 0 ? step / dt : 0;
+    m.s += step; m.v = dt > 0 ? step / dt : 0; if (step > 0) sim.drove(m, step);
     const p = m.track.at(m.s), a = m.track.at(m.s - 0.22), b = m.track.at(m.s + 0.22);
     m.x = p[0]; m.z = p[1];
     const want = Math.atan2(b[0] - a[0], b[1] - a[1]);

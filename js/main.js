@@ -44,7 +44,7 @@ class Game {
   async init(hot) {
     onLang(() => { this.ui?.relabel(); this.world?.nameplate(); });
     const r = this.r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.92; r.info.autoReset = true;
+    r.localClippingEnabled = true; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.92; r.info.autoReset = true;
     progress(0.1); await breathe();
     this.thumbs = await makeThumbs(r, p => progress(0.1 + p * 0.4));
     try { await Promise.race([document.fonts.load('74px "Paytone One"', 'Tenyérnyi Thimble'), new Promise(f => setTimeout(f, 1500))]); } catch {}
@@ -74,6 +74,8 @@ class Game {
       .on('reaped', ({ f, qty }) => this.ui.float(`+${L.amount(qty, f.crop)}`, tileX(f.i + f.w / 2 - 0.5), 0.9, tileX(f.j + f.d / 2 - 0.5)))
       .on('product', ({ b, good, qty }) => { if (this.rig.mode !== 'film' && !this.rig.intro) this.ui.float(`+${L.qty(qty, good)}`, b.i - HALF + b.w / 2, 1.1, b.j - HALF + b.d / 2); })
       .on('buildingNew', ({ b, quiet }) => { if (!quiet) { this.sound.play('build'); this.fx.burst('por', b.i - HALF + b.w / 2, 0.1, b.j - HALF + b.d / 2, 18, 1.2); } })
+      .on('buildingDone', b => { this.sound.play('goal'); this.fx.burst('por', b.i - HALF + b.w / 2, 0.2, b.j - HALF + b.d / 2, 26, 1.8); })
+      .on('broken', m => { this.sound.play('broken'); this.fx.burst('korom', m.x, 0.5, m.z, 14, 0.5); })
       .on('goal', g => { this.sound.play('goal'); this.ui.toast({ text: L.ui.goalDone(g.text, ft(g.reward)), kind: 'jo' }); this.ui.goal(); })
       .on('weather', w => { if (w === 'vihar') this.cut({ x: 0, y: 1, z: 1, pitch: 0.3, dist: 30, yaw: this.rig.goal.yaw + 0.5, fov: 30 }); })
       .on('season', k => { if (k === 3 || k === 0) this.cut({ x: -0.8, y: 0.6, z: -1, pitch: 0.24, dist: 11, yaw: 0.5, fov: 30 }); })
@@ -114,7 +116,7 @@ class Game {
     if (this.ghost) { this.scene.remove(this.ghost); this.ghost = null; } this.tool = t; this.tiles.count = 0; $('cimke').hidden = true; if (t) { if (this.rig.mode !== 'szabad') this.camera('szabad'); this.sel = null; this.ui.open(null); } else this.ui.open(this.ui.panel?.k || null, this.ui.panel?.o);
     if (t?.kind === 'build') { this.ghost = building(t.type === 'fa' ? 'viragos' : t.type); this.ghost.traverse(o => { if (o.isMesh) { o.castShadow = false; o.material = matGhostOk; } }); this.ghost.visible = false; this.scene.add(this.ghost); }
     const s = $('segito'); s.hidden = !t; if (!t) return;
-    const U = L.ui, text = t.kind === 'field' ? U.fieldHelp(ft(COST.fieldTile)) : t.kind === 'bont' ? U.removeHelp(ft(COST.clearTree)) : U[touch ? 'placeTouch' : 'placeMouse'](BUILDINGS[t.type].name);
+    const U = L.ui, text = t.kind === 'field' ? U.fieldHelp(ft(COST.fieldTile)) : t.kind === 'ut' ? U.roadHelp(ft(COST.roadTile)) : t.kind === 'bont' ? U.removeHelp(ft(COST.clearTree)) : U[touch ? 'placeTouch' : 'placeMouse'](BUILDINGS[t.type].name);
     s.innerHTML = `<span>${text}</span>${t.kind === 'build' && touch ? `<button class="gomb" id="letesz">${U.place}</button>` : ''}<button class="gomb m" id="megse">${t.kind === 'build' ? U.cancel : U.done}</button>`; $('megse').onclick = () => this.setTool(null); if ($('letesz')) $('letesz').onclick = () => this.placeGhost(); this.ui.tools(t.kind === 'field' ? 'szant' : t.kind === 'bont' ? 'bont' : 'epit');
     if (t.kind === 'build' && touch) this.moveGhost(innerWidth / 2, innerHeight / 2);
   }
@@ -126,7 +128,8 @@ class Game {
   showTiles(list) { const M = new THREE.Matrix4(), ok = new THREE.Color('#bfe0ff'), bad = new THREE.Color('#ff5a45'); list.forEach(([i, j, good], n) => { this.tiles.setMatrixAt(n, M.makeTranslation(tileX(i), 0.075, tileX(j))); this.tiles.setColorAt(n, good ? ok : bad); }); this.tiles.count = list.length; this.tiles.instanceMatrix.needsUpdate = true; this.tiles.instanceColor.needsUpdate = true; }
   label(t, x, y, bad) { const e = $('cimke'); e.hidden = !t; if (!t) return; e.textContent = t; e.className = bad ? 'baj' : ''; e.style.transform = `translate(${clamp(x + 16, 8, innerWidth - e.offsetWidth - 8)}px,${clamp(y - 46, 8, innerHeight - 50)}px)`; }
   rect() { const [a, b] = [this.tool.a, this.tool.b], cl = (p, q) => clamp(q, p - FIELD_MAX + 1, p + FIELD_MAX - 1), x = cl(a[0], b[0]), z = cl(a[1], b[1]); return [Math.min(a[0], x), Math.min(a[1], z), Math.abs(a[0] - x) + 1, Math.abs(a[1] - z) + 1]; }
-  drawRect(x, y) { const [i, j, w, d] = this.rect(), l = []; for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) l.push([i + a, j + b, this.sim.isFree(i + a, j + b)]); this.showTiles(l); const c = this.sim.checkField(i, j, w, d); this.label(c.ok ? `${w}×${d}, ${ft(c.cost)}` : c.why, x, y, !c.ok || c.cost > this.sim.money); }
+  drawRect(x, y) { const [i, j, w, d] = this.rect(), l = []; for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) l.push([i + a, j + b, this.sim.open(i + a, j + b)]); this.showTiles(l); const c = this.sim.checkField(i, j, w, d); this.label(c.ok ? `${w}×${d}, ${ft(c.cost)}` : c.why, x, y, !c.ok || c.cost > this.sim.money); }
+  drawRoad(x, y) { const p = this.sim.roadPath(this.tool.a, this.tool.b), c = this.sim.checkRoad(p); this.showTiles(p.map(([i, j]) => [i, j, ['ut', 'utalap'].includes(this.sim.cell(i, j)) || this.sim.open(i, j)])); this.label(c.ok ? ft(c.cost) : c.why, x, y, !c.ok || c.cost > this.sim.money); return p; }
   moveGhost(x, y) {
     const p = this.ground(x, y), B = BUILDINGS[this.tool.type]; if (!p) return; const i = clamp(Math.round(p.x + HALF - B.w / 2), 0, 28 - B.w), j = clamp(Math.round(p.z + HALF - B.d / 2), 0, 28 - B.d), ok = this.sim.checkBuilding(this.tool.type, i, j), l = [];
     this.tool.at = [i, j]; this.ghost.visible = true; this.ghost.position.set(i - HALF + B.w / 2, 0.02, j - HALF + B.d / 2); this.ghost.traverse(o => { if (o.isMesh) o.material = ok ? matGhostOk : matGhostBad; }); for (let b = 0; b < B.d; b++) for (let a = 0; a < B.w; a++) l.push([i + a, j + b, this.sim.isFree(i + a, j + b)]); this.showTiles(l); if (!touch) this.label(ok ? ft(B.cost) : L.ui.noFit, x, y, !ok);
@@ -137,11 +140,11 @@ class Game {
     return {
       clear: (c, d, dist) => { const r = this.ray2 ||= new THREE.Raycaster(); r.set(new THREE.Vector3(c.x, c.y, c.z), new THREE.Vector3(...d)); r.far = dist; let m = dist; for (const g of this.world.buildings.values()) { if (Math.hypot(g.position.x - c.x, g.position.z - c.z) > 7) continue; const h = r.intersectObject(g, true)[0]; if (h) m = Math.min(m, h.distance * 0.88); } return Math.max(0.55, m); },
       ground: (x, y) => this.ground(x, y), mode: m => this.onMode(m), shots: () => this.shots(), wake: () => { if (this.rig.mode === 'film') this.camera('szabad'); },
-      toolDown: (x, y) => { const t = this.tool; if (t?.kind === 'field') { const p = this.ground(x, y); if (!p) return false; t.a = t.b = [toTile(p.x), toTile(p.z)]; this.drawRect(x, y); return true; } if (t?.kind === 'build') { this.moveGhost(x, y); return true; } return false; },
-      toolMove: (x, y) => { const t = this.tool; if (!t) return; if (t.kind === 'field') { const p = this.ground(x, y); if (p) { t.b = [toTile(p.x), toTile(p.z)]; this.drawRect(x, y); } } else this.moveGhost(x, y); },
-      toolUp: () => { const t = this.tool; if (!t) return; if (t.kind === 'field') { const r = this.rect(); t.a = null; this.tiles.count = 0; this.label(); if (r[2] * r[3] > 1) { const f = this.sim.buildField(...r); if (f) { this.sound.play('build'); this.fx.burst('por', r[0] - HALF + r[2] / 2, 0.1, r[1] - HALF + r[3] / 2, 24, 1.6); this.setTool(null); this.select(f); } } else this.ui.toast({ text: L.ui.dragRect, kind: 'hir' }); } else if (!touch) this.placeGhost(); },
-      toolCancel: () => { if (this.tool?.kind === 'field') { this.tool.a = null; this.tiles.count = 0; this.label(); } },
-      hover: (x, y) => { if (touch) return; this.mouse = [x, y]; const t = this.tool; if (t?.kind === 'build') return this.moveGhost(x, y); if (t?.kind === 'field') { const p = this.ground(x, y); if (p) this.showTiles([[toTile(p.x), toTile(p.z), this.sim.isFree(toTile(p.x), toTile(p.z))]]); return; } this.hoverDirty = true; },
+      toolDown: (x, y) => { const t = this.tool; if (t?.kind === 'field') { const p = this.ground(x, y); if (!p) return false; t.a = t.b = [toTile(p.x), toTile(p.z)]; this.drawRect(x, y); return true; } if (t?.kind === 'ut') { const p = this.ground(x, y); if (!p) return false; t.a = t.b = [toTile(p.x), toTile(p.z)]; this.drawRoad(x, y); return true; } if (t?.kind === 'build') { this.moveGhost(x, y); return true; } return false; },
+      toolMove: (x, y) => { const t = this.tool; if (!t) return; if (t.kind === 'field') { const p = this.ground(x, y); if (p) { t.b = [toTile(p.x), toTile(p.z)]; this.drawRect(x, y); } } else if (t.kind === 'ut') { const p = this.ground(x, y); if (p && t.a) { t.b = [clamp(toTile(p.x), 0, 27), clamp(toTile(p.z), 0, 27)]; this.drawRoad(x, y); } } else this.moveGhost(x, y); },
+      toolUp: () => { const t = this.tool; if (!t) return; if (t.kind === 'field') { const r = this.rect(); t.a = null; this.tiles.count = 0; this.label(); if (r[2] * r[3] > 1) { const f = this.sim.buildField(...r); if (f) { this.sound.play('build'); this.fx.burst('por', r[0] - HALF + r[2] / 2, 0.1, r[1] - HALF + r[3] / 2, 24, 1.6); this.setTool(null); this.select(f); } } else this.ui.toast({ text: L.ui.dragRect, kind: 'hir' }); } else if (t.kind === 'ut') { if (!t.a) return; const p = this.sim.roadPath(t.a, t.b); t.a = null; this.tiles.count = 0; this.label(); if (this.sim.buildRoad(p)) this.sound.play('build'); } else if (!touch) this.placeGhost(); },
+      toolCancel: () => { if (['field', 'ut'].includes(this.tool?.kind)) { this.tool.a = null; this.tiles.count = 0; this.label(); } },
+      hover: (x, y) => { if (touch) return; this.mouse = [x, y]; const t = this.tool; if (t?.kind === 'build') return this.moveGhost(x, y); if (t?.kind === 'field' || t?.kind === 'ut') { const p = this.ground(x, y); if (p) this.showTiles([[toTile(p.x), toTile(p.z), this.sim.open(toTile(p.x), toTile(p.z))]]); return; } this.hoverDirty = true; },
       click: (x, y) => this.click(x, y),
     };
   }
@@ -154,9 +157,16 @@ class Game {
     let best = null; for (const [b, g] of this.world.buildings) { const h = this.ray.intersectObject(g, true)[0]; if (h && (!best || h.distance < best.d)) best = { d: h.distance, b }; } if (best) return best; if (!p) return {};
     const i = toTile(p.x), j = toTile(p.z), f = this.sim.fieldAt(i, j), b = this.sim.buildingAt(i, j); return f ? { f } : b ? { b } : {};
   }
+  // a kutya bármelyik nézetből megsimogatható, a többi állat séta közben
+  pickAnimal(x, y) {
+    this.ground(x, y); const r = this.ray.ray, far = d => Math.max(0.3, d * 0.011), at = (o, h) => { const v = new THREE.Vector3(o.x, (o.y || 0) + h, o.z); return r.distanceToPoint(v) < far(v.distanceTo(r.origin)); }, L = this.life, f = L.f, close = a => Math.hypot(a.x - f.x, a.z - f.z) < 2.4;
+    if (at(L.dog, 0.14)) return { kind: 'pet', a: L.dog, species: 'puli' };
+    if (this.rig.mode === 'seta') for (const k of ['tyuk', 'juh', 'tehen']) for (const a of L.herd[k].list) if (close(a) && at(a, k === 'tyuk' ? 0.12 : 0.3)) return { kind: 'pet', a, b: a.b, species: k };
+    return null;
+  }
   click(x, y) {
-    if (this.rig.intro || this.rig.mode === 'film') return; const h = this.pick(x, y);
-    if (this.tool?.kind === 'bont') { if (h.b?.type === 'fa') { if (this.sim.removeBuilding(h.b)) { this.sound.play('build'); this.fx.burst('por', tileX(h.b.i), 0.3, tileX(h.b.j), 10); } } else if (h.f || (h.b && !h.b.fixed)) { this.setTool(null); this.select(h.f || h.b); } else if (h.b) this.ui.toast({ text: L.ui.fixedThing, kind: 'hir' }); return; }
+    if (this.rig.intro || this.rig.mode === 'film') return; const pet = !this.tool && this.pickAnimal(x, y); if (pet) return this.interact(pet); const h = this.pick(x, y);
+    if (this.tool?.kind === 'bont') { if (h.b?.type === 'fa') { if (this.sim.removeBuilding(h.b)) { this.sound.play('build'); this.fx.burst('por', tileX(h.b.i), 0.3, tileX(h.b.j), 10); } } else if (h.f || (h.b && !h.b.fixed)) { this.setTool(null); this.select(h.f || h.b); } else if (h.b) this.ui.toast({ text: L.ui.fixedThing, kind: 'hir' }); else { const p = this.ground(x, y); if (p && this.sim.removeRoad(toTile(p.x), toTile(p.z))) this.sound.play('build'); } return; }
     if (this.rig.mode === 'seta') return; if (h.m) return this.follow(h.m); if (h.f || (h.b && h.b.type !== 'fa')) this.select(h.f || h.b); else if (this.ui.panel) this.ui.open(null);
   }
   select(o) { this.sound.play('click'); this.ui.open(o.tiles ? 'tabla' : 'epulet', o); if (this.rig.mode === 'szabad') this.rig.focusOn(o.i - HALF + o.w / 2 + (innerWidth > 820 ? 1.6 : 0), o.j - HALF + o.d / 2 + (innerWidth > 820 ? 0 : 3), 24); }
@@ -166,7 +176,7 @@ class Game {
   camera(m) { if (this.rig.intro) return; this.sound.play('click'); if (m !== 'szabad' && this.tool) this.setTool(null); if (m === 'gep') { const list = this.sim.machines; if (this.rig.mode === 'gep') this.target = list[(list.indexOf(this.target) + 1) % list.length]; else this.target = list.find(q => q.state !== 'all') || list[0]; } if (m === 'seta' || m === 'film') this.ui.open(null); this.rig.setMode(m); if (m === 'gep') this.ui.toast({ text: L.ui.followHint(MACHINES[this.target.type].name), kind: 'hir' }); }
   follow(m) { if (!m) return; if (this.tool) this.setTool(null); this.ui.open(null); this.target = m; this.rig.setMode('gep'); }
   onMode(m) {
-    this.ui?.mode(m); document.body.classList.toggle('filmes', m === 'film'); document.body.classList.toggle('setal', m === 'seta'); $('film').hidden = m !== 'film'; $('bot').hidden = $('futas').hidden = !(m === 'seta' && touch); this.life.walking = m === 'seta'; $('muvelet').hidden = true;
+    this.ui?.mode(m); document.body.classList.toggle('filmes', m === 'film'); document.body.classList.toggle('setal', m === 'seta'); $('film').hidden = m !== 'film'; $('bot').hidden = $('futas').hidden = !(m === 'seta' && touch); this.life.walking = m === 'seta'; $('muveletek').hidden = true;
     if (m === 'seta') { this.rig.goal.yaw = this.life.f.h + Math.PI; if (!touch) this.ui.toast({ text: L.ui.walkHint, kind: 'hir' }); }
   }
   cut(a) { if (!this.opt.vagas || !this.playing || this.ui.panel || this.tool || (this.lastCut && performance.now() - this.lastCut < 80000)) return; if (this.rig.playEvent({ a, dur: 6.5 })) this.lastCut = performance.now(); }
@@ -184,19 +194,20 @@ class Game {
     addEventListener('keydown', e => {
       if (e.target.closest?.('input,textarea,select') || $('ablak').open || !this.playing || e.metaKey || e.ctrlKey) return; const k = e.code; if (this.rig.mode === 'film' && k !== 'KeyH') { this.camera('szabad'); return; }
       if (k === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.setSpeed(this.speed ? 0 : this.lastSpeed || 1); } else if (k === 'Escape') { if (this.tool) this.setTool(null); else if (this.ui.panel) this.ui.open(null); else if (this.rig.mode !== 'szabad') this.camera('szabad'); }
-      else if (k === 'KeyH') document.body.classList.toggle('rejt'); else if (k === 'KeyF' && this.near) this.interact(); else if (/^Digit[1-4]$/.test(k)) this.camera(MODES[+k[5] - 1]); if (k.startsWith('Arrow')) e.preventDefault();
+      else if (k === 'KeyH') document.body.classList.toggle('rejt'); else if (['KeyF', 'KeyG', 'KeyR'].includes(k) && this.near) this.interact(this.near[['KeyF', 'KeyG', 'KeyR'].indexOf(k)]); else if (/^Digit[1-4]$/.test(k)) this.camera(MODES[+k[5] - 1]); if (k.startsWith('Arrow')) e.preventDefault();
     });
     const b = $('bot'), kn = b.firstChild, mv = e => { const r = b.getBoundingClientRect(), x = (e.clientX - r.left - 62) / 46, y = (e.clientY - r.top - 62) / 46, l = Math.max(1, Math.hypot(x, y)); this.rig.stick = [x / l, y / l]; kn.style.transform = `translate(${x / l * 38}px,${y / l * 38}px)`; }, end = () => { this.rig.stick = [0, 0]; kn.style.transform = ''; };
-    b.onpointerdown = e => { b.setPointerCapture(e.pointerId); mv(e); }; b.onpointermove = e => { if (b.hasPointerCapture(e.pointerId)) mv(e); }; b.onpointerup = b.onpointercancel = end; $('futas').onclick = () => { this.run = !this.run; $('futas').setAttribute('aria-pressed', this.run); }; $('muvelet').onclick = () => this.interact();
+    b.onpointerdown = e => { b.setPointerCapture(e.pointerId); mv(e); }; b.onpointermove = e => { if (b.hasPointerCapture(e.pointerId)) mv(e); }; b.onpointerup = b.onpointercancel = end; $('futas').onclick = () => { this.run = !this.run; $('futas').setAttribute('aria-pressed', this.run); }; $('muveletek').onclick = e => { const b = e.target.closest('button'); if (b) this.interact(this.near?.[+b.dataset.n]); };
     window.claude?.hot?.snapshot(() => ({ sim: this.sim.save(), playing: this.playing }));
   }
-  interact() {
-    const n = this.near; if (!n) return; if (n.kind === 'pet') { this.life.doPet(n); this.sim.pet(n.b); this.sound.play(n.species); } else if (n.kind === 'gep') this.follow(n.m); else if (n.kind === 'tabla') this.ui.open('tabla', n.f); else this.ui.open('bank');
+  interact(n = this.near?.[0]) {
+    if (!n) return; if (n.kind === 'pet') { this.life.doPet(n); this.sim.pet(n.b); this.sound.play(n.species); } else if (n.kind === 'gep') this.follow(n.m); else if (n.kind === 'tabla') this.ui.open('tabla', n.f); else this.ui.open('bank');
   }
+  actionName(n, U) { return n.kind === 'pet' ? U.pet[n.species] : n.kind === 'gep' ? U.ride(MACHINES[n.m.type].name) : n.kind === 'tabla' ? U.manageField : U.books; }
   walkInput() {
     const K = this.rig.keys, [sx, sy] = this.rig.stick, x = (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0) + sx, z = (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0) - (K.has('KeyW') || K.has('ArrowUp') ? 1 : 0) + sy; this.life.input = [x, z, this.rig.goal.yaw, this.run || K.has('ShiftLeft') || K.has('ShiftRight')];
     const f = this.life.f; if (this.rig.idle > 1 && f.v > 0.4 && z < 0.5) { const d = Math.atan2(Math.sin(f.h + Math.PI - this.rig.goal.yaw), Math.cos(f.h + Math.PI - this.rig.goal.yaw)); this.rig.goal.yaw += d * 0.016 * (x ? 0.6 : 1.2); }
-    this.near = this.life.nearby(); const n = this.near, b = $('muvelet'), U = L.ui, t = !n || this.ui.panel ? '' : (n.kind === 'pet' ? U.pet[n.species] : n.kind === 'gep' ? U.ride(MACHINES[n.m.type].name) : n.kind === 'tabla' ? U.manageField : U.books) + (touch ? '' : ' (F)'); b.hidden = !t; if (t && b.textContent !== t) b.textContent = t;
+    this.near = this.life.nearby(); const U = L.ui, box = $('muveletek'), h = this.ui.panel ? '' : this.near.map((n, i) => `<button data-n="${i}" ${i ? '' : 'id="muvelet"'}>${this.actionName(n, U)}${touch ? '' : `<kbd>${'FGR'[i]}</kbd>`}</button>`).join(''); box.hidden = !h; if (h !== this.nearH) box.innerHTML = this.nearH = h;
   }
 
   // --- képkockák ----------------------------------------------------------
@@ -216,7 +227,7 @@ class Game {
     if (this.rig.mode === 'gep' && !s.machines.includes(this.target)) this.target = s.machines[0];
     this.life.update(dt, dt * run); this.rig.update(dt, { machine: this.target, farmer: { x: this.life.f.x, y: this.life.f.y, z: this.life.f.z } }); this.cam.updateMatrixWorld();
     if (this.playing && this.opt.vagas && this.rig.mode === 'szabad' && this.rig.idle > 75 && !this.ui.panel && !this.tool && this.speed) { this.rig.setMode('film'); }
-    this.world.update(dt, dt * run, this.cam, this.fx); this.fx.light.value = 1.05 - this.world.night * 0.72 - this.world.dark * 0.25; this.fx.update(dt); if (this.hoverDirty && !this.tool && !this.sel && this.mouse && this.rig.mode === 'szabad') { this.hoverDirty = false; const p = this.ground(...this.mouse), o = p && (s.fieldAt(toTile(p.x), toTile(p.z)) || s.buildingAt(toTile(p.x), toTile(p.z))); this.outline(o && o.type !== 'fa' ? o : null); $('c').style.cursor = o && o.type !== 'fa' ? 'pointer' : ''; } else if (this.rig.mode !== 'szabad' && !this.sel) this.frameBox.visible = false;
+    this.world.update(dt, dt * run, this.cam, this.fx); this.fx.light.value = 1.05 - this.world.night * 0.72 - this.world.dark * 0.25; this.fx.update(dt); if (this.hoverDirty && !this.tool && !this.sel && this.mouse && this.rig.mode === 'szabad') { this.hoverDirty = false; const pup = this.pickAnimal(...this.mouse), p = !pup && this.ground(...this.mouse), o = p && (s.fieldAt(toTile(p.x), toTile(p.z)) || s.buildingAt(toTile(p.x), toTile(p.z))); this.outline(o && o.type !== 'fa' ? o : null); $('c').style.cursor = pup || (o && o.type !== 'fa') ? 'pointer' : ''; } else if (this.rig.mode !== 'szabad' && !this.sel) this.frameBox.visible = false;
     if (s.weather === 'vihar' && run && Math.random() < dt * 0.22) { this.world.flash = 1; this.rig.shake = 0.6; this.sound.play('thunder'); }
     const u = this.post.u, m = this.rig.mode; u.uFocus.value = this.rig.focus; u.uAper.value += (({ szabad: 2.1, gep: 1.1, seta: 0.75, film: 1.5 }[m]) - u.uAper.value) * Math.min(1, dt * 3); u.uNight.value = this.world.night; u.uBars.value += ((m === 'film' || this.rig.event ? 1 : 0) - u.uBars.value) * Math.min(1, dt * 4); u.uFade.value = this.rig.fade || 0;
     this.fno = (this.fno || 0) + 1; if (this.fno % this.q.sh === 0 || this.fno < 4) this.r.shadowMap.needsUpdate = true;

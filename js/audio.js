@@ -24,6 +24,8 @@ export class Sound {
       case 'click': this.tone(520, 0, 0.06, 0.08, 'triangle', 380); break;
       case 'coin': this.tone(988, 0, 0.12, 0.09, 'triangle'); this.tone(1319, 0.08, 0.35, 0.09, 'triangle'); break;
       case 'build': this.tone(160, 0, 0.16, 0.3, 'triangle', 80); this.hiss(0, 0.12, 0.25, 900); this.tone(240, 0.11, 0.14, 0.2, 'triangle', 120); break;
+      case 'broken': this.hiss(0, 0.5, 0.5, 500); for (let i = 0; i < 4; i++) this.tone(120 - i * 14, i * 0.13, 0.1, 0.16, 'square', 60); break;
+      case 'hammer': this.tone(900, 0, 0.05, 0.05, 'triangle', 500); this.hiss(0, 0.05, 0.1, 1800); break;
       case 'goal': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.11, 0.5, 0.08, 'triangle')); break;
       case 'bad': this.tone(220, 0, 0.18, 0.12, 'triangle', 165); break;
       case 'ripe': this.tone(784, 0, 0.3, 0.06); this.tone(1175, 0.1, 0.4, 0.05); break;

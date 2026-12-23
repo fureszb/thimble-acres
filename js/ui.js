@@ -1,5 +1,5 @@
 // Kezelőfelület. A panelek szerkezete csak változáskor épül újra, az élő értékek helyben frissülnek.
-import { CROPS, GOODS, BUILDINGS, MACHINES, FIXED, SEASON_DAYS, COST, LOAN, GOALS } from './data.js';
+import { CROPS, GOODS, BUILDINGS, MACHINES, FIXED, SEASON_DAYS, COST, LOAN, GOALS, BREAK } from './data.js';
 import { L, LANGS, ft, setLang } from './i18n.js';
 import { MODES } from './camera.js';
 
@@ -14,6 +14,7 @@ const ICON = {
   film: '<path d="M3 8h18v12H3zM3 8l2-4h16l-2 4M8 4 6 8M13 4l-2 4M18 4l-2 4"/>', seta: '<circle cx="13" cy="4.500" r="2"/><path d="M9 21l3-6-2-3 1-4 4 2 3 1M12 15l3 2 1 4M11 8 7 10v3"/>',
   hang: '<path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>', nema: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>', menu: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/><circle cx="10" cy="12" r="2"/>',
   zar: '<path d="M6 6l12 12M18 6 6 18"/>', sarlo: '<path d="M5 21l5-7M10 14c-1-2 0-3 2-3 5 0 7-3 6-8 4 6 2 13-5 13-1 0-2-1-3-2z"/>', csepp: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>', mag: '<path d="M12 21v-9M12 12c0-5 3-7 8-7 0 5-3 7-8 7zM12 15c0-4-3-6-7-6 0 4 3 6 7 6z"/>', tele: '<path d="M4 20V9l8-5 8 5v11zM8 13h8M8 17h8"/>',
+  epul: '<path d="M4 20 13 11M10 5.500l3-2.500 8 7-2.500 3zM10 5.500l4 4"/>', csavar: '<path d="M14.500 6.500a4 4 0 0 1 5-3.500l-2.500 3 1 2 2.300.3 1.500-1.800a4 4 0 0 1-6 3.700L8 18a2.300 2.300 0 0 1-3.300-3.300l8-7.700"/>',
   cel: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>', all: '<path d="M8 5v14M16 5v14"/>', x1: '<path d="M8 5l10 7-10 7z"/>', x2: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>', x4: '<path d="M3 7l5 5-5 5zM9 7l5 5-5 5zM15 7l5 5-5 5z"/>',
   napos: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/>', hoseg: '<circle cx="12" cy="9" r="4"/><path d="M12 1.500V3M4.500 9H6M18 9h1.500M6.700 3.700l1 1M17.300 3.700l-1 1M4 17c2-2 3 2 5 0s3 2 5 0 3 2 6 0M4 21c2-2 3 2 5 0s3 2 5 0 3 2 6 0"/>',
   felhos: '<path d="M7 18a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1.500A3.300 3.300 0 0 1 17 18z"/>', eso: '<path d="M7 14a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1.500A3.300 3.300 0 0 1 17 14zM8 17l-1 4M13 17l-1 4M18 17l-1 4"/>', vihar: '<path d="M7 13a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1.500A3.300 3.300 0 0 1 17 13M13 11l-3 5h4l-3 6"/>', ho: '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/>',
@@ -110,17 +111,23 @@ export class UI {
     const s = this.sim, U = L.ui; if (!s.buildings.includes(b)) return null; const B = BUILDINGS[b.type];
     if (b.fixed) return { t: FIXED[b.type].name, h: `<p>${FIXED[b.type].info}</p>${b.type === 'gepszin' ? `<button class="gomb" id="ujgep" data-a="lap" data-v="gep">${U.openMachines}</button>` : ''}` };
     let h = `<div class="kartya" style="border:0;padding:0">${this.img('b_' + b.type).replace('<img', '<img style="height:130px"')}<p>${B.info}</p></div>`;
+    if (b.left) return { t: B.name, h: h + `<p class="halk" id="hatra"></p>${meter('ep', U.progress)}<button class="gomb m" id="bont" data-a="bont">${U.cancelBuild(ft(s.salvage(b)))}</button>`, m: { ep: [(1 - b.left / B.days) * 100] }, x: { hatra: U.buildLeft(Math.max(0.1, b.left)) } };
     if (B.animal) h += `<div class="adat"><span>${U.animals}</span><b>${B.count}</b></div><div class="adat"><span>${U.mood}</span><b>${b.happy > 0 ? U.moodGreat : U.moodGood}</b></div>`;
     if (B.upkeep) h += `<div class="adat"><span>${U.upkeep}</span><b>${ft(B.upkeep)}</b></div>`;
-    h += `<button class="gomb m" id="bont" data-a="bont">${U.demolish(ft(B.cost * 0.5))}</button>`; return { t: B.name, h };
+    h += `<button class="gomb m" id="bont" data-a="bont">${U.demolish(ft(s.salvage(b)))}</button>`; return { t: B.name, h };
   }
   p_epit() {
-    const s = this.sim, card = ([k, B]) => `<button class="kartya" id="b-${k}" data-a="epit" data-v="${k}" ${s.money < B.cost ? 'disabled' : ''}>${this.img('b_' + k)}<b>${B.name}</b><span class="ar">${ft(B.cost)}</span><small>${B.info}</small></button>`, E = Object.entries(BUILDINGS);
-    return { t: L.ui.build, h: `<div class="racs">${E.filter(e => !e[1].deco).map(card).join('')}</div><h3>${L.ui.decor}</h3><div class="racs">${E.filter(e => e[1].deco).map(card).join('')}</div>` };
+    const s = this.sim, card = ([k, B]) => `<button class="kartya" id="b-${k}" data-a="epit" data-v="${k}" ${s.money < B.cost ? 'disabled' : ''}>${this.img('b_' + k)}<b>${B.name}</b><span class="ar">${ft(B.cost)}</span><small>${B.info}</small>${B.days ? `<small>${U.buildDays(B.days)}</small>` : ''}</button>`, E = Object.entries(BUILDINGS), U = L.ui;
+    return { t: L.ui.build, h: `<div class="racs"><button class="kartya" id="b-ut" data-a="ut">${this.img('b_ut')}<b>${U.road}</b><span class="ar">${U.perTile(ft(COST.roadTile))}</span><small>${U.roadInfo}</small></button>${E.filter(e => !e[1].deco).map(card).join('')}</div><h3>${L.ui.decor}</h3><div class="racs">${E.filter(e => e[1].deco).map(card).join('')}</div>` };
   }
   p_gep() {
     const s = this.sim, U = L.ui, st = U.machineStates;
-    return { t: U.machines, h: `<div class="oszlop" style="gap:4px">${s.machines.map((m, i) => `<button class="adat" style="border:0;border-radius:12px;background:var(--halv);padding:11px 14px;align-items:center" id="g-${i}" data-a="kovet" data-v="${i}"><span>${MACHINES[m.type].name}</span><b>${st[m.waiting ? 'var' : m.state]}</b></button>`).join('')}</div><p class="halk">${U.tapMachine}</p><div class="racs">${Object.entries(MACHINES).map(([k, M]) => { const n = s.machines.filter(m => m.type === k).length, full = n >= M.max; return `<button class="kartya" id="vm-${k}" data-a="gepvesz" data-v="${k}" ${full || s.money < M.cost ? 'disabled' : ''}>${this.img('m_' + k)}<b>${M.name}</b><span class="ar">${full ? U.noRoom : ft(M.cost)}</span><small>${M.info}</small><small>${U.owned(n, M.max)}</small></button>`; }).join('')}</div>` };
+    const mm = {}, xx = {}, row = (m, i) => {
+      const M = MACHINES[m.type]; mm['g' + i] = [100 - m.wear, m.wear > 60]; if (m.fix) xx['gf' + i] = U.readyIn(Math.max(0.1, m.fix));
+      const act = m.fix ? `<p class="halk" id="gf${i}"></p>` : m.broken ? `<div class="ket"><button class="gomb m" id="jav-${i}" data-a="javit" data-v="${i}">${U.repair(BREAK.days, ft(s.repairCost(m)))}</button><button class="gomb" id="gyors-${i}" data-a="gyors" data-v="${i}">${U.repairFast(1, ft(s.repairCost(m, true)))}</button></div>` : m.wear > 12 ? `<button class="gomb m" id="szerv-${i}" data-a="szerviz" data-v="${i}" ${m.state === 'all' && s.money >= M.service ? '' : 'disabled'}>${U.service(ft(M.service))}</button>` : '';
+      return `<div class="gepsor ${m.broken && !m.fix ? 'baj' : ''}"><button class="adat" id="g-${i}" data-a="kovet" data-v="${i}"><span>${M.name}</span><b class="${m.broken && !m.fix ? 'baj-t' : ''}">${st[m.fix ? (m.broken ? 'javit' : 'szerviz') : m.broken ? 'rossz' : m.waiting ? 'var' : m.state]}</b></button>${meter('g' + i, U.condition)}${act}</div>`;
+    };
+    return { m: mm, x: xx, t: U.machines, h: `${s.machines.map(row).join('')}<p class="halk">${U.wearHint}</p><p class="halk">${U.tapMachine}</p><div class="racs">${Object.entries(MACHINES).map(([k, M]) => { const n = s.machines.filter(m => m.type === k).length, full = n >= M.max; return `<button class="kartya" id="vm-${k}" data-a="gepvesz" data-v="${k}" ${full || s.money < M.cost ? 'disabled' : ''}>${this.img('m_' + k)}<b>${M.name}</b><span class="ar">${full ? U.noRoom : ft(M.cost)}</span><small>${M.info}</small><small>${U.owned(n, M.max)}</small></button>`; }).join('')}</div>` };
   }
   p_piac() {
     const s = this.sim, U = L.ui, keys = Object.keys(GOODS).sort((a, b) => (s.stock[b] || 0) * s.price(b) - (s.stock[a] || 0) * s.price(a)), have = keys.filter(k => (s.stock[k] || 0) > 0), rest = keys.filter(k => !have.includes(k));
@@ -133,7 +140,7 @@ export class UI {
   }
   p_bank() {
     const s = this.sim, U = L.ui, e = Object.entries(s.ledger).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...e.map(x => Math.abs(x[1]))), sum = e.reduce((a, x) => a + x[1], 0);
-    return { t: U.bank, h: `<div class="adat" style="border:0;padding:0"><span>${U.loan}</span><b>${ft(s.loan)} / ${ft(LOAN.max)}</b></div><div class="adat"><span>${U.interest}</span><b>${ft(s.loan * LOAN.daily)}</b></div><div class="ket"><button class="gomb m" id="felvesz" data-a="felvesz" ${s.loan >= LOAN.max ? 'disabled' : ''}>${U.borrow(ft(LOAN.step))}</button><button class="gomb" id="torleszt" data-a="torleszt" ${!s.loan || s.money <= 0 ? 'disabled' : ''}>${U.repay(ft(Math.min(LOAN.step, s.loan, Math.max(0, s.money))))}</button></div><h3>${U.thisSeason((sum >= 0 ? '+' : '−') + ft(Math.abs(sum)))}</h3><div class="oszlop">${e.map(([k, v]) => `<div class="${v < 0 ? 'ki' : ''}">${L.ledger[k] ?? esc(k)}<i style="width:${Math.max(3, Math.abs(v) / mx * 100)}%"></i><b>${v > 0 ? '+' : '−'}${ft(Math.abs(v))}</b></div>`).join('') || '<p class="halk">${U.noMoves}</p>'}</div>` };
+    return { t: U.bank, h: `<div class="adat" style="border:0;padding:0"><span>${U.loan}</span><b>${ft(s.loan)} / ${ft(LOAN.max)}</b></div><div class="adat"><span>${U.interest}</span><b>${ft(s.loan * LOAN.daily)}</b></div><div class="adat"><span>${U.fixedCost}</span><b>${ft(s.dailyCost())}</b></div><p class="halk">${U.fixedCostHint}</p><div class="ket"><button class="gomb m" id="felvesz" data-a="felvesz" ${s.loan >= LOAN.max ? 'disabled' : ''}>${U.borrow(ft(LOAN.step))}</button><button class="gomb" id="torleszt" data-a="torleszt" ${!s.loan || s.money <= 0 ? 'disabled' : ''}>${U.repay(ft(Math.min(LOAN.step, s.loan, Math.max(0, s.money))))}</button></div><h3>${U.thisSeason((sum >= 0 ? '+' : '−') + ft(Math.abs(sum)))}</h3><div class="oszlop">${e.map(([k, v]) => `<div class="${v < 0 ? 'ki' : ''}">${L.ledger[k] ?? esc(k)}<i style="width:${Math.max(3, Math.abs(v) / mx * 100)}%"></i><b>${v > 0 ? '+' : '−'}${ft(Math.abs(v))}</b></div>`).join('') || '<p class="halk">${U.noMoves}</p>'}</div>` };
   }
   p_menu() {
     const o = { ...this.g.opt, nyelv: L.code }, U = L.ui, sw = (id, n) => `<button class="kapcs" id="o-${id}" role="switch" aria-checked="${!!o[id]}" data-a="opt" data-v="${id}">${n}</button>`, sel = (id, n, l) => `<label for="o-${id}">${n}<select id="o-${id}" data-a="sel-${id}">${Object.entries(l).map(([v, t]) => `<option value="${v}" ${o[id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -147,7 +154,8 @@ export class UI {
     ({
       vet: () => { if (s.orderSow(o, v)) this.toast({ text: U.sowStart(CROPS[v].name), kind: 'jo' }); }, arat: () => s.orderHarvest(o), auto: () => { o.auto = !o.auto; if (o.auto) s.orderHarvest(o); }, pumpa: () => o.pumpOn = !o.pumpOn, ontoz: () => s.installIrrig(o),
       szunt: () => this.ask(U.removeFieldQ, U.removeFieldText, U.removeFieldYes, () => s.removeField(o)),
-      bont: () => this.ask(U.demolishQ(BUILDINGS[o.type].name), U.demolishText(ft(BUILDINGS[o.type].cost * 0.5)), U.demolishYes, () => { s.removeBuilding(o); this.open(null); }),
+      ut: () => g.setTool({ kind: 'ut' }), javit: () => { if (s.repair(s.machines[+v])) g.sound.play('build'); }, gyors: () => { if (s.repair(s.machines[+v], true)) g.sound.play('build'); }, szerviz: () => { if (s.service(s.machines[+v])) g.sound.play('build'); },
+      bont: () => this.ask(U.demolishQ(BUILDINGS[o.type].name), o.left ? U.cancelBuildText(ft(s.salvage(o))) : U.demolishText(ft(s.salvage(o))), U.demolishYes, () => { s.removeBuilding(o); this.open(null); }),
       epit: () => g.setTool({ kind: 'build', type: v }), kovet: () => g.follow(s.machines[+v]), gepvesz: () => { if (s.buyMachine(v)) g.sound.play('build'); }, lap: () => this.open(v),
       elad: () => { const [k, q] = v.split(':'); s.sell(k, +q); }, teljesit: () => s.fulfil(+v), felvesz: () => s.borrow(), torleszt: () => s.repay(), opt: () => g.setOpt(v, !g.opt[v]), 'sel-nyelv': () => setLang(v), 'sel-napszak': () => g.setOpt('napszak', v), 'sel-grafika': () => g.setOpt('grafika', v),
       kodki: () => { const c = g.saveCode(); $('kod').value = c; $('kod').select(); navigator.clipboard?.writeText(c).then(() => this.toast({ text: U.codeCopied, kind: 'jo' }), () => this.toast({ text: U.codeSelected, kind: 'hir' })); },
@@ -164,14 +172,18 @@ export class UI {
   // --- pálya fölötti jelölők -----------------------------------------------
   float(text, x, y, z) { const e = document.createElement('span'); e.textContent = text; $('jelek').append(e); this.floats.push({ e, x, y, z, t: 0 }); }
   marks(proj, dt) {
-    const s = this.sim, show = this.g.rig.mode === 'szabad' || this.g.rig.mode === 'gep'; this.mk ||= new Map();
-    for (const f of s.fields) {
-      const kind = !show ? null : f.full ? 'tele' : f.stage === 'erett' ? 'sarlo' : f.stage === 'no' && f.moist < 14 && s.season !== 3 ? 'csepp' : ['ures', 'tarlo'].includes(f.stage) && !f.job && s.season !== 3 ? 'mag' : null; let m = this.mk.get(f);
-      if (!kind) { if (m) { m.e.remove(); this.mk.delete(f); } continue; }
-      if (!m || m.kind !== kind) { m?.e.remove(); const e = document.createElement('button'); e.innerHTML = ico(kind); e.className = kind === 'csepp' || kind === 'tele' ? 'baj' : kind === 'mag' ? 'ures' : ''; e.tabIndex = -1; e.title = L.ui.marks[kind]; e.onclick = () => this.g.select(f); $('jelek').append(e); this.mk.set(f, m = { e, kind }); }
-      const p = proj(f.i - 14 + f.w / 2, 0.75, f.j - 14 + f.d / 2); m.e.style.display = p ? '' : 'none'; if (p) m.e.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`;
+    const s = this.sim, want = new Map(), at = o => [o.i - 14 + o.w / 2, o.j - 14 + o.d / 2]; this.mk ||= new Map();
+    if (this.g.rig.mode === 'szabad' || this.g.rig.mode === 'gep') {
+      for (const f of s.fields) { const kind = f.full ? 'tele' : f.stage === 'erett' ? 'sarlo' : f.stage === 'no' && f.moist < 14 && s.season !== 3 ? 'csepp' : ['ures', 'tarlo'].includes(f.stage) && !f.job && s.season !== 3 ? 'mag' : null; if (kind) want.set(f, { kind, y: 0.75, at: at(f), go: () => this.g.select(f) }); }
+      for (const b of s.buildings) if (b.left) want.set(b, { kind: 'epul', y: 1.5, at: at(b), go: () => this.g.select(b), p: (1 - b.left / BUILDINGS[b.type].days) * 100 });
+      for (const m of s.machines) if (m.broken && !m.fix) want.set(m, { kind: 'csavar', y: 0.8, at: [m.x, m.z], go: () => this.open('gep') });
     }
-    for (const [f, m] of this.mk) if (!s.fields.includes(f)) { m.e.remove(); this.mk.delete(f); }
+    for (const [o, q] of want) {
+      let m = this.mk.get(o); if (!m || m.kind !== q.kind) { m?.e.remove(); const e = document.createElement('button'); e.innerHTML = ico(q.kind); e.className = { csepp: 'baj', tele: 'baj', csavar: 'baj', mag: 'ures', epul: 'epul' }[q.kind] || ''; e.tabIndex = -1; e.title = L.ui.marks[q.kind]; e.onclick = q.go; $('jelek').append(e); this.mk.set(o, m = { e, kind: q.kind }); }
+      if (q.p !== undefined && Math.round(q.p) !== m.p) { m.p = Math.round(q.p); m.e.style.setProperty('--p', `${m.p}%`); }
+      const p = proj(q.at[0], q.y, q.at[1]); m.e.style.display = p ? '' : 'none'; if (p) m.e.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`;
+    }
+    for (const [o, m] of this.mk) if (!want.has(o)) { m.e.remove(); this.mk.delete(o); }
     this.floats = this.floats.filter(q => { q.t += dt; if (q.t > 1.9) { q.e.remove(); return false; } const p = proj(q.x, q.y + q.t * 0.5, q.z); q.e.style.opacity = p ? Math.min(1, (1.9 - q.t) * 2) : 0; if (p) q.e.style.transform = `translate(calc(${p[0]}px - 50%),${p[1]}px)`; return true; });
   }
 }

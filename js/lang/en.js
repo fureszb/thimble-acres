@@ -51,13 +51,13 @@ export default {
     eladas: { text: 'Sell goods worth 30,000 Ft', hint: 'The Market button shows what everything is worth.' },
     ujtabla: { text: 'Plow a new field', hint: 'Plow tool: drag a rectangle on the grass.' },
     rendel: { text: 'Complete an order', hint: 'Customers pay more than the market does.' },
-    seta: { text: 'Pet an animal', hint: 'Switch to the Walk camera and step into the chicken yard.' },
+    seta: { text: 'Pet an animal', hint: 'Click the dog, or use the Walk camera to visit the chickens.' },
     ontozes: { text: 'Install irrigation on a field', hint: 'You will find it in the field window.' },
     allat: { text: 'Keep at least two kinds of animals', hint: 'Build a sheepfold or a cowshed.' },
     fajta: { text: 'Harvest five different crops', hint: 'Each one needs its own season and amount of water.' },
     vagyon: { text: 'Save up 500,000 Ft with no debt', hint: 'You can pay back your loan under the Bank button.' },
   },
-  ledger: { 'Öntözés': 'Irrigation', 'Fenntartás': 'Upkeep', 'Gépek': 'Machines', 'Kamat': 'Interest', 'Takarmány': 'Feed', 'Eladás': 'Sales', 'Megrendelés': 'Orders', 'Beruházás': 'Investments', 'Vetés': 'Sowing', 'Visszabontás': 'Demolition', 'Jutalom': 'Rewards' },
+  ledger: { 'Öntözés': 'Irrigation', 'Fenntartás': 'Upkeep', 'Gépek': 'Machines', 'Kamat': 'Interest', 'Takarmány': 'Feed', 'Eladás': 'Sales', 'Megrendelés': 'Orders', 'Beruházás': 'Investments', 'Vetés': 'Sowing', 'Visszabontás': 'Demolition', 'Jutalom': 'Rewards', 'Üzemanyag': 'Fuel', 'Javítás': 'Repairs' },
 
   msg: {
     ripe: (name, w, d) => `Ripe: ${low(name)} (${w}×${d} tiles)`,
@@ -73,7 +73,8 @@ export default {
     cantSow: name => `${name} can't be sown right now.`,
     full: 'The granary is full and the combine is waiting. Sell some crops.',
     harvested: (q, k) => `Harvested: ${qty(q, k)}`,
-    noFit: 'It doesn\'t fit here.',
+    noFit: 'It doesn\'t fit here.', roadThere: 'There is already a road here.',
+    built: name => `Finished: ${low(name)}`, broke: name => `Your ${low(name)} has broken down. Get it repaired under Machines.`, repaired: name => `Repaired: ${low(name)}`, serviced: name => `Serviced: ${low(name)}`,
   },
 
   ui: {
@@ -103,8 +104,11 @@ export default {
 
     openMachines: 'Open machines', animals: 'Animals', mood: 'Mood', moodGreat: 'Great, they give 15% more', moodGood: 'Good. Pet them on a walk!',
     upkeep: 'Daily upkeep', demolish: back => `Demolish, +${back}`,
-    build: 'Build', decor: 'Decoration',
-    machines: 'Machines', machineStates: { all: 'Parked', haza: 'Heading home', uton: 'On its way to a field', munka: 'Working', var: 'Waiting: granary full' },
+    build: 'Build', decor: 'Decoration', buildDays: n => `Takes ${n} ${s(n, 'day')} to build`, buildLeft: n => `Under construction, ${num(n)} ${s(n, 'day')} left.`, progress: 'Progress', cancelBuild: back => `Stop building, +${back}`, cancelBuildText: back => `Construction stops and you get ${back} back.`,
+    road: 'Road', perTile: cost => `${cost} per tile`, roadInfo: 'Machines are four times faster on roads and need a third of the fuel.', roadHelp: cost => `Drag a line on the grass. ${cost} per tile.`,
+    condition: 'Condition', readyIn: n => `Ready in ${num(n)} ${s(n, 'day')}`, repair: (days, cost) => `Repair: ${days} ${s(days, 'day')}, ${cost}`, repairFast: (days, cost) => `Rush: ${days} ${s(days, 'day')}, ${cost}`, service: cost => `Service, ${cost}`, wearHint: 'Worn machines break down more often. Driving on grass wears them out fastest, so build roads to your fields!',
+    fixedCost: 'Fixed costs per day', fixedCostHint: 'Farm, land, machines, animals and interest. Fuel, feed and repairs come on top.',
+    machines: 'Machines', machineStates: { all: 'Parked', haza: 'Heading home', uton: 'On its way to a field', munka: 'Working', var: 'Waiting: granary full', rossz: 'Broken down', javit: 'Being repaired', szerviz: 'Being serviced' },
     tapMachine: 'Tap a machine and the camera will follow it.', noRoom: 'No more room', owned: (n, max) => `${n} of ${max} owned`,
 
     market: 'Market', granary: 'Granary', spark: (n, up) => `Price over the last ${n} days, now ${up ? 'rising' : 'falling'}`,
@@ -134,17 +138,17 @@ export default {
     removeFieldQ: 'Remove this field?', removeFieldText: 'The crop on it is lost too, and you don\'t get your money back.', removeFieldYes: 'Remove',
     demolishQ: name => `Demolish: ${low(name)}?`, demolishText: back => `You get half the price back: ${back}.`, demolishYes: 'Demolish',
     newGameQ: 'Start a new game?', newGameText: 'The save of your current farm will be lost.', cancel: 'Cancel',
-    marks: { tele: 'Granary full', sarlo: 'Ready to harvest', csepp: 'Thirsty', mag: 'Ready to sow' },
+    marks: { tele: 'Granary full', sarlo: 'Ready to harvest', csepp: 'Thirsty', mag: 'Ready to sow', epul: 'Under construction', csavar: 'Broken down' },
 
     goalDone: (text, reward) => `Goal reached: ${low(text[0]) + text.slice(1)}. Reward: ${reward}`,
     brokeQ: 'You are out of money', brokeText: 'The bank will reschedule your debt once: it clears your negative balance and gives you 60,000 Ft, but all of it is added to your loan.', accept: 'Accept',
     overQ: 'The farm went bankrupt', overText: (year, season, n) => `Year ${year}, ${low(season)}. The farm closed after ${n} ${s(n, 'harvest')}. A smaller loan next time?`,
 
-    fieldHelp: cost => `Drag a rectangle on the grass. ${cost} per tile.`, removeHelp: cost => `Tap a tree, a field or a building. Felling a tree: ${cost}.`,
+    fieldHelp: cost => `Drag a rectangle on the grass. ${cost} per tile.`, removeHelp: cost => `Tap a tree, a road, a field or a building. Felling a tree: ${cost}.`,
     placeTouch: name => `${name}: drag it into place, then put it down.`, placeMouse: name => `${name}: click where you want it.`,
     place: 'Put down', done: 'Done', noFit: 'It doesn\'t fit here', dragRect: 'Hold and drag a rectangle.', fixedThing: 'This is part of the farm and can\'t be removed.',
     followHint: name => `${name}. Press the button again for the next machine.`,
-    walkHint: 'W A S D: walk, Shift: run, drag: look around, F: action',
+    walkHint: 'W A S D: walk, Shift: run, drag: look around, F G R: actions',
     pet: { tyuk: 'Pet the chicken', juh: 'Pet the sheep', tehen: 'Pet the cow', puli: 'Pet the dog' },
     ride: name => `Ride the ${low(name)}`, manageField: 'Manage this field', books: 'Go in and do the books',
   },
