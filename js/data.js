@@ -1,0 +1,90 @@
+// A játék összes hangolható adata egy helyen. A nevek és leírások a js/lang fájlokban vannak.
+import { L } from './i18n.js';
+
+export const DAY_SEC = 8;                 // egy játéknap másodpercben, 1× sebességnél
+export const SEASON_DAYS = 12;
+
+// sow: vethető évszakok, grow: növekedési szorzó évszakonként
+export const CROPS = {
+  buza:       { seed: 350,  days: 12, yield: 4, price: 420,  water: 0.75, sow: [0, 2],    grow: [1, 1, 0.8, 0.2],  hardy: true,  color: '#e0b13c' },
+  kukorica:   { seed: 480,  days: 13, yield: 5, price: 430,  water: 1.05, sow: [0, 1],    grow: [1, 1.05, 0.7, 0], color: '#f2c22e' },
+  napraforgo: { seed: 420,  days: 12, yield: 3, price: 760,  water: 0.85, sow: [0, 1],    grow: [1, 1.1, 0.6, 0],  bee: true, color: '#f6a81c' },
+  krumpli:    { seed: 520,  days: 9,  yield: 6, price: 340,  water: 1.0,  sow: [0, 1, 2], grow: [1, 0.9, 0.95, 0], color: '#b98a55' },
+  tok:        { seed: 450,  days: 13, yield: 4, price: 540,  water: 1.0,  sow: [0, 1],    grow: [0.9, 1, 1, 0],    bee: true, color: '#ee7a22' },
+  paprika:    { seed: 900,  days: 12, yield: 5, price: 760,  water: 1.5,  sow: [0, 1],    grow: [0.85, 1.15, 0.5, 0], bee: true, color: '#d8281e' },
+  levendula:  { seed: 1500, days: 13, yield: 2, price: 1250, water: 0.5,  sow: [0, 2],    grow: [1, 1, 0.5, 0],    hardy: true, bee: true, regrow: 0.35, color: '#8a63c9' },
+};
+export const PRODUCTS = {
+  tojas:  { price: 95,   color: '#f3dfc4' },
+  tej:    { price: 240,  color: '#f7f7f2' },
+  gyapju: { price: 900,  color: '#e9e2d2' },
+  mez:    { price: 1450, color: '#eaa21a' },
+};
+export const GOODS = { ...CROPS, ...PRODUCTS };
+// mennyi helyet foglal egy egység a raktárban
+export const BULK = { tojas: 0.05, tej: 0.1, gyapju: 0.3, mez: 0.3 };
+
+export const BUILDINGS = {
+  tyuk:    { w: 3, d: 3, cost: 38000,  upkeep: 60,  animal: 'tyuk',  count: 6, out: { tojas: 14 },   feed: 1 },
+  juh:     { w: 4, d: 3, cost: 72000,  upkeep: 90,  animal: 'juh',   count: 5, out: { gyapju: 2.4 }, feed: 1.5 },
+  tehen:   { w: 4, d: 4, cost: 130000, upkeep: 160, animal: 'tehen', count: 4, out: { tej: 17 },     feed: 3 },
+  mehes:   { w: 2, d: 1, cost: 24000,  upkeep: 20,  range: 6, out: { mez: 0.9 }, bee: true },
+  silo:    { w: 2, d: 2, cost: 45000,  upkeep: 40,  storage: 250 },
+  szelkut: { w: 1, d: 1, cost: 36000, upkeep: 20,  pump: true },
+  fa:      { w: 1, d: 1, cost: 1500,   upkeep: 0,   deco: true },
+  golya:   { w: 1, d: 1, cost: 9000,   upkeep: 0,   deco: true },
+  bala:    { w: 1, d: 1, cost: 800,    upkeep: 0,   deco: true },
+  viragos: { w: 1, d: 1, cost: 1200,   upkeep: 0,   deco: true },
+};
+// előre elhelyezett, nem bontható
+export const FIXED = {
+  haz:    { w: 3, d: 2 },
+  gepszin:{ w: 5, d: 2 },
+  gemes:  { w: 1, d: 1 },
+  malom:  { w: 2, d: 2 },
+};
+
+export const MACHINES = {
+  traktor: { cost: 110000, max: 3, upkeep: 110, speed: 2.1, does: 'sow' },
+  kombajn: { cost: 170000, max: 2, upkeep: 170, speed: 1.9, does: 'harvest' },
+};
+
+export const COST = { fieldTile: 900, irrigTile: 1100, irrigDay: 26, fuelTile: 35, clearTree: 700, feedPrice: 1.25 };
+export const FIELD_MIN = 2, FIELD_MAX = 9;
+export const BASE_STORAGE = 300;
+export const LOAN = { step: 50000, max: 400000, daily: 0.0025 };
+export const START_MONEY = 120000;
+
+export const WEATHER = {
+  napos:  { evap: 1.15, rain: 0 },
+  felhos: { evap: 0.75, rain: 0 },
+  eso:    { evap: 0.2,  rain: 30 },
+  vihar:  { evap: 0.2,  rain: 42 },
+  hoseg:  { evap: 1.9,  rain: 0 },
+  ho:     { evap: 0.2,  rain: 5 },
+};
+export const WEATHER_ODDS = [
+  { napos: 40, felhos: 25, eso: 30, vihar: 5 },
+  { napos: 42, hoseg: 20, felhos: 14, eso: 14, vihar: 10 },
+  { napos: 30, felhos: 32, eso: 33, vihar: 5 },
+  { napos: 25, felhos: 33, ho: 42 },
+];
+export const EVAP = [7, 12, 6, 2];
+
+export const GOALS = [
+  { id: 'vetes',   reward: 5000,  check: s => s.stats.sown >= 1 },
+  { id: 'aratas',  reward: 8000,  check: s => s.stats.harvests >= 1 },
+  { id: 'eladas',  reward: 8000,  check: s => s.stats.sales >= 30000 },
+  { id: 'ujtabla', reward: 8000,  check: s => s.stats.fieldsMade >= 1 },
+  { id: 'rendel',  reward: 12000, check: s => s.stats.orders >= 1 },
+  { id: 'seta',    reward: 6000,  check: s => s.stats.pets >= 1 },
+  { id: 'ontozes', reward: 12000, check: s => s.fields.some(f => f.irrig) },
+  { id: 'allat',   reward: 25000, check: s => new Set(s.buildings.map(b => b.type).filter(t => ['tyuk', 'juh', 'tehen'].includes(t))).size >= 2 },
+  { id: 'fajta',   reward: 30000, check: s => s.stats.kinds.length >= 5 },
+  { id: 'vagyon',  reward: 50000, check: s => s.money >= 500000 && s.loan === 0 },
+];
+
+// a nevek mindig az éppen választott nyelven olvashatók: CROPS.buza.name, BUILDINGS.tyuk.info, GOALS[0].text
+const texts = (table, pick, ...keys) => { for (const k in table) for (const key of keys) Object.defineProperty(table[k], key, { get: () => pick()[table[k].id || k][key] }); };
+texts(GOODS, () => L.goods, 'name', 'note'); texts(BUILDINGS, () => L.buildings, 'name', 'info'); texts(FIXED, () => L.fixed, 'name', 'info');
+texts(MACHINES, () => L.machines, 'name', 'info'); texts(GOALS, () => L.goals, 'text', 'hint');

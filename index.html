@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thimble Acres · Tenyérnyi Tanya</title>
+<meta name="description" content="Thimble Acres (Tenyérnyi Tanya) is a 3D farm management game played in the browser, in English and Hungarian. The farm is a miniature diorama on a wooden plinth: the player ploughs fields, sows and harvests crops, keeps animals, sells on a changing market and plans around seasons and weather. It has a free camera, a machine-follow camera, a cinematic camera and a walk mode.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,500;6..12,700;6..12,800&family=Paytone+One&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body class="cim">
+<canvas id="c" data-ta="canvas"></canvas>
+<div id="jelek" aria-hidden="true"></div>
+
+<section id="cimlap">
+  <div id="nyelvek" role="group" aria-label="Nyelv / Language"><button data-lang="hu" lang="hu">Magyar</button><button data-lang="en" lang="en">English</button></div>
+  <h1 data-t="title">Thimble Acres</h1>
+  <p data-t="tagline"></p>
+  <div class="sor"><button id="folytat" class="fo" data-t="continue" hidden></button><button id="ujjatek" class="fo" data-t="loading" disabled></button></div>
+  <div id="toltes"><i></i></div>
+</section>
+
+<header id="bal">
+  <div class="tabla">
+    <div class="penz"><b id="penz"></b><span id="valtozas"></span></div>
+    <div class="datum"><span id="datum"></span><i id="napsav"><u></u></i></div>
+    <div class="ido" id="ido"></div>
+  </div>
+  <button id="cel" class="cel"></button>
+</header>
+
+<nav id="jobb">
+  <div class="szeg" id="kamerak" role="group" data-ta="cameraGroup"></div>
+  <div class="kis"><button id="hang" data-ta="soundToggle"></button><button id="menu" data-ta="settings"></button></div>
+</nav>
+
+<div id="uzenetek" role="status" aria-live="polite"></div>
+
+<aside id="panel" hidden><div class="fej"><h2 id="pcim"></h2><button id="pzar" data-ta="close"></button></div><div id="ptest"></div></aside>
+
+<footer id="also">
+  <div class="seb" id="seb" role="group" data-ta="speedGroup"></div>
+  <div class="eszk" id="eszk"></div>
+</footer>
+
+<div id="segito" hidden></div>
+<div id="cimke" hidden></div>
+<div id="bot" hidden><i></i></div>
+<button id="muvelet" hidden></button>
+<button id="futas" data-t="run" hidden></button>
+<div id="film" data-t="filmBack" hidden></div>
+
+<dialog id="ablak"></dialog>
+<script type="module" src="js/i18n.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

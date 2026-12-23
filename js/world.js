@@ -1,0 +1,400 @@
+// A makett maga: domborzat, metszett földrétegek, víz, fű, fák, táblák, felhők, csapadék, fények.
+import * as THREE from 'three';
+import { L } from './i18n.js';
+import { N, HALF, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, streamInfo } from './map.js';
+import { CROPS } from './data.js';
+import { T_RAW, T_SOWN, T_CUT } from './sim.js';
+import { Kit, U, mesh, patch, std, matProp, matTree, matCrop, matGrass, matGlow, depthTree, depthCrop, reseed, rnd } from './kit.js';
+import { building, treeGeo, cropGeo, CROP_GRID } from './models.js';
+
+const col = h => new THREE.Color(h);
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const compose = (x, y, z, ry, sx, sy = sx) => M4.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, ry), S.set(sx, sy, sx));
+
+// évszakok hangulata
+const LOOK = [
+  { bg: ['#fbe3d6', '#f3b7a6'], ga: '#8db653', gb: '#5f9442', la: '#94c84c', lb: '#5c9a3a', leaf: 0.92, bloom: 1, snow: 0 },
+  { bg: ['#ffe9bd', '#f7bd6c'], ga: '#a2ad50', gb: '#71903f', la: '#6fa83e', lb: '#3e7c34', leaf: 1, bloom: 0, snow: 0 },
+  { bg: ['#f8d3b2', '#d98a62'], ga: '#b6a54a', gb: '#8c8a3c', la: '#e0982f', lb: '#c4502a', leaf: 0.86, bloom: 0, snow: 0 },
+  { bg: ['#eceaf6', '#b9bfe0'], ga: '#a9a878', gb: '#8a9168', la: '#a5683a', lb: '#8a5a38', leaf: 0.0, bloom: 0, snow: 1 },
+];
+// napszakok: idő, magasság, irány, napfény színe és ereje, ég, talaj, környezeti fény, éjszaka mértéke
+const SKY = [
+  [0.00, 0.42, -1.15, '#ffd3a0', 2.7, '#dfeaff', '#b59a78', 1.15, 0],
+  [0.20, 0.86, -0.75, '#fff2dc', 3.3, '#e4f0ff', '#bba685', 1.3, 0],
+  [0.48, 0.92, 0.35, '#fff0d6', 3.3, '#e4f0ff', '#bba685', 1.3, 0],
+  [0.68, 0.46, 0.95, '#ffc98a', 3.0, '#ffe6d4', '#b58c6c', 1.15, 0],
+  [0.78, 0.24, 1.2, '#ff9a5c', 2.4, '#e9b9c4', '#8c6a68', 0.95, 0.45],
+  [0.84, 0.55, 0.6, '#8fa6ff', 0.95, '#6d7fc9', '#39406b', 0.75, 1],
+  [0.94, 0.55, -0.5, '#8fa6ff', 0.95, '#6d7fc9', '#39406b', 0.75, 1],
+  [1.00, 0.42, -1.15, '#ffd3a0', 2.7, '#dfeaff', '#b59a78', 1.15, 0],
+];
+
+export class World {
+  constructor(scene, sim, q) {
+    this.scene = scene; this.sim = sim; this.q = q;
+    this.tod = 0.1; this.todMode = 'auto'; this.night = 0; this.cloudy = 0; this.rainAmt = 0; this.snowAmt = 0; this.dark = 0;
+    this.look = { ...this.lookNow(), first: true };
+    this.lights(); this.backdrop(); this.terrain(); this.skirt(); this.water(); this.plinth(); this.bridge();
+    this.grass(); this.trees(); this.sky(); this.fieldsInit();
+    this.buildings = new Map();
+    for (const b of sim.buildings) this.addBuilding(b, true);
+    this.applySeason(1);
+    sim.on('buildingNew', ({ b, quiet }) => this.addBuilding(b, quiet)).on('buildingGone', b => this.dropBuilding(b));
+  }
+
+  // --- fények és háttér ---------------------------------------------------
+  lights() {
+    const sun = this.sun = new THREE.DirectionalLight('#fff', 3), r = 20.5;
+    sun.castShadow = true; sun.shadow.mapSize.setScalar(this.q.shadow);
+    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 5, far: 95 });
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3.2;
+    this.hemi = new THREE.HemisphereLight('#dfeaff', '#b59a78', 1.2);
+    this.lamps = [[-2.4, 1.0, 1.0], [4.4, 1.3, 0.4], [8.6, 1.2, 0.6]].map(p => { const l = new THREE.PointLight('#ffb566', 0, 7, 1.8); l.position.set(...p); this.scene.add(l); return l; });
+    this.scene.add(sun, sun.target, this.hemi);
+  }
+  backdrop() {
+    this.bg = { uTop: { value: col('#fff') }, uLow: { value: col('#ccc') } };
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, uniforms: this.bg,
+      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'varying vec3 vD; uniform vec3 uTop,uLow; void main(){ float t = smoothstep(-0.95, 0.35, vD.y); gl_FragColor = vec4(mix(uLow, uTop, t), 1.0); }',
+    }));
+    dome.renderOrder = -10; this.dome = dome; this.scene.add(dome);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(140, 48), new THREE.ShadowMaterial({ opacity: 0.26, color: '#40202a' }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -3.36; floor.receiveShadow = true;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+    x.filter = 'blur(16px)'; x.fillStyle = '#000'; x.fillRect(58, 58, 140, 140);
+    this.ao = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.5, depthWrite: false, color: '#3a1c26' }));
+    this.ao.rotation.x = -Math.PI / 2; this.ao.position.y = -3.35;
+    this.scene.add(floor, this.ao);
+  }
+
+  // --- föld ---------------------------------------------------------------
+  terrain() {
+    const seg = N * 4, n = seg + 1, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), mask = new Float32Array(n * n * 3), index = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = (j * n + i) * 3, x = i / 4 - HALF, z = j / 4 - HALF, h = height(x, z), e = 0.12;
+      pos.set([x, h, z], k);
+      const nx = height(x - e, z) - height(x + e, z), nz = height(x, z - e) - height(x, z + e), l = Math.hypot(nx, 2 * e, nz);
+      nor.set([nx / l, 2 * e / l, nz / l], k);
+      const w = waterField(x, z).w;
+      mask.set([1 - smooth(-0.12, 0.14, roadMask(x, z)), 1 - smooth(0.0, 0.42, w), smooth(0.25, 0.75, Math.hypot(nx, nz) / l)], k);
+      if (i < seg && j < seg) { const a = j * n + i; index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aMask', new THREE.BufferAttribute(mask, 3)); g.setIndex(index);
+    const mat = patch(std({ vertexColors: false, roughness: 0.95 }), {
+      key: 'terrain', vpars: 'attribute vec3 aMask; varying vec3 vMask; varying vec3 vW;', vert: 'vMask = aMask; vW = position;',
+      fpars: `varying vec3 vMask; varying vec3 vW;
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+        float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }`,
+      frag: `float n1 = vn(vW.xz*0.55), n2 = vn(vW.xz*3.1), n3 = vn(vW.xz*17.0);
+        vec3 gr = mix(uGrassB, uGrassA, clamp(n1*0.9 + n2*0.35 - 0.15, 0.0, 1.0)) * (0.84 + 0.2*n3);
+        vec3 dirt = mix(vec3(0.42,0.30,0.18), vec3(0.62,0.48,0.31), n2) * (0.8 + 0.35*n3);
+        vec3 mud = mix(vec3(0.30,0.24,0.15), vec3(0.52,0.44,0.29), n2);
+        gr = mix(gr, vec3(0.44,0.42,0.38)*(0.7+0.5*n3), vMask.z * smoothstep(0.35, 0.7, n2));
+        gr = mix(gr, mud, vMask.y);
+        float rd = vMask.x; float rut = smoothstep(0.1, 0.0, abs(abs(vW.z - 1.5) - 0.2) - 0.05) * step(1.8, vW.x);
+        gr = mix(gr, dirt * (1.0 - 0.16*rut), rd);
+        diffuseColor.rgb = gr * (1.0 - 0.28*uWet);`,
+    });
+    const m = this.ground = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = true; this.scene.add(m);
+  }
+  skirt() {
+    const rows = 22, bot = -2.25, pos = [], colr = [], index = [], c = new THREE.Color();
+    const layer = (y, u) => {
+      const w = (noise(u * 0.7, 3) - 0.5) * 0.35 + (noise(u * 2.3, 8) - 0.5) * 0.12;
+      const d = y + w;
+      return d > -0.2 ? '#5d3f2a' : d > -0.55 ? '#7b5232' : d > -0.98 ? '#b98f52' : d > -1.12 ? '#8d8578' : d > -1.62 ? '#c5a66c' : '#8f7f73';
+    };
+    let base = 0;
+    const side = (at, nx, nz) => {
+      const cnt = N * 4;
+      for (let i = 0; i <= cnt; i++) {
+        const [x, z] = at(i / 4 - HALF), top = height(x, z), u = x * 1.0 + z * 1.7;
+        for (let r = 0; r <= rows; r++) {
+          const t = r / rows, y = lerp(top, bot, t), out = r === 0 ? 0 : (noise(u * 1.9, y * 3.2) - 0.35) * 0.13;
+          pos.push(x + nx * out, y, z + nz * out);
+          c.set(layer(y - top * 0.55, u)); const k = 0.86 + noise(u * 9, y * 14) * 0.26; colr.push(c.r * k, c.g * k, c.b * k);
+          if (i < cnt && r < rows) { const a = base + i * (rows + 1) + r, b = a + rows + 1; index.push(a, a + 1, b, b, a + 1, b + 1); }
+        }
+      }
+      base += (cnt + 1) * (rows + 1);
+    };
+    side(u => [u, HALF], 0, 1); side(u => [HALF, -u], 1, 0); side(u => [-u, -HALF], 0, -1); side(u => [-HALF, u], -1, 0);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3)); g.setIndex(index); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, std({ roughness: 1 })); m.receiveShadow = true; m.castShadow = true; this.scene.add(m);
+    reseed(77); const k = new Kit();
+    for (let i = 0; i < 90; i++) {
+      const u = (rnd() - 0.5) * 27.4, y = -0.7 - rnd() * 1.4, f = i % 4, p = f === 0 ? [u, y, HALF] : f === 1 ? [HALF, y, u] : f === 2 ? [u, y, -HALF] : [-HALF, y, u];
+      if (y > height(p[0], p[2]) - 0.35) continue;
+      k.blob(0.06 + rnd() * 0.13, ['#a79d90', '#8b8279', '#c3b8a4'][i % 3], ...p, { det: 1, rough: 0.25, s: [1.2, 0.8, 1.2] });
+    }
+    this.scene.add(mesh(k.build()));
+  }
+  water() {
+    const uni = { uDeep: { value: col('#2f7f8c') }, uShallow: { value: col('#7cc6bd') } };
+    const n = 113, pos = [], dep = [], index = [], map = new Map();
+    const vid = (i, j) => { const k = j * n + i; if (!map.has(k)) { map.set(k, pos.length / 3); const x = i / 4 - HALF, z = j / 4 - HALF; pos.push(x, 0, z); dep.push(clamp((WATER_Y - height(x, z)) / 0.5, 0, 1)); } return map.get(k); };
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => height((i + a) / 4 - HALF, (j + b) / 4 - HALF) > WATER_Y)) continue;
+      const a = vid(i, j), b = vid(i + 1, j), c = vid(i, j + 1), d = vid(i + 1, j + 1); index.push(a, c, b, b, c, d);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDep', new THREE.Float32BufferAttribute(dep, 1)); g.setIndex(index); g.computeVertexNormals();
+    const mat = patch(new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.12, metalness: 0.0, transparent: true, opacity: 0.86, envMapIntensity: 1.4 }), {
+      key: 'water', snow: false, vpars: 'attribute float aDep; varying float vDep; varying vec3 vW;', vert: 'vDep = aDep; vW = position;',
+      fpars: 'varying float vDep; varying vec3 vW; uniform vec3 uDeep, uShallow;',
+      frag: `float fl = sin(vW.x*5.0 + vW.z*3.0 + uTime*1.4 + sin(vW.z*4.0 - uTime)) * sin(vW.z*6.0 - vW.x*2.0 - uTime*1.1);
+        diffuseColor.rgb = mix(uShallow, uDeep, smoothstep(0.05, 0.9, vDep)) + smoothstep(0.86, 1.0, fl) * 0.22;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80,0.89,0.95), uSnow * 0.75);
+        diffuseColor.rgb += smoothstep(0.16, 0.02, vDep + 0.03*sin(uTime*1.5 + vW.x*4.0)) * 0.28;`,
+    });
+    mat.userData.uniforms = uni;
+    const base = mat.onBeforeCompile;
+    mat.onBeforeCompile = sh => { base(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float a = uTime*1.3; vec2 p = vW.xz; vec2 d = vec2(cos(p.x*7.0+a+sin(p.y*3.0)), cos(p.y*8.0-a*1.1+sin(p.x*4.0))) * 0.05 * (1.0-uSnow); normal = normalize(normal + (viewMatrix * vec4(d.x, 0.0, d.y, 0.0)).xyz); }`); };
+    const m = new THREE.Mesh(g, mat); m.position.y = WATER_Y; m.receiveShadow = true; this.scene.add(m);
+    // a vágott széleken látszó „műgyanta" vízfal
+    const p2 = [], ix = []; let b = 0;
+    const wall = (at, o) => { let prev = false; for (let i = 0; i <= N * 8; i++) { const [x, z] = at(i / 8 - HALF), h = height(x, z), wet = h < WATER_Y; if (wet) { p2.push(x + o[0], WATER_Y, z + o[1], x + o[0], h, z + o[1]); if (prev) ix.push(b - 2, b - 1, b, b, b - 1, b + 1); b += 2; } prev = wet; } };
+    wall(u => [u, -HALF], [0, -0.05]); wall(u => [-HALF, u], [-0.05, 0]);
+    const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3)); g2.setIndex(ix); g2.computeVertexNormals();
+    this.scene.add(new THREE.Mesh(g2, new THREE.MeshStandardMaterial({ color: '#3f97a3', roughness: 0.1, transparent: true, opacity: 0.8, side: THREE.DoubleSide })));
+    // kavicsok, nád
+    reseed(41); const k = new Kit();
+    for (let i = 0; i < 900 && k.parts.length < 240; i++) {
+      const x = (rnd() - 0.5) * 27.5, z = (rnd() - 0.5) * 27.5, w = waterField(x, z).w;
+      if (w > 0.28 || w < -0.35) continue;
+      const h = height(x, z);
+      if (i % 3) k.blob(0.05 + rnd() * 0.1, ['#b0a797', '#938a7c', '#cfc5b0'][i % 3], x, h + 0.02, z, { det: 1, rough: 0.2, s: [1.2, 0.75, 1] });
+      else for (let q = 0; q < 4; q++) { const a = rnd() * 6, l = 0.3 + rnd() * 0.3, X = x + (rnd() - 0.5) * 0.2, Z = z + (rnd() - 0.5) * 0.2; k.rod([X, h, Z], [X + Math.cos(a) * 0.05, h + l, Z + Math.sin(a) * 0.05], 0.011, '#7d9a4a', { seg: 4, r2: 0.005 }); k.rod([X + Math.cos(a) * 0.05, h + l, Z + Math.sin(a) * 0.05], [X + Math.cos(a) * 0.06, h + l + 0.1, Z + Math.sin(a) * 0.06], 0.018, '#6e4a2c', { seg: 5 }); }
+    }
+    this.scene.add(mesh(k.build()));
+  }
+  plinth() {
+    const k = new Kit(); reseed(5);
+    k.box(29.5, 0.95, 29.5, '#7d4a2c', 0, -3.32, 0, { bev: 0.16, vary: 0 }); k.box(28.75, 0.22, 28.75, '#93592f', 0, -2.44, 0, { bev: 0.08, vary: 0 });
+    for (let i = 0; i < 70; i++) { const y = -3.2 + rnd() * 0.72, l = 1 + rnd() * 5, u = (rnd() - 0.5) * (28 - l); const c = i % 2 ? '#6d3f25' : '#8c5533'; if (i % 4 === 0) k.box(l, 0.012, 0.01, c, u, y, 14.752); else if (i % 4 === 1) k.box(0.01, 0.012, l, c, 14.752, y, u); else if (i % 4 === 2) k.box(l, 0.012, 0.01, c, u, y, -14.752); else k.box(0.01, 0.012, l, c, -14.752, y, u); }
+    const g = mesh(k.build(), std({ roughness: 0.45 })); this.scene.add(g);
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 160; const x = cv.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 1024, 160); gr.addColorStop(0, '#c99b45'); gr.addColorStop(0.5, '#f1d488'); gr.addColorStop(1, '#b98a3a');
+    x.strokeStyle = '#6b4a17'; x.lineWidth = 5; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    this.nameplate = () => { x.fillStyle = gr; x.fillRect(0, 0, 1024, 160); x.strokeRect(16, 16, 992, 128); x.fillStyle = '#4f3510'; x.font = '74px "Paytone One", Georgia, serif'; x.fillText(L.ui.title, 512, 86); t.needsUpdate = true; }; this.nameplate();
+    const p = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.62, 0.05), [0, 1, 2, 3, 5].reduce((a, i) => (a[i] = new THREE.MeshStandardMaterial({ color: '#b98a3a', roughness: 0.4 }), a), [,,,, new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.25 })]));
+    p.position.set(0, -2.86, 14.78); this.scene.add(p);
+  }
+  bridge() {
+    const k = new Kit(), n = 13; reseed(9);
+    for (let i = 0; i < n; i++) { const t = i / (n - 1) * 2 - 1; k.box(BRIDGE.wid, 0.04, 0.17, i % 2 ? '#a9835a' : '#997249', 0, 0.09 + 0.24 * (1 - t * t), t * BRIDGE.len / 2, { r: [t * 0.35, 0, 0], vary: 0.1 }); }
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const t = i / 2 - 1, y = 0.1 + 0.24 * (1 - t * t), x = s * BRIDGE.wid / 2; k.box(0.045, 0.3, 0.045, '#7d5a3c', x, y, t * 1.15); if (i < 4) { const u = (i + 1) / 2 - 1; k.rod([x, y + 0.28, t * 1.15], [x, 0.1 + 0.24 * (1 - u * u) + 0.28, u * 1.15], 0.018, '#7d5a3c'); } }
+    const g = mesh(k.build()); g.position.set(BRIDGE.x, 0, BRIDGE.z); g.rotation.y = -BRIDGE.a; this.scene.add(g);
+  }
+
+  // --- fű, fák ------------------------------------------------------------
+  grass() {
+    const per = this.q.grass, k = new Kit(); reseed(3);
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.5, r = 0.03, h = 0.075 + rnd() * 0.06, x = Math.cos(a) * r, z = Math.sin(a) * r, g = new THREE.BufferGeometry(), c = Math.cos(a) * 0.014, s = Math.sin(a) * 0.014;
+      g.setAttribute('position', new THREE.Float32BufferAttribute([x - s, 0, z + c, x + s, 0, z - c, x * 2.3, h, z * 2.3], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+      k.add(g, '#ffffff', { grad: [0, 0.12, 0.72, 1.2], vary: 0.05 });
+    }
+    const m = this.tufts = new THREE.InstancedMesh(k.geo(), matGrass, N * N * per); m.receiveShadow = true; m.frustumCulled = false;
+    this.tuftM = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (let q = 0; q < per; q++) {
+      const s = j * 991 + i * 37 + q * 7.7, x = i - HALF + hash(s, 1), z = j - HALF + hash(s, 2), h = height(x, z);
+      const okp = roadMask(x, z) > 0.16 && waterField(x, z).w > 0.3;
+      this.tuftM.push(okp ? compose(x, h - 0.005, z, hash(s, 3) * 6.28, 0.75 + hash(s, 4) * 0.8).clone() : null);
+    }
+    this.scene.add(m); this.refreshGrass();
+  }
+  refreshGrass() {
+    const per = this.q.grass;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const c = this.sim.grid[idx(i, j)], open = c === null || c === 'domb' || c === 'viz' || c === 'ut' || c?.type === 'fa';
+      for (let q = 0; q < per; q++) { const n = idx(i, j) * per + q, m = this.tuftM[n]; this.tufts.setMatrixAt(n, open && m ? m : ZERO); }
+    }
+    this.tufts.instanceMatrix.needsUpdate = true;
+  }
+  trees() {
+    this.treeM = {};
+    for (const k in treeGeo) {
+      reseed(k.length * 101); const m = new THREE.InstancedMesh(treeGeo[k](), matTree, 330);
+      m.customDepthMaterial = depthTree; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; this.treeM[k] = m; this.scene.add(m);
+    }
+    this.refreshTrees();
+  }
+  refreshTrees() {
+    const n = {}; for (const k in this.treeM) n[k] = 0;
+    this.treeAt = [];
+    const put = (kind, x, z, s, r) => { const m = this.treeM[kind]; if (n[kind] < 330) m.setMatrixAt(n[kind]++, compose(x, height(x, z), z, r, s, s * (0.92 + hash(x, z) * 0.2))); };
+    for (const b of this.sim.buildings) if (b.type === 'fa') {
+      const h = hash(b.i * 1.7, b.j * 2.3), h2 = hash(b.j * 3.1, b.i * 1.1), x = tileX(b.i) + (h - 0.5) * 0.35, z = tileX(b.j) + (h2 - 0.5) * 0.35, hill = height(x, z) > 0.25, wet = waterField(x, z).w < 2.2;
+      const kind = hill ? (h < 0.4 ? 'fenyo' : h < 0.8 ? 'akac' : 'nyar') : wet && h < 0.6 ? 'nyar' : h < 0.45 ? 'gyumolcs' : 'akac';
+      const s = 0.82 + h2 * 0.45; put(kind, x, z, s, h * 6.28); this.treeAt.push([x, z]);
+      if (h2 > 0.45) put('bokor', x + (h - 0.5) * 0.9, z + 0.32, 0.6 + h * 0.6, h2 * 6);
+    }
+    for (const k in this.treeM) { this.treeM[k].count = n[k]; this.treeM[k].instanceMatrix.needsUpdate = true; }
+  }
+
+  // --- épületek -----------------------------------------------------------
+  addBuilding(b, quiet) {
+    if (b.type === 'fa') { if (this.buildings) this.dirtyTrees = true; return; }
+    const g = building(b.type), x = b.i - HALF + b.w / 2, z = b.j - HALF + b.d / 2;
+    let y = 0; if (b.type === 'malom') { y = 9; for (const [a, c] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) y = Math.min(y, height(x + a, z + c)); y += 0.06; }
+    g.position.set(x, y, z); this.scene.add(g); this.buildings.set(b, g); this.dirtyGrass = true;
+    if (!quiet) { g.userData.pop = 0; g.scale.setScalar(0.01); }
+  }
+  dropBuilding(b) {
+    if (b.type === 'fa') { this.dirtyTrees = true; return; }
+    const g = this.buildings.get(b); if (g) { this.scene.remove(g); this.buildings.delete(b); } this.dirtyGrass = true;
+  }
+
+  // --- táblák -------------------------------------------------------------
+  fieldsInit() {
+    const k = new Kit(), rows = 20, p = [], ix = [];
+    for (let r = 0; r <= rows; r++) for (let i = 0; i <= 2; i++) { const t = r / rows, e = 0.022 + 0.018 * Math.sin(t * Math.PI * 2 * 5 - Math.PI / 2); p.push(i / 2 - 0.5, e, t - 0.5); if (r < rows && i < 2) { const a = r * 3 + i; ix.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals();
+    this.soil = new THREE.InstancedMesh(g, patch(std({ vertexColors: false, roughness: 1 }), {
+      key: 'soil', vpars: 'varying vec3 vW;', vert: 'vW = (instanceMatrix * vec4(position,1.0)).xyz;', fpars: 'varying vec3 vW;',
+      frag: 'diffuseColor.rgb *= vColor * (0.8 + 0.4 * fract(sin(dot(floor(vW.xz*22.0), vec2(12.9,78.2)))*43758.5)) * (0.62 + 9.0 * clamp(vW.y - 0.016, 0.0, 0.05));',
+    }), N * N);
+    this.soil.receiveShadow = true; this.soil.frustumCulled = false; this.soil.count = 0;
+    this.soil.setColorAt(0, col('#fff')); this.scene.add(this.soil);
+    this.cropG = {}; for (const c in cropGeo) { reseed(c.length * 37 + 1); this.cropG[c] = cropGeo[c](); }
+    this.fv = new Map(); this.fieldT = 0;
+    const s = this.sim; for (const f of s.fields) this.syncField(f);
+    s.on('fieldNew', f => { this.syncField(f); this.dirtyGrass = this.dirtySoil = true; }).on('field', f => this.syncField(f)).on('tile', ({ f }) => this.syncField(f))
+      .on('fieldGone', f => { const v = this.fv.get(f); if (v?.m) { this.scene.remove(v.m); v.m.dispose(); } if (v?.irr) this.scene.remove(v.irr); this.fv.delete(f); this.dirtyGrass = this.dirtySoil = true; });
+    this.dirtySoil = true;
+  }
+  syncField(f) {
+    let v = this.fv.get(f); if (!v) this.fv.set(f, v = {});
+    const kind = f.crop || (f.stage === 'tarlo' && f.lastCrop) || null, dens = CROP_GRID[kind] - (this.q.crop < 1 && CROP_GRID[kind] > 3 ? 1 : 0);
+    if (v.kind !== kind) {
+      if (v.m) { this.scene.remove(v.m); v.m.geometry.dispose(); v.m.dispose(); v.m = null; }
+      v.kind = kind;
+      if (kind) {
+        const n = dens * dens, g = this.cropG[kind].clone(), cnt = f.w * f.d * n;
+        v.st = new THREE.InstancedBufferAttribute(new Float32Array(cnt * 3), 3); v.st.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aState', v.st);
+        const m = v.m = new THREE.InstancedMesh(g, matCrop, cnt); m.customDepthMaterial = depthCrop; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; v.n = n;
+        let q = 0;
+        for (let t = 0; t < f.w * f.d; t++) for (let a = 0; a < dens; a++) for (let b = 0; b < dens; b++) {
+          const i = f.i + t % f.w, j = f.j + (t / f.w | 0), s = i * 31 + j * 57 + a * 3.3 + b * 7.1, jit = 0.32 / dens;
+          m.setMatrixAt(q++, compose(i - HALF + (a + 0.5) / dens + (hash(s, 1) - 0.5) * jit, 0.03, j - HALF + (b + 0.5) / dens + (hash(s, 2) - 0.5) * jit, hash(s, 3) * 6.28, 0.86 + hash(s, 4) * 0.3));
+        }
+        this.scene.add(m);
+      }
+    }
+    if (kind) {
+      const g = f.growth, size = 0.07 + 0.93 * smooth(0, 0.85, g), hp = f.stage === 'tarlo' ? 1 : clamp(f.health / 100 * (f.moist < 12 ? 0.8 : 1), 0.15, 1), stub = kind === 'buza' || kind === 'kukorica' ? 0.17 : 0, a = v.st.array;
+      for (let t = 0, q = 0; t < f.tiles.length; t++) {
+        const s = f.tiles[t], sz = s === T_SOWN ? size : s === T_CUT ? stub : 0, rp = s === T_CUT ? 1 : g;
+        for (let n = 0; n < v.n; n++) { a[q++] = sz; a[q++] = rp; a[q++] = hp; }
+      }
+      v.st.needsUpdate = true;
+    }
+    if (f.irrig && !v.irr) {
+      const k = new Kit(); v.heads = [];
+      for (let b = 1; b < f.d + 1; b += 2) for (let a = 1; a < f.w + 1; a += 2) { const x = Math.min(a, f.w - 0.5) - 0.0, z = Math.min(b, f.d - 0.5); k.rod([x, 0, z], [x, 0.62, z], 0.014, '#aeb6bb'); k.box(0.07, 0.03, 0.03, '#2b4a9b', x, 0.61, z); v.heads.push([f.i - HALF + x, 0.66, f.j - HALF + z]); }
+      v.irr = mesh(k.build()); v.irr.position.set(f.i - HALF, 0, f.j - HALF); this.scene.add(v.irr);
+    }
+    this.dirtySoil = true;
+  }
+  syncSoil() {
+    let n = 0; const dry = col('#a37f56'), wet = col('#5c3d29'), raw = col('#b08d62'), c = new THREE.Color();
+    for (const f of this.sim.fields) {
+      const rot = f.w >= f.d ? 0 : Math.PI / 2, m = f.moist / 100;
+      for (let t = 0; t < f.tiles.length; t++) {
+        const turned = f.tiles[t] !== T_RAW || f.stage === 'ures';
+        this.soil.setMatrixAt(n, compose(tileX(f.i + t % f.w), 0.016, tileX(f.j + (t / f.w | 0)), rot, 1.002, turned ? 1 : 0.35));
+        c.copy(turned ? dry : raw).lerp(wet, turned ? 0.15 + m * 0.75 : m * 0.45); this.soil.setColorAt(n++, c);
+      }
+    }
+    this.soil.count = n; this.soil.instanceMatrix.needsUpdate = true; this.soil.instanceColor.needsUpdate = true;
+  }
+
+  // --- felhők, csapadék ---------------------------------------------------
+  sky() {
+    this.cloudMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, emissive: '#ffffff', emissiveIntensity: 0.12 });
+    this.clouds = []; reseed(21);
+    for (let i = 0; i < 7; i++) {
+      const k = new Kit(), n = 5 + (i % 3);
+      for (let q = 0; q < n; q++) { const t = q / (n - 1) - 0.5, r = 0.95 - Math.abs(t) * 0.8 + rnd() * 0.25; k.blob(r, '#ffffff', t * 4.2, r * 0.45 + rnd() * 0.15, (rnd() - 0.5) * 1.1, { det: 2, rough: 0.16, vary: 0, s: [1, 0.72, 1] }); }
+      const m = new THREE.Mesh(k.geo(), this.cloudMat); m.castShadow = true; m.renderOrder = 5;
+      m.userData = { x: (i / 7) * 34 - 17, z: ((i * 5) % 7) / 7 * 24 - 11, y: 7.4 + (i % 3) * 0.7, s: 0.8 + rnd() * 0.5, v: 0.35 + rnd() * 0.25, rank: i }; this.clouds.push(m); this.scene.add(m);
+    }
+    const make = (n, line) => {
+      const p = [], e = [];
+      for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 27.6, y = Math.random(), z = (Math.random() - 0.5) * 27.6; p.push(x, y, z); e.push(0); if (line) { p.push(x, y, z); e.push(1); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aE', new THREE.Float32BufferAttribute(e, 1));
+      const u = { uTime: U.uTime, uA: { value: 0 }, uPx: { value: 1 } };
+      const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+        vertexShader: line
+          ? 'attribute float aE; uniform float uTime; varying float vE; void main(){ vec3 p=position; float s=fract(p.y - uTime*(1.5+fract(p.x*7.3)*0.5)); p.y = s*8.6 + aE*0.42; p.x += (p.y)*0.06; vE=aE; gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.0); }'
+          : 'uniform float uTime,uPx; void main(){ vec3 p=position; float s=fract(p.y - uTime*(0.09+fract(p.x*7.3)*0.05)); p.y=s*8.6; p.x+=sin(uTime*0.8+position.z*3.0)*0.35; p.z+=cos(uTime*0.7+position.x*3.0)*0.35; vec4 v=modelViewMatrix*vec4(p,1.0); gl_PointSize = uPx*0.075/-v.z; gl_Position=projectionMatrix*v; }',
+        fragmentShader: line ? 'varying float vE; uniform float uA; void main(){ gl_FragColor=vec4(0.82,0.9,1.0, uA*(0.12+0.5*(1.0-vE))); }' : 'uniform float uA; void main(){ float d=length(gl_PointCoord-0.5); gl_FragColor=vec4(vec3(1.0), uA*smoothstep(0.5,0.25,d)); }' });
+      const o = line ? new THREE.LineSegments(g, m) : new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 6; o.visible = false; this.scene.add(o); return o;
+    };
+    this.rain = make(this.q.rain, true); this.snow = make(this.q.rain, false);
+  }
+
+  lookNow() {                              // az évszakok lágyan mennek át egymásba
+    const s = this.sim, t = (s.day % 12 + s.time) / 12, cur = LOOK[s.season], nxt = LOOK[(s.season + 1) % 4], k = smooth(0.78, 1, t) * 0.5, p = 0.5 + smooth(0, 0.18, t) * 0.5, prv = s.day < 12 ? cur : LOOK[(s.season + 3) % 4];
+    const mix = f => { let a = f(cur); if (t < 0.18) a = blend(f(prv), a, p); return k ? blend(a, f(nxt), k) : a; };
+    const blend = (a, b, q) => typeof a === 'number' ? lerp(a, b, q) : col(a).lerp(col(b), q);
+    return { top: col(mix(l => l.bg[0])), low: col(mix(l => l.bg[1])), ga: col(mix(l => l.ga)), gb: col(mix(l => l.gb)), la: col(mix(l => l.la)), lb: col(mix(l => l.lb)), leaf: mix(l => l.leaf), bloom: mix(l => l.bloom), snow: mix(l => l.snow) };
+  }
+  applySeason(k) {
+    const n = this.lookNow(), c = this.look;
+    for (const q in n) c[q] = typeof n[q] === 'number' ? lerp(c[q], n[q], k) : c[q].lerp(n[q], k);
+    U.uGrassA.value.copy(c.ga); U.uGrassB.value.copy(c.gb); U.uLeafA.value.copy(c.la); U.uLeafB.value.copy(c.lb); U.uLeafSize.value = c.leaf; U.uBloom.value = c.bloom; U.uSnow.value = c.snow;
+  }
+
+  update(dt, simDt, cam, fx) {
+    const w = this.sim.weather, k = 1 - Math.exp(-dt * 0.9);
+    U.uTime.value += dt;
+    const want = { napos: 0.25, hoseg: 0.05, felhos: 0.8, eso: 0.95, vihar: 1, ho: 0.85 }[w];
+    this.cloudy = lerp(this.cloudy, want, k); this.dark = lerp(this.dark, w === 'vihar' ? 1 : w === 'eso' ? 0.55 : w === 'ho' ? 0.2 : w === 'felhos' ? 0.18 : 0, k);
+    this.rainAmt = lerp(this.rainAmt, w === 'eso' ? 0.75 : w === 'vihar' ? 1 : 0, k * 1.4); this.snowAmt = lerp(this.snowAmt, w === 'ho' ? 1 : 0, k * 1.2);
+    U.uWind.value = lerp(U.uWind.value, w === 'vihar' ? 2.2 : w === 'eso' ? 1.0 : w === 'hoseg' ? 0.3 : 0.6, k); U.uWet.value = lerp(U.uWet.value, this.rainAmt, k * 0.5);
+    this.applySeason(1 - Math.exp(-dt * 1.2));
+
+    // napszak
+    if (this.todMode === 'auto') this.tod = (this.tod + dt / 260) % 1;
+    else { const goal = { nap: 0.32, alkony: 0.745, ej: 0.88 }[this.todMode]; this.tod = lerp(this.tod, goal, 1 - Math.exp(-dt * 1.6)); }
+    let a = SKY[0], b = SKY[1]; for (let i = 0; i < SKY.length - 1; i++) if (this.tod >= SKY[i][0]) { a = SKY[i]; b = SKY[i + 1]; }
+    const t = smooth(0, 1, (this.tod - a[0]) / (b[0] - a[0])), mixc = (o, i) => o.set(a[i]).lerp(col(b[i]), t), el = lerp(a[1], b[1], t), az = lerp(a[2], b[2], t);
+    this.night = lerp(a[8], b[8], t);
+    this.sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(48);
+    mixc(this.sun.color, 3); this.sun.intensity = lerp(a[4], b[4], t) * (1 - this.dark * 0.62) * (w === 'hoseg' ? 1.06 : 1);
+    mixc(this.hemi.color, 5); mixc(this.hemi.groundColor, 6); this.hemi.intensity = lerp(a[7], b[7], t) * (1 - this.dark * 0.22);
+    this.flash = Math.max(0, (this.flash || 0) - dt * 3.2); this.hemi.intensity += this.flash * 3.5;
+    const nite = col('#2b3164'), dk = Math.max(this.night * 0.88, this.dark * 0.36);
+    this.bg.uTop.value.copy(this.look.top).lerp(nite, dk); this.bg.uLow.value.copy(this.look.low).lerp(col('#171a3c'), dk); this.bg.uTop.value.addScalar(this.flash * 0.25);
+    matGlow.emissiveIntensity = this.night * 2.6 + this.dark * 0.25; for (const l of this.lamps) l.intensity = this.night * 5.5;
+    this.scene.environmentIntensity = lerp(0.55, 0.16, this.night) * (1 - this.dark * 0.3);
+
+    // felhők: fentről áttetszők, alulról vattaszerűek
+    const see = smooth(5.5, 13, cam.position.y); this.cloudMat.opacity = lerp(0.96, 0, see); this.cloudMat.color.set('#ffffff').lerp(col('#7c8399'), this.dark); this.cloudMat.depthWrite = see < 0.4;
+    for (const c of this.clouds) {
+      const u = c.userData; u.x += dt * u.v * (0.6 + U.uWind.value * 0.7); if (u.x > 16.5) { u.x = -16.5; u.z = Math.random() * 24 - 12; }
+      const edge = smooth(16.5, 12.5, Math.abs(u.x)), vis = clamp(this.cloudy * 7.6 - u.rank, 0, 1), s = u.s * edge * vis; c.visible = s > 0.02; c.scale.setScalar(Math.max(0.001, s)); c.position.set(u.x, u.y + Math.sin(U.uTime.value * 0.3 + u.rank) * 0.12, u.z);
+    }
+    this.rain.visible = this.rainAmt > 0.02; this.rain.material.uniforms.uA.value = this.rainAmt; this.snow.visible = this.snowAmt > 0.02; this.snow.material.uniforms.uA.value = this.snowAmt; this.snow.material.uniforms.uPx.value = innerHeight / Math.tan(cam.fov * Math.PI / 360);
+
+    for (const g of this.buildings.values()) {
+      g.userData.anim?.(U.uTime.value, dt, U.uWind.value, this.sim.season);
+      if (g.userData.pop !== undefined) { const p = g.userData.pop = g.userData.pop + dt * 2.2; const e = p >= 1 ? 1 : 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2; g.scale.set(1, Math.max(0.01, e), 1).multiplyScalar(Math.min(1, 0.6 + p * 0.4)); if (p >= 1) { g.scale.setScalar(1); delete g.userData.pop; } }
+    }
+    // növekvő táblák ritkított frissítése
+    this.fieldT -= dt; if (this.fieldT <= 0) { this.fieldT = 0.3; for (const f of this.sim.fields) if (f.stage === 'no') this.syncField(f); this.dirtySoil = true; }
+    if (this.dirtySoil) { this.syncSoil(); this.dirtySoil = false; }
+    if (this.dirtyTrees) { this.refreshTrees(); this.dirtyTrees = false; }
+    if (this.dirtyGrass) { this.refreshGrass(); this.dirtyGrass = false; }
+    if (this.sim.season !== 3 && simDt > 0) for (const f of this.sim.fields) if (f.irrig && f.pumpOn && f.moist < 73) for (const h of this.fv.get(f)?.heads || []) if (Math.random() < dt * 26) { const a = U.uTime.value * 2.4 + h[0], v = 0.7 + Math.random() * 0.7; fx.spawn('viz', h[0], h[1], h[2], Math.cos(a) * v, 1.5, Math.sin(a) * v); }
+  }
+}
+export { streamInfo };

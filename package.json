@@ -1,0 +1,11 @@
+{
+  "name": "thimble-acres",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node test/i18n.test.mjs && node test/sim.test.mjs",
+    "start": "python3 -m http.server 5180",
+    "deploy": "sh deploy/deploy.sh"
+  }
+}

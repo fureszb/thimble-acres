@@ -1,0 +1,177 @@
+// Kezelőfelület. A panelek szerkezete csak változáskor épül újra, az élő értékek helyben frissülnek.
+import { CROPS, GOODS, BUILDINGS, MACHINES, FIXED, SEASON_DAYS, COST, LOAN, GOALS } from './data.js';
+import { L, LANGS, ft, setLang } from './i18n.js';
+import { MODES } from './camera.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const ICON = {
+  szant: '<path d="M3 20h18M5 20c0-5 3-8 7-8s7 3 7 8M9 20c0-3 1-5 3-5s3 2 3 5M12 9V3M12 5c2-2 4-2 5-1-1 2-3 3-5 2M12 6C10 4 8 4 7 5c1 2 3 3 5 2"/>',
+  epit: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>', gep: '<circle cx="7" cy="16" r="4.5"/><circle cx="18" cy="18" r="2.5"/><path d="M11.500 16H15M4 11V5h7l2 6h6v4M8 5v6"/>',
+  piac: '<path d="M4 9h16l-1.500 11h-13zM4 9l2-5h12l2 5M9 13v3M15 13v3"/>', rendel: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', bank: '<circle cx="12" cy="12" r="9"/><path d="M9 8v8M9 12l5-4M10.500 11 14 16M16 9v7M14.500 11.500h3"/>',
+  bont: '<path d="M4 20 14 10M12 4l8 8-3 3-8-8zM9 7 7 5"/>', szabad: '<path d="M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  film: '<path d="M3 8h18v12H3zM3 8l2-4h16l-2 4M8 4 6 8M13 4l-2 4M18 4l-2 4"/>', seta: '<circle cx="13" cy="4.500" r="2"/><path d="M9 21l3-6-2-3 1-4 4 2 3 1M12 15l3 2 1 4M11 8 7 10v3"/>',
+  hang: '<path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>', nema: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>', menu: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/><circle cx="10" cy="12" r="2"/>',
+  zar: '<path d="M6 6l12 12M18 6 6 18"/>', sarlo: '<path d="M5 21l5-7M10 14c-1-2 0-3 2-3 5 0 7-3 6-8 4 6 2 13-5 13-1 0-2-1-3-2z"/>', csepp: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>', mag: '<path d="M12 21v-9M12 12c0-5 3-7 8-7 0 5-3 7-8 7zM12 15c0-4-3-6-7-6 0 4 3 6 7 6z"/>', tele: '<path d="M4 20V9l8-5 8 5v11zM8 13h8M8 17h8"/>',
+  cel: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>', all: '<path d="M8 5v14M16 5v14"/>', x1: '<path d="M8 5l10 7-10 7z"/>', x2: '<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>', x4: '<path d="M3 7l5 5-5 5zM9 7l5 5-5 5zM15 7l5 5-5 5z"/>',
+  napos: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/>', hoseg: '<circle cx="12" cy="9" r="4"/><path d="M12 1.500V3M4.500 9H6M18 9h1.500M6.700 3.700l1 1M17.300 3.700l-1 1M4 17c2-2 3 2 5 0s3 2 5 0 3 2 6 0M4 21c2-2 3 2 5 0s3 2 5 0 3 2 6 0"/>',
+  felhos: '<path d="M7 18a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1.500A3.300 3.300 0 0 1 17 18z"/>', eso: '<path d="M7 14a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1.500A3.300 3.300 0 0 1 17 14zM8 17l-1 4M13 17l-1 4M18 17l-1 4"/>', vihar: '<path d="M7 13a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1.500A3.300 3.300 0 0 1 17 13M13 11l-3 5h4l-3 6"/>', ho: '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/>',
+};
+export const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+
+const TOOLS = ['szant', 'epit', 'gep', 'piac', 'rendel', 'bank', 'bont'], SPEEDS = { all: 0, x1: 1, x2: 2, x4: 4 };
+const meter = (id, name) => `<div class="meter">${name}<i><u id="m-${id}"></u></i><span id="t-${id}"></span></div>`;
+
+export class UI {
+  constructor(game) {
+    this.g = game; this.sim = game.sim; this.panel = null; this.floats = [];
+    $('menu').innerHTML = ico('menu'); $('pzar').innerHTML = ico('zar'); this.sound();
+    $('eszk').onclick = e => { const b = e.target.closest('button'); if (b) game.tap(b.dataset.tool); };
+    $('kamerak').onclick = e => { const b = e.target.closest('button'); if (b) game.camera(b.dataset.mode); };
+    $('seb').onclick = e => { const b = e.target.closest('button'); if (b) game.setSpeed(+b.dataset.speed); };
+    $('menu').onclick = () => this.open(this.panel?.k === 'menu' ? null : 'menu'); $('pzar').onclick = () => this.open(null); $('hang').onclick = () => { game.toggleSound(); this.sound(); };
+    $('cel').onclick = () => { const g = GOALS[this.sim.goal]; if (g) this.toast({ text: g.hint, kind: 'hir' }); };
+    $('ptest').onclick = e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { game.sound.play('click'); this.act(b.dataset.a, b.dataset.v); } };
+    $('ptest').onchange = e => { const t = e.target; if (t.dataset.a) this.act(t.dataset.a, t.value); };
+    this.sim.on('toast', t => this.toast(t)).on('orders', () => this.badge()).on('money', () => this.moneyDirty = true);
+    this.labels();
+  }
+  // minden állandó felirat; nyelvváltáskor újra lefut
+  labels() {
+    const g = this.g, U = L.ui;
+    $('eszk').innerHTML = TOOLS.map(k => `<button id="e-${k}" data-tool="${k}">${ico(k)}${U.tools[k]}${k === 'rendel' ? '<em hidden></em>' : ''}</button>`).join('');
+    $('kamerak').innerHTML = MODES.map(k => { const n = U.modes[k], t = U.cameraOf(n); return `<button id="k-${k}" data-mode="${k}" title="${t}" aria-label="${t}">${ico(k)}<span>${n}</span></button>`; }).join('');
+    $('seb').innerHTML = Object.entries(SPEEDS).map(([k, v]) => `<button id="s-${v}" data-speed="${v}" title="${U.speeds[k]}" aria-label="${U.speeds[k]}">${ico(k)}</button>`).join('');
+    this.badge(); this.goal(); this.mode(g.rig.mode); this.speed(g.speed); this.tools(null);
+    $('penz').textContent = ft(this.shown ?? this.sim.money); this.hk = null; this.lt = 0; for (const m of this.mk?.values() || []) m.e.remove(); this.mk = null;
+  }
+  relabel() {
+    const p = this.panel, id = document.activeElement?.id; if (this.g.tool) this.g.setTool(null); $('uzenetek').innerHTML = ''; this.labels();
+    if (p) { document.activeElement?.blur?.(); this.open(p.k, p.o); $(id)?.focus({ preventScroll: true }); }
+  }
+  get thumbs() { return this.g.thumbs || {}; }
+  img(id, alt = '') { return `<img src="${this.thumbs[id] || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" alt="${alt}" draggable="false">`; }
+  sound() { $('hang').innerHTML = ico(this.g.sound.on ? 'hang' : 'nema'); }
+  mode(m) { for (const k of MODES) $('k-' + k).setAttribute('aria-pressed', k === m); }
+  speed(v) { for (const k of [0, 1, 2, 4]) $('s-' + k).setAttribute('aria-pressed', k === v); }
+  badge() { const n = this.sim.orders.filter(o => (this.sim.stock[o.good] || 0) >= o.qty).length, e = $('e-rendel').querySelector('em'); e.hidden = !n; e.textContent = n; }
+  goal() { const g = GOALS[this.sim.goal]; $('cel').hidden = !g; if (g) $('cel').innerHTML = `${ico('cel')}<b>${g.text}</b><small>${g.hint}</small>`; }
+  tools(active) { for (const k of TOOLS) $('e-' + k).setAttribute('aria-pressed', active === k); }
+
+  toast({ text, kind }) {
+    const box = $('uzenetek'); if ([...box.children].some(c => c.textContent === text)) return;
+    const d = document.createElement('div'); d.className = kind; d.textContent = text; box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), kind === 'baj' ? 5200 : 3800); if (kind === 'baj') this.g.sound.play('bad');
+  }
+
+  // --- fejléc -------------------------------------------------------------
+  tick(dt) {
+    const s = this.sim; $('napsav').firstChild.style.width = `${(s.dayOfSeason - 1 + s.time) / SEASON_DAYS * 100}%`;
+    if (this.shown === undefined) this.shown = s.money; const d = s.money - this.shown; if (Math.abs(d) > 0.5) { this.shown += Math.abs(d) < 30 ? d : d * Math.min(1, dt * 7); $('penz').textContent = ft(this.shown); $('penz').className = s.money < 0 ? 'minusz' : ''; } else if (!$('penz').dataset.ok) { $('penz').textContent = ft(s.money); $('penz').dataset.ok = 1; }
+    this.lt = (this.lt || 0) - dt; if (this.lt > 0) return; this.lt = 0.25;
+    const key = `${s.day}${s.weather}`; if (key !== this.hk) { this.hk = key; $('datum').textContent = L.ui.date(s.year, s.seasonName, s.dayOfSeason); $('ido').innerHTML = [s.weather, ...s.forecast].map((w, i) => `<span title="${L.weather[w]}">${ico(w)}${i ? '+' + i : L.weather[w]}</span>`).join(''); this.badge(); }
+    this.refresh();
+  }
+  moneyPop(n) { const e = $('valtozas'); e.textContent = `${n > 0 ? '+' : '−'}${ft(Math.abs(n))}`; e.style.color = n > 0 ? '#bfe8b0' : '#ffc3b8'; e.style.opacity = 1; clearTimeout(this.vt); this.vt = setTimeout(() => e.style.opacity = 0, 1800); }
+
+  // --- panelek ------------------------------------------------------------
+  open(k, o) {
+    this.panel = k ? { k, o } : null; this.html = null; $('panel').hidden = !k; this.g.onPanel(this.panel);
+    this.tools(k && ['epit', 'gep', 'piac', 'rendel', 'bank'].includes(k) ? k : this.g.tool?.kind === 'field' ? 'szant' : this.g.tool?.kind === 'bont' ? 'bont' : null);
+    if (k) { this.refresh(); $('ptest').scrollTop = 0; }
+  }
+  refresh() {
+    if (!this.panel) return; const { k, o } = this.panel, r = this['p_' + k](o); if (!r) return this.open(null);
+    if ($('pcim').textContent !== r.t) $('pcim').textContent = r.t;
+    if (r.h !== this.html && !$('ptest').contains(document.activeElement?.closest?.('textarea,select'))) { this.html = r.h; const y = $('ptest').scrollTop, f = document.activeElement?.id; $('ptest').innerHTML = r.h; $('ptest').scrollTop = y; if (f && $('ptest').querySelector('#' + CSS.escape(f))) $(f).focus({ preventScroll: true }); }
+    for (const id in r.m || {}) { const [v, bad] = r.m[id], e = $('m-' + id); if (e) { e.style.width = `${v}%`; e.className = bad ? 'rossz' : ''; $('t-' + id).textContent = `${Math.round(v)}%`; } }
+    for (const id in r.x || {}) { const e = $(id); if (e && e.textContent !== r.x[id]) e.textContent = r.x[id]; }
+  }
+
+  p_tabla(f) {
+    const s = this.sim, U = L.ui; if (!s.fields.includes(f)) return null; const c = CROPS[f.crop], n = f.w * f.d, m = { viz: [f.moist, f.moist < 25] }, x = {}; let h = '';
+    if (['ures', 'tarlo'].includes(f.stage) && !f.job) {
+      h += `<p class="halk">${f.stage === 'tarlo' ? U.stubble : U.empty} ${U.pickCrop}</p>${meter('viz', U.moisture)}<div class="racs">` + Object.entries(CROPS).map(([k, q]) => {
+        const can = s.canSow(f, k); return `<button class="kartya" id="v-${k}" data-a="vet" data-v="${k}" ${can ? '' : 'disabled'}>${this.img(k)}<b>${q.name}</b><span class="ar">${can ? ft(s.sowCost(f, k)) : U.sowIn(q.sow.map(i => L.seasons[i]))}</span><small>${U.cropLine(q.days, n * q.yield, k)}</small><small>${q.note}</small></button>`;
+      }).join('') + '</div>';
+    } else {
+      const st = U.stages[f.stage === 'aratas' && f.full ? 'tele' : f.stage];
+      h += `<div class="aru" style="grid-template-columns:72px minmax(0,1fr)">${this.img(f.crop).replace('<img', '<img style="width:72px;height:60px"')}<div><b>${c.name}</b><small>${st}</small><small id="varhato"></small></div></div>${meter('no', U.growth)}${meter('viz', U.moisture)}${meter('eg', U.health)}`;
+      m.no = [f.growth * 100]; m.eg = [f.health, f.health < 50]; x.varhato = f.stage === 'aratas' ? U.soFar(f.reaped || 0, f.crop) : U.expected(s.expected(f), f.crop, s.beeBonus(f) > 1);
+      if (f.stage === 'erett') h += `<button class="gomb" id="arat" data-a="arat">${ico('sarlo')}${U.startHarvest}</button>`;
+      if (f.stage === 'no' && !c.hardy && s.season === 2) h += `<p class="halk">${U.frost}</p>`;
+      h += `<button class="kapcs" id="auto" role="switch" aria-checked="${f.auto}" data-a="auto">${U.autoHarvest}</button>`;
+    }
+    h += f.irrig ? `<button class="kapcs" id="pumpa" role="switch" aria-checked="${f.pumpOn}" data-a="pumpa"><span>${U.irrigation(ft(n * COST.irrigDay * (s.has('szelkut') ? 0.5 : 1)))}</span></button>` : `<button class="gomb m" id="ontoz" data-a="ontoz">${ico('csepp')}${U.installIrrig(ft(n * COST.irrigTile))}</button>`;
+    if (!f.busy) h += `<button class="gomb m" id="szunt" data-a="szunt">${U.removeField}</button>`;
+    return { t: U.fieldTitle(f.w, f.d), h, m, x };
+  }
+  p_epulet(b) {
+    const s = this.sim, U = L.ui; if (!s.buildings.includes(b)) return null; const B = BUILDINGS[b.type];
+    if (b.fixed) return { t: FIXED[b.type].name, h: `<p>${FIXED[b.type].info}</p>${b.type === 'gepszin' ? `<button class="gomb" id="ujgep" data-a="lap" data-v="gep">${U.openMachines}</button>` : ''}` };
+    let h = `<div class="kartya" style="border:0;padding:0">${this.img('b_' + b.type).replace('<img', '<img style="height:130px"')}<p>${B.info}</p></div>`;
+    if (B.animal) h += `<div class="adat"><span>${U.animals}</span><b>${B.count}</b></div><div class="adat"><span>${U.mood}</span><b>${b.happy > 0 ? U.moodGreat : U.moodGood}</b></div>`;
+    if (B.upkeep) h += `<div class="adat"><span>${U.upkeep}</span><b>${ft(B.upkeep)}</b></div>`;
+    h += `<button class="gomb m" id="bont" data-a="bont">${U.demolish(ft(B.cost * 0.5))}</button>`; return { t: B.name, h };
+  }
+  p_epit() {
+    const s = this.sim, card = ([k, B]) => `<button class="kartya" id="b-${k}" data-a="epit" data-v="${k}" ${s.money < B.cost ? 'disabled' : ''}>${this.img('b_' + k)}<b>${B.name}</b><span class="ar">${ft(B.cost)}</span><small>${B.info}</small></button>`, E = Object.entries(BUILDINGS);
+    return { t: L.ui.build, h: `<div class="racs">${E.filter(e => !e[1].deco).map(card).join('')}</div><h3>${L.ui.decor}</h3><div class="racs">${E.filter(e => e[1].deco).map(card).join('')}</div>` };
+  }
+  p_gep() {
+    const s = this.sim, U = L.ui, st = U.machineStates;
+    return { t: U.machines, h: `<div class="oszlop" style="gap:4px">${s.machines.map((m, i) => `<button class="adat" style="border:0;border-radius:12px;background:var(--halv);padding:11px 14px;align-items:center" id="g-${i}" data-a="kovet" data-v="${i}"><span>${MACHINES[m.type].name}</span><b>${st[m.waiting ? 'var' : m.state]}</b></button>`).join('')}</div><p class="halk">${U.tapMachine}</p><div class="racs">${Object.entries(MACHINES).map(([k, M]) => { const n = s.machines.filter(m => m.type === k).length, full = n >= M.max; return `<button class="kartya" id="vm-${k}" data-a="gepvesz" data-v="${k}" ${full || s.money < M.cost ? 'disabled' : ''}>${this.img('m_' + k)}<b>${M.name}</b><span class="ar">${full ? U.noRoom : ft(M.cost)}</span><small>${M.info}</small><small>${U.owned(n, M.max)}</small></button>`; }).join('')}</div>` };
+  }
+  p_piac() {
+    const s = this.sim, U = L.ui, keys = Object.keys(GOODS).sort((a, b) => (s.stock[b] || 0) * s.price(b) - (s.stock[a] || 0) * s.price(a)), have = keys.filter(k => (s.stock[k] || 0) > 0), rest = keys.filter(k => !have.includes(k));
+    const line = k => { const h = s.prices[k].hist, lo = Math.min(...h) * 0.98, hi = Math.max(...h) * 1.02, up = h[h.length - 1] >= h[Math.max(0, h.length - 4)]; return `<svg class="gorbe" viewBox="0 0 78 34" preserveAspectRatio="none" role="img" aria-label="${U.spark(h.length, up)}"><polyline points="${h.map((v, i) => `${(i / (h.length - 1) * 78).toFixed(1)},${(34 - (v - lo) / (hi - lo) * 34).toFixed(1)}`).join(' ')}" fill="none" stroke="${up ? '#3049a6' : '#d0331f'}" stroke-width="2.500" stroke-linejoin="round"/></svg>`; };
+    const row = (k, sell) => { const G = GOODS[k], q = s.stock[k] || 0, half = Math.max(1, Math.floor(q / 2)), p = s.price(k), d = Math.round((p / G.price - 1) * 100); return `<div class="aru">${this.img(k)}<div><b>${G.name}${sell ? `, ${L.amount(q, k)}` : ''}</b><small>${L.per(p, k)}, ${d > 4 ? U.dearer(d) : d < -4 ? U.cheaper(-d) : U.average}</small></div>${line(k)}${sell ? `<div class="ket"><button class="gomb m" id="f-${k}" data-a="elad" data-v="${k}:${half}">${U.sellHalf(ft(s.quote(k, half).total))}</button><button class="gomb" id="o-${k}" data-a="elad" data-v="${k}:${q}">${U.sellAll(ft(s.quote(k, q).total))}</button></div>` : ''}</div>`; };
+    return { t: U.market, h: `${meter('rak', U.granary)}<p class="halk" id="hely"></p>${have.length ? have.map(k => row(k, true)).join('') : `<p>${U.nothing}</p>`}<h3>${U.otherPrices}</h3>${rest.map(k => row(k)).join('')}`, m: { rak: [Math.min(100, s.used / s.capacity * 100), s.used / s.capacity > 0.9] }, x: { hely: U.storage(s.used, s.capacity) } };
+  }
+  p_rendel() {
+    const s = this.sim, U = L.ui; return { t: U.orders, h: (s.orders.length ? s.orders.map(o => { const q = s.stock[o.good] || 0, ok = q >= o.qty; return `<div class="aru" style="grid-template-columns:46px minmax(0,1fr) auto">${this.img(o.good)}<div><b>${L.qty(o.qty, o.good)}</b><small>${esc(U.daysLeft(L.customers[o.who], o.left))}</small><small>${U.inStock(q, o.good)}</small></div><b>${ft(o.pay)}</b><div class="ket" style="grid-template-columns:1fr"><button class="gomb ${ok ? '' : 'm'}" id="r-${o.id}" data-a="teljesit" data-v="${o.id}" ${ok ? '' : 'disabled'}>${ok ? U.deliver : U.missing(o.qty - q, o.good)}</button></div></div>`; }).join('') : `<p>${U.noOrders}</p>`) + `<div class="adat"><span>${U.reputation}</span><b>${L.num(s.reputation)} / 5</b></div><p class="halk">${U.repHint}</p>` };
+  }
+  p_bank() {
+    const s = this.sim, U = L.ui, e = Object.entries(s.ledger).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...e.map(x => Math.abs(x[1]))), sum = e.reduce((a, x) => a + x[1], 0);
+    return { t: U.bank, h: `<div class="adat" style="border:0;padding:0"><span>${U.loan}</span><b>${ft(s.loan)} / ${ft(LOAN.max)}</b></div><div class="adat"><span>${U.interest}</span><b>${ft(s.loan * LOAN.daily)}</b></div><div class="ket"><button class="gomb m" id="felvesz" data-a="felvesz" ${s.loan >= LOAN.max ? 'disabled' : ''}>${U.borrow(ft(LOAN.step))}</button><button class="gomb" id="torleszt" data-a="torleszt" ${!s.loan || s.money <= 0 ? 'disabled' : ''}>${U.repay(ft(Math.min(LOAN.step, s.loan, Math.max(0, s.money))))}</button></div><h3>${U.thisSeason((sum >= 0 ? '+' : '−') + ft(Math.abs(sum)))}</h3><div class="oszlop">${e.map(([k, v]) => `<div class="${v < 0 ? 'ki' : ''}">${L.ledger[k] ?? esc(k)}<i style="width:${Math.max(3, Math.abs(v) / mx * 100)}%"></i><b>${v > 0 ? '+' : '−'}${ft(Math.abs(v))}</b></div>`).join('') || '<p class="halk">${U.noMoves}</p>'}</div>` };
+  }
+  p_menu() {
+    const o = { ...this.g.opt, nyelv: L.code }, U = L.ui, sw = (id, n) => `<button class="kapcs" id="o-${id}" role="switch" aria-checked="${!!o[id]}" data-a="opt" data-v="${id}">${n}</button>`, sel = (id, n, l) => `<label for="o-${id}">${n}<select id="o-${id}" data-a="sel-${id}">${Object.entries(l).map(([v, t]) => `<option value="${v}" ${o[id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    return { t: U.settings, h: `${sel('nyelv', U.language, Object.fromEntries(Object.values(LANGS).map(l => [l.code, l.label])))}${sw('zene', U.music)}${sw('dof', U.dof)}${sw('vagas', U.cuts)}${sel('napszak', U.daytime, U.daytimes)}${sel('grafika', U.graphics, U.levels)}
+      <p class="halk">${U.grassNote}</p><h3>${U.controls}</h3><p>${U.controlsMouse}</p><p>${U.controlsKeys}</p>
+      <h3>${U.saving}</h3><p>${U.savingText}</p><label for="kod">${U.code}<textarea id="kod" rows="3" spellcheck="false" placeholder="${U.codeHint}"></textarea></label><div class="ket"><button class="gomb m" id="kodki" data-a="kodki">${U.codeCopy}</button><button class="gomb m" id="kodbe" data-a="kodbe">${U.codeLoad}</button></div><button class="gomb m" id="ujra" data-a="ujra">${U.restart}</button>` };
+  }
+
+  act(a, v) {
+    const g = this.g, s = this.sim, o = this.panel?.o, U = L.ui;
+    ({
+      vet: () => { if (s.orderSow(o, v)) this.toast({ text: U.sowStart(CROPS[v].name), kind: 'jo' }); }, arat: () => s.orderHarvest(o), auto: () => { o.auto = !o.auto; if (o.auto) s.orderHarvest(o); }, pumpa: () => o.pumpOn = !o.pumpOn, ontoz: () => s.installIrrig(o),
+      szunt: () => this.ask(U.removeFieldQ, U.removeFieldText, U.removeFieldYes, () => s.removeField(o)),
+      bont: () => this.ask(U.demolishQ(BUILDINGS[o.type].name), U.demolishText(ft(BUILDINGS[o.type].cost * 0.5)), U.demolishYes, () => { s.removeBuilding(o); this.open(null); }),
+      epit: () => g.setTool({ kind: 'build', type: v }), kovet: () => g.follow(s.machines[+v]), gepvesz: () => { if (s.buyMachine(v)) g.sound.play('build'); }, lap: () => this.open(v),
+      elad: () => { const [k, q] = v.split(':'); s.sell(k, +q); }, teljesit: () => s.fulfil(+v), felvesz: () => s.borrow(), torleszt: () => s.repay(), opt: () => g.setOpt(v, !g.opt[v]), 'sel-nyelv': () => setLang(v), 'sel-napszak': () => g.setOpt('napszak', v), 'sel-grafika': () => g.setOpt('grafika', v),
+      kodki: () => { const c = g.saveCode(); $('kod').value = c; $('kod').select(); navigator.clipboard?.writeText(c).then(() => this.toast({ text: U.codeCopied, kind: 'jo' }), () => this.toast({ text: U.codeSelected, kind: 'hir' })); },
+      kodbe: () => g.loadCode($('kod').value), ujra: () => this.ask(U.newGameQ, U.newGameText, U.newGame, () => g.restart()),
+    })[a]?.();
+    this.badge(); this.refresh();
+  }
+  ask(t, p, yes, fn, no = L.ui.cancel, noFn, must) {            // must: Esc-pel sem kerülhető meg, és a folytatás kapja a fókuszt
+    const d = $('ablak'); d.innerHTML = `<div class="fej"><h2>${t}</h2></div><div class="test"><p>${p}</p><div class="ket" ${no ? '' : 'style="grid-template-columns:1fr"'}>${no ? `<button class="gomb m" id="nem">${no}</button>` : ''}<button class="gomb" id="igen">${yes}</button></div></div>`;
+    let done = false; $('igen').onclick = () => { done = true; d.close(); fn(); }; if (no) $('nem').onclick = () => { done = true; d.close(); noFn?.(); };
+    d.onclose = () => { if (must && !done && !d.open) d.showModal(); }; d.showModal(); if (must) $('igen').focus();
+  }
+
+  // --- pálya fölötti jelölők -----------------------------------------------
+  float(text, x, y, z) { const e = document.createElement('span'); e.textContent = text; $('jelek').append(e); this.floats.push({ e, x, y, z, t: 0 }); }
+  marks(proj, dt) {
+    const s = this.sim, show = this.g.rig.mode === 'szabad' || this.g.rig.mode === 'gep'; this.mk ||= new Map();
+    for (const f of s.fields) {
+      const kind = !show ? null : f.full ? 'tele' : f.stage === 'erett' ? 'sarlo' : f.stage === 'no' && f.moist < 14 && s.season !== 3 ? 'csepp' : ['ures', 'tarlo'].includes(f.stage) && !f.job && s.season !== 3 ? 'mag' : null; let m = this.mk.get(f);
+      if (!kind) { if (m) { m.e.remove(); this.mk.delete(f); } continue; }
+      if (!m || m.kind !== kind) { m?.e.remove(); const e = document.createElement('button'); e.innerHTML = ico(kind); e.className = kind === 'csepp' || kind === 'tele' ? 'baj' : kind === 'mag' ? 'ures' : ''; e.tabIndex = -1; e.title = L.ui.marks[kind]; e.onclick = () => this.g.select(f); $('jelek').append(e); this.mk.set(f, m = { e, kind }); }
+      const p = proj(f.i - 14 + f.w / 2, 0.75, f.j - 14 + f.d / 2); m.e.style.display = p ? '' : 'none'; if (p) m.e.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`;
+    }
+    for (const [f, m] of this.mk) if (!s.fields.includes(f)) { m.e.remove(); this.mk.delete(f); }
+    this.floats = this.floats.filter(q => { q.t += dt; if (q.t > 1.9) { q.e.remove(); return false; } const p = proj(q.x, q.y + q.t * 0.5, q.z); q.e.style.opacity = p ? Math.min(1, (1.9 - q.t) * 2) : 0; if (p) q.e.style.transform = `translate(calc(${p[0]}px - 50%),${p[1]}px)`; return true; });
+  }
+}
