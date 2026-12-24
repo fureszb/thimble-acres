@@ -11,13 +11,17 @@ const KIND = {                             // szín, méret, élettartam, gravit
   erme:   ['#ffcf3a', 0.055, 1.4, 1.8, 0, 0.6],
   toll:   ['#fffaf0', 0.035, 2.2, 0.9, 0.2, 1.6],
   jeg:    ['#f3fbff', 0.034, 0.9, 5, 0, 0.1],
+  mag:    ['#ffd152', 0.026, 1.25, 4.2, 0, 0.35],
+  szal:   ['#e6c56a', 0.03, 1.3, 2.4, 0, 1.4],
+  fenypor: ['#f2d79a', 0.075, 2.2, -0.1, 2.4, 1.2],
+  level:  ['#d9822b', 0.05, 4.2, 0.28, 0, 0.5],
   meh:    ['#f2b51d', 0.018, 2.6, 0, 0, 0],
 };
-const SOFT = new Set(['por', 'fust', 'korom']);
+const SOFT = new Set(['por', 'fust', 'korom', 'fenypor']);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), C = new THREE.Color();
 
 export class Fx {
-  constructor(scene, max = 520) {
+  constructor(scene, max = 900) {
     this.max = max; this.p = []; this.m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.9 }), max);
     this.m.frustumCulled = false; this.m.count = 0; this.m.setColorAt(0, C.set('#fff')); this.m.castShadow = false; scene.add(this.m);
     // por és füst: a kamera felé forduló, puha szélű pamacsok
@@ -37,6 +41,7 @@ export class Fx {
       if (t >= 1 || p.y < -0.25) { this.p[i] = this.p[this.p.length - 1]; this.p.pop(); continue; }
       const f = Math.exp(-drag * dt); p.vx *= f; p.vz *= f; p.vy = p.vy * f - grav * dt;
       if (p.kind === 'meh') { p.vx = Math.cos(p.t * 5 + p.r) * 0.6; p.vz = Math.sin(p.t * 4 + p.r) * 0.6; p.vy = Math.cos(p.t * 7 + p.r) * 0.25; }
+      if (p.kind === 'level') { p.vx += Math.sin(p.t * 3 + p.r) * dt * 1.6; p.vz += Math.cos(p.t * 2.4 + p.r) * dt * 1.6; }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     }
     let k = 0;
@@ -47,8 +52,8 @@ export class Fx {
     for (const p of this.p) {
       if (SOFT.has(p.kind)) continue;
       const t = p.t / p.d[2], s = p.d[1] * p.k * (1 + p.d[4] * t) * Math.min(1, t * 8) * (1 - t ** 3);
-      const sq = p.kind === 'erme' ? 0.25 : 1;
-      this.m.setMatrixAt(n, M.compose(P.set(p.x, p.y, p.z), Q.setFromEuler(E.set(p.r + p.t * 3, p.r, p.t * 2)), S.set(s, s * sq, s))); this.m.setColorAt(n++, C.set(p.d[0]));
+      const sq = p.kind === 'erme' ? 0.25 : p.kind === 'szal' ? 2.6 : p.kind === 'level' ? 0.14 : 1, sx = p.kind === 'szal' ? s * 0.35 : s;
+      this.m.setMatrixAt(n, M.compose(P.set(p.x, p.y, p.z), Q.setFromEuler(E.set(p.r + p.t * 3, p.r, p.t * 2)), S.set(sx, s * sq, sx))); C.set(p.d[0]); if (p.kind === 'level') C.offsetHSL((p.r / 6 - 0.6) * 0.09, 0, (p.r / 6 - 0.5) * 0.12); this.m.setColorAt(n++, C);
     }
     this.m.count = n; this.m.instanceMatrix.needsUpdate = true; if (this.m.instanceColor) this.m.instanceColor.needsUpdate = true;
   }

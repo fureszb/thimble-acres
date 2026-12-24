@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const U = {                        // minden árnyaló által közösen használt értékek
-  uTime: { value: 0 }, uWind: { value: 0.5 }, uSnow: { value: 0 }, uWet: { value: 0 },
+  uTime: { value: 0 }, uWind: { value: 0.5 }, uSnow: { value: 0 }, uWet: { value: 0 }, uSky: { value: new THREE.Color('#dfeaff') }, uSun: { value: new THREE.Color('#ffffff') },
   uLeafA: { value: new THREE.Color('#6fae3c') }, uLeafB: { value: new THREE.Color('#3f7f35') }, uLeafSize: { value: 1 }, uBloom: { value: 0 },
   uGrassA: { value: new THREE.Color('#8cc04a') }, uGrassB: { value: new THREE.Color('#5f9a3a') },
 };
@@ -111,14 +111,15 @@ export class Kit {
 
 // --- közös anyagok --------------------------------------------------------
 const SNOW = `#include <normal_fragment_maps>
-  { float sn = smoothstep(0.35, 0.8, inverseTransformDirection(normal, viewMatrix).y) * uSnow; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92,0.94,0.98), sn); }`;
-function patch(mat, { vpars = '', vert = '', frag = '', fpars = '', snow = true, key }) {
+  { float sn = smoothstep(0.35, 0.8, inverseTransformDirection(normal, viewMatrix).y) * uSnow * snCover; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.71,0.76,0.86) * snTone, sn); }`;
+function patch(mat, { vpars = '', vert = '', frag = '', fpars = '', snow = true, up = false, key }) {
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, mat.userData.uniforms || {});
     const un = 'uniform float uTime,uWind,uSnow,uWet,uLeafSize,uBloom; uniform vec3 uLeafA,uLeafB,uGrassA,uGrassB;\n';
     sh.vertexShader = un + vpars + '\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vert);
     if (sh.fragmentShader.includes('<normal_fragment_maps>')) {
-      sh.fragmentShader = un + fpars + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + frag);
+      sh.fragmentShader = un + fpars + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float snCover = 1.0; vec3 snTone = vec3(1.0);\n' + frag);
+      if (up) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec3 nonPerturbedNormal = normal;');      // a fűszálak a talajjal együtt kapják a fényt
       if (snow) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', SNOW);
     }
   };
@@ -169,12 +170,14 @@ const CROP_V = `
   float cph = instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 0.6;
   float bend = transformed.y * transformed.y;
   transformed.x += (sin(uTime * 2.1 + cph) + 0.5 * sin(uTime * 3.7 + cph * 2.3)) * bend * 0.42 * uWind + (1.0 - st.z) * bend * 0.5;
-  transformed.z += cos(uTime * 1.6 + cph * 1.4) * bend * 0.22 * uWind;`;
+  transformed.z += cos(uTime * 1.6 + cph * 1.4) * bend * 0.22 * uWind;
+  float gust = smoothstep(0.35, 1.0, sin(dot(instanceMatrix[3].xz, vec2(0.75, 0.45)) - uTime * 1.5 + sin(instanceMatrix[3].z * 0.6 + uTime * 0.2) * 1.4)) * min(1.0, uWind);
+  transformed.x += gust * bend * 0.55; transformed.y -= gust * bend * 0.12;`;
 const CROP_P = 'attribute vec3 aYoung; attribute float aFruit; attribute vec3 aPiv; attribute vec3 aState; varying vec3 vCrop;';
 export const matCrop = patch(std({ roughness: 0.85, side: THREE.DoubleSide }), {
   key: 'crop', vpars: CROP_P,
   vert: CROP_V + ` vCrop = mix(aYoung, color, aFruit > 0.5 ? 1.0 : smoothstep(0.55, 1.0, st.y));
-    float tone = 0.86 + 0.28 * fract(sin(dot(instanceMatrix[3].xz, vec2(12.98, 78.2))) * 43758.5);
+    float tone = (1.0 + gust * 0.3 * transformed.y) * 0.86 + 0.28 * fract(sin(dot(instanceMatrix[3].xz, vec2(12.98, 78.2))) * 43758.5);
     vCrop = mix(vec3(0.33, 0.24, 0.13), vCrop * tone, 0.35 + 0.65 * st.z);`,
   fpars: 'varying vec3 vCrop;', frag: 'diffuseColor.rgb = vCrop;',
 });
@@ -183,8 +186,8 @@ const GRASS_V = `
   float gb = transformed.y * transformed.y * 9.0;
   transformed.x += sin(uTime * 1.9 + gph) * gb * 0.05 * uWind; transformed.y *= 1.0 - uSnow * 0.45;`;
 export const matGrass = patch(std({ roughness: 0.95, side: THREE.DoubleSide }), {
-  key: 'grass', vpars: 'varying float vG;', vert: GRASS_V + ' vG = fract(sin(dot(instanceMatrix[3].xz, vec2(5.98, 41.2))) * 43758.5);',
-  fpars: 'varying float vG;', frag: 'diffuseColor.rgb = vColor.rgb * mix(uGrassA, uGrassB, vG * 0.8) * 1.45;',
+  key: 'grass', snow: false, up: true, vpars: 'varying float vG; varying float vGy;', vert: GRASS_V + ' vGy = position.y; vG = fract(sin(dot(instanceMatrix[3].xz, vec2(5.98, 41.2))) * 43758.5);',
+  fpars: 'varying float vG; varying float vGy;', frag: 'diffuseColor.rgb = mix(uGrassB * 0.8, mix(uGrassA, uGrassB, vG * 0.8) * 1.35, smoothstep(0.0, 0.16, vGy)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.62, 0.56), uSnow * 0.55);',
 });
 
 const depth = (pars, vert, key) => patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { vpars: pars, vert, key: 'd' + key });

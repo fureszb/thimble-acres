@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sim } from './sim.js';
 import { Fleet } from './fleet.js';
-import { HALF, PLOT, POND, edge, height, ground, plotAt, clamp, toTile, tileX } from './map.js';
+import { HALF, PLOT, POND, edge, height, ground, plotAt, clamp, toTile, tileX, idx, bridgeHeight, waterField } from './map.js';
 import { BUILDINGS, MACHINES, PIECES, COST, FIELD_MAX } from './data.js';
 
 const WALK_TIME = 0.35;                    // séta közben ennyivel lassabban telik a nap, hogy legyen idő a kézi munkára
 import { L, ft, say, onLang } from './i18n.js';
-import { matGhostOk, matGhostBad } from './kit.js';
+import { matGhostOk, matGhostBad, U as U3 } from './kit.js';
 import { building } from './models.js';
 import { World } from './world.js';
 import { Life } from './life.js';
@@ -36,7 +36,7 @@ const QUALITY = {
 };
 
 // automatikus módban ezeken a lépcsőkön halad lefelé, ha a gép nem bírja (más programok miatt sem)
-const STEPS = [{ mp: 1.5, msaa: 2, sh: 2, cap: 60, dof: 1 }, { mp: 1.0, msaa: 2, sh: 3, cap: 60, dof: 1 }, { mp: 0.75, msaa: 0, sh: 4, cap: 30, dof: 1 }, { mp: 0.55, msaa: 0, sh: 6, cap: 30, dof: 0 }];
+const STEPS = [{ mp: 1.5, msaa: 2, sh: 2, cap: 60, dof: 1, ao: 1 }, { mp: 1.0, msaa: 2, sh: 3, cap: 60, dof: 1, ao: 1 }, { mp: 0.75, msaa: 0, sh: 4, cap: 30, dof: 1, ao: 0 }, { mp: 0.55, msaa: 0, sh: 6, cap: 30, dof: 0, ao: 0 }];
 
 class Game {
   constructor() {
@@ -50,7 +50,7 @@ class Game {
   async init(hot) {
     onLang(() => { this.ui?.relabel(); this.world?.nameplate(); this.title(); if (this.photo?.on) this.photo.draw(); this.guide?.show(); });
     const r = this.r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
-    r.localClippingEnabled = true; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.92; r.info.autoReset = true;
+    r.localClippingEnabled = true; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0; r.info.autoReset = true;
     progress(0.1); await breathe();
     this.thumbs = await makeThumbs(r, p => progress(0.1 + p * 0.4));
     try { await Promise.race([document.fonts.load('74px "Paytone One"', 'Tenyérnyi Thimble'), new Promise(f => setTimeout(f, 1500))]); } catch {}
@@ -95,7 +95,7 @@ class Game {
 
     s.on('sale', ({ total }) => { this.sound.play('coin'); this.ui.moneyPop(total); this.fx.burst('erme', 0.4, 0.4, 1.5, 12, 1.1); })
       .on('ripe', () => this.sound.play('ripe'))
-      .on('reaped', ({ f, qty }) => this.ui.float(`+${L.amount(qty, f.crop)}`, tileX(f.i + f.w / 2 - 0.5), 0.9, tileX(f.j + f.d / 2 - 0.5)))
+      .on('reaped', ({ f, qty }) => { this.sound.play('aratas'); this.ui.float(`+${L.amount(qty, f.crop)}`, tileX(f.i + f.w / 2 - 0.5), 0.9, tileX(f.j + f.d / 2 - 0.5)); })
       .on('product', ({ b, good, qty }) => { if (this.rig.mode !== 'film' && !this.rig.intro) this.ui.float(`+${L.qty(qty, good)}`, b.i - HALF + b.w / 2, 1.1, b.j - HALF + b.d / 2); })
       .on('buildingNew', ({ b, quiet }) => { if (!quiet) { this.sound.play('build'); this.fx.burst('por', b.i - HALF + b.w / 2, 0.1, b.j - HALF + b.d / 2, 18, 1.2); } })
       .on('buildingDone', b => { this.sound.play('goal'); this.fx.burst('por', b.i - HALF + b.w / 2, 0.2, b.j - HALF + b.d / 2, 26, 1.8); })
@@ -282,16 +282,18 @@ class Game {
     if (this.playing && !this.visit && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = 0.5; s.checkGoal(); this.post_(); }
     if (this.rig.mode === 'seta') this.walkInput(); else this.near = null;
     if (this.rig.mode === 'gep' && !s.machines.includes(this.target)) this.target = s.machines[0];
-    this.life.update(dt, dt * run); this.rig.update(dt, { machine: this.target, farmer: { x: this.life.f.x, y: this.life.f.y, z: this.life.f.z } }); this.cam.updateMatrixWorld();
+    this.life.night = this.world.night; this.life.update(dt, dt * run, this.cam); if (this.life.step) { this.life.step = false; const f = this.life.f; this.sound.step(U3.uSnow.value > 0.5 ? 'ho' : bridgeHeight(f.x, f.z) !== null ? 'fa' : s.grid[idx(clamp(toTile(f.x), 0, 27), clamp(toTile(f.z), 0, 27))] === 'ut' ? 'ut' : 'fu'); } if (this.life.flew) { this.life.flew = false; this.sound.play('szarnyak', 0.7); } this.rig.update(dt, { machine: this.target, farmer: { x: this.life.f.x, y: this.life.f.y, z: this.life.f.z } }); this.cam.updateMatrixWorld();
     if (this.playing && this.opt.vagas && this.rig.mode === 'szabad' && this.rig.idle > 75 && !this.ui.panel && !this.tool && this.speed) { this.rig.setMode('film'); }
     this.world.aim = this.rig.cur; this.world.update(dt, dt * run, this.cam, this.fx); this.fx.light.value = 1.05 - this.world.night * 0.72 - this.world.dark * 0.25; this.fx.update(dt); if (this.hoverDirty && !this.tool && !this.sel && this.mouse && this.rig.mode === 'szabad') { this.hoverDirty = false; const pup = this.pickFolk(...this.mouse) || this.pickAnimal(...this.mouse), p = !pup && this.ground(...this.mouse), pc = p && plotAt(p.x, p.z), o = p && !pc && (s.fieldAt(toTile(p.x), toTile(p.z)) || s.buildingAt(toTile(p.x), toTile(p.z))); this.outline(o && o.type !== 'fa' ? o : null); $('c').style.cursor = pup || pc || (o && o.type !== 'fa') ? 'pointer' : ''; } else if (this.rig.mode !== 'szabad' && !this.sel) this.frameBox.visible = false;
     if (s.weather === 'jeg' && run && Math.random() < dt * 9) this.sound.play('jeg');
     if (s.weather === 'vihar' && run && Math.random() < dt * 0.22) { this.world.flash = 1; this.rig.shake = 0.6; this.sound.play('thunder'); }
-    const u = this.post.u, m = this.rig.mode; u.uFocus.value = this.rig.focus; u.uAper.value += ((this.photo.on ? this.photo.aper : { szabad: 2.1, gep: 1.1, seta: 0.75, film: 1.5 }[m]) - u.uAper.value) * Math.min(1, dt * 3); u.uNight.value = this.world.night; u.uBars.value += ((m === 'film' || this.rig.event ? 1 : 0) - u.uBars.value) * Math.min(1, dt * 4); u.uFade.value = this.rig.fade || 0;
+    const u = this.post.u, m = this.rig.mode; u.uFocus.value = this.rig.focus; u.uAper.value += ((this.photo.on ? this.photo.aper : { szabad: 1.55, gep: 1.1, seta: 0.75, film: 1.5 }[m]) - u.uAper.value) * Math.min(1, dt * 3); u.uNight.value = this.world.night; u.uDusk.value = this.world.dusk || 0; u.uBars.value += ((m === 'film' || this.rig.event ? 1 : 0) - u.uBars.value) * Math.min(1, dt * 4); u.uFade.value = this.rig.fade || 0;
     this.fno = (this.fno || 0) + 1; if (this.fno % this.q.sh === 0 || this.fno < 4) this.r.shadowMap.needsUpdate = true;
     this.post.render(this.scene, this.cam);
-    this.guide.tick(dt); this.ui.tick(dt); this.ui.marks((x, y, z) => this.project(x, y, z), dt); const near = s.machines.reduce((a, q) => q.state === 'all' ? a : Math.max(a, 1 / (1 + (Math.hypot(q.x - this.cam.position.x, q.z - this.cam.position.z, this.cam.position.y) / 6) ** 2)), 0); this.sound.update({ wind: this.world.cloudy, rain: this.world.rainAmt, engine: run ? near : 0, night: this.world.night, season: s.season });
+    this.guide.tick(dt); this.ui.tick(dt); this.ui.marks((x, y, z) => this.project(x, y, z), dt); const near = s.machines.reduce((a, q) => q.state === 'all' ? a : Math.max(a, 1 / (1 + (Math.hypot(q.x - this.cam.position.x, q.z - this.cam.position.z, this.cam.position.y) / 6) ** 2)), 0); this.sound.update({ wind: this.world.cloudy, rain: this.world.rainAmt, engine: run ? near : 0, thresh: run && s.machines.some(q => q.type === 'kombajn' && q.work) ? near : 0, water: this.brook(dt), night: this.world.night, season: s.season, herd: s.buildings, close: clamp(1.3 - this.rig.goal.dist / 34, 0, 1) });
   }
+  // a patak csobogása attól függ, milyen közel járunk a vízhez
+  brook(dt) { if ((this.bt = (this.bt || 0) - dt) < 0) { this.bt = 0.4; const g = this.rig.goal, w = waterField(clamp(g.x, -HALF, HALF), clamp(g.z, -HALF, HALF)).w; this.bw = clamp(1 - w / 6, 0, 1) * clamp(1.2 - g.dist / 26, 0, 1) * (1 - U3.uSnow.value); } return this.bw; }
   project(x, y, z) { const v = (this.pv ||= new THREE.Vector3()).set(x, y, z).project(this.cam); return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
   adapt(t) {                               // a képernyőfrissítések valódi távolságát figyeli, így mások terhelését is érzi
     const d = this.raf ? t - this.raf : 0; this.raf = t; if (!this.auto || !this.playing || d <= 0 || d > 2000) return;

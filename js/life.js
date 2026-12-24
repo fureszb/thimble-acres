@@ -5,6 +5,7 @@ import { BUILDINGS } from './data.js';
 import { matAnimal, depthAnimal } from './kit.js';
 import { vehicle, animalGeo, farmer, stork } from './models.js';
 import { Folk } from './folk.js';
+import { Wild } from './wild.js';
 
 const PENS = {                             // hol járkálhatnak az állatok a karám közepéhez képest: x0, x1, z0, z1
   tyuk: { a: [-1.2, 1.2, -0.25, 1.2], sp: 0.42, step: 26, turn: 8, sz: 1 },
@@ -27,7 +28,7 @@ export class Life {
     this.f = { x: -1.6, z: 0.3, y: 0, h: 0, v: 0, phase: 0, hop: 0, home: [-1.6, 0.3], mesh: farmer() }; scene.add(this.f.mesh);
     this.truck = vehicle('teher'); this.truck.visible = false; scene.add(this.truck); this.truckT = -1;
     this.bird = stork(true); this.bird.visible = false; scene.add(this.bird);
-    sim.on('sale', () => { if (this.truckT < 0) this.truckT = 0; }); this.folk = new Folk(scene, sim, fx, this);
+    sim.on('sale', () => { if (this.truckT < 0) this.truckT = 0; }); this.folk = new Folk(scene, sim, fx, this); this.wild = new Wild(scene, sim, fx, this);
   }
   addCar(m) { const g = vehicle(m.type, m.lvl); g.position.set(m.x, 0, m.z); g.userData.m = m; this.scene.add(g); this.cars.set(m, g); }
   regear(m) { this.scene.remove(this.cars.get(m)); this.cars.delete(m); this.addCar(m); }
@@ -36,8 +37,8 @@ export class Life {
     for (let i = 0; i < B.count; i++) this.herd[B.animal].list.push({ b, cx, cz, x: cx + p.a[0] + Math.random() * (p.a[1] - p.a[0]), z: cz + p.a[2] + Math.random() * (p.a[3] - p.a[2]), h: Math.random() * 6, tx: null, wait: Math.random() * 4, phase: 0, amp: 0, head: 0, s: 0.92 + Math.random() * 0.16, y: 0 });
   }
 
-  update(dt, simDt) {
-    this.t += dt; const run = simDt > 0 ? 1 : 0, season = this.sim.season, wx = this.sim.weather;
+  update(dt, simDt, cam) {
+    this.t += dt; this.wild.update(dt, simDt > 0 ? 1 : 0, cam); const run = simDt > 0 ? 1 : 0, season = this.sim.season, wx = this.sim.weather;
     // gépek
     for (const [m, g] of this.cars) {
       const u = g.userData; g.position.set(m.x, 0, m.z); g.rotation.y = m.h; const roll = m.v * simDt;
@@ -146,6 +147,7 @@ export class Life {
     if (this.pen(f.x, f.z) !== was && f.hop <= 0) f.hop = 1;                       // átugrik a kerítésen
     f.hop = Math.max(0, f.hop - dt * 2.1);
     const g = footing(f.x, f.z); f.y += (g - f.y) * Math.min(1, dt * 14);
+    if (this.walking && Math.floor((f.phase + f.v * dt * 9.5) / Math.PI) !== Math.floor(f.phase / Math.PI)) this.step = true;
     f.phase += f.v * dt * 9.5; const sw = Math.sin(f.phase) * Math.min(0.85, f.v * 0.5);
     f.mesh.position.set(f.x, f.y + 0.02 + Math.sin(f.hop * Math.PI) * 0.42 + Math.abs(Math.sin(f.phase)) * Math.min(1, f.v) * 0.018, f.z); f.mesh.rotation.y = f.h;
     u.ll.rotation.x = sw; u.rl.rotation.x = -sw; u.la.rotation.x = -sw * 0.9 - f.hop; u.ra.rotation.x = sw * 0.9 - f.hop; u.la.rotation.z = -0.1; u.ra.rotation.z = 0.1; u.head.rotation.y = this.walking ? 0 : Math.sin(this.t * 0.6) * 0.4; u.body.rotation.z = Math.sin(f.phase) * 0.03;
