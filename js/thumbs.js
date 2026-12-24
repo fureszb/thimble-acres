@@ -1,8 +1,8 @@
 // Bolti képek: a valódi 3D modellekről készülnek induláskor, így az ikon mindig azt mutatja, amit a pályán látsz.
 import * as THREE from 'three';
 import { Kit, mesh, matProp, matCrop, matTree, matAnimal, reseed, rnd } from './kit.js';
-import { building, vehicle, cropGeo, treeGeo, vineGeo, grapeGeo, CROP_GRID } from './models.js';
-import { CROPS, BUILDINGS, MACHINES, PIECES } from './data.js';
+import { building, vehicle, cropGeo, treeGeo, vineGeo, grapeGeo, person, CROP_GRID } from './models.js';
+import { CROPS, BUILDINGS, MACHINES, PIECES, FOLK } from './data.js';
 
 const goods = {
   tojas: k => { for (const [x, z, c] of [[-0.12, 0, '#f6e4cc'], [0.12, 0.04, '#e9c9a2'], [0, 0.16, '#fbf4e8']]) k.ball(0.11, c, x, 0.13, z, { s: [0.85, 1.12, 0.85] }); k.cyl(0.32, 0.26, 0.09, '#a9835a', 0, 0, 0.05, { seg: 18 }); },
@@ -32,8 +32,8 @@ export async function makeThumbs(r, tick) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: a.texture } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.0,1.0); }', fragmentShader: 'varying vec2 u; uniform sampler2D t; void main(){ vec4 c=texture2D(t,u); vec3 x=clamp(c.rgb/max(c.a,0.001),0.0,1.0); gl_FragColor=vec4(pow(x,vec3(0.4545)),c.a); }' }));
   const qs = new THREE.Scene(); qs.add(quad); const qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), px = new Uint8Array(W * S * 4), cv = document.createElement('canvas'); cv.width = W; cv.height = S; const x = cv.getContext('2d');
   const old = r.getClearColor(new THREE.Color()), oa = r.getClearAlpha();
-  const shot = (id, o, az = 0.6, el = 0.42, k = 1) => {
-    sc.add(o); const bb = new THREE.Box3().setFromObject(o), c = bb.getCenter(new THREE.Vector3()), rad = bb.getSize(new THREE.Vector3()).length() / 2;
+  const shot = (id, o, az = 0.6, el = 0.42, k = 1, up = 0) => {
+    sc.add(o); const bb = new THREE.Box3().setFromObject(o), c = bb.getCenter(new THREE.Vector3()).add(new THREE.Vector3(0, up, 0)), rad = bb.getSize(new THREE.Vector3()).length() / 2;
     const d = rad / Math.sin(12 * Math.PI / 180) * 0.86 * k; cam.position.set(c.x + Math.sin(az) * Math.cos(el) * d, c.y + Math.sin(el) * d, c.z + Math.cos(az) * Math.cos(el) * d); cam.lookAt(c);
     r.setClearColor(0, 0); r.setRenderTarget(a); r.clear(); r.render(sc, cam); r.setRenderTarget(b); r.clear(); r.render(qs, qc); r.readRenderTargetPixels(b, 0, 0, W, S, px);
     const im = x.createImageData(W, S); for (let y = 0; y < S; y++) im.data.set(px.subarray((S - 1 - y) * W * 4, (S - y) * W * 4), y * W * 4); x.putImageData(im, 0, 0); out[id] = cv.toDataURL('image/png'); sc.remove(o); r.setRenderTarget(null);
@@ -49,6 +49,7 @@ export async function makeThumbs(r, tick) {
   for (const id in BUILDINGS) jobs.push(() => { if (id === 'fa') { reseed(400); shot(id, new THREE.Mesh(treeGeo.akac(), matTree), 0.5, 0.2); } else shot('b_' + id, building(id), 0.55, 0.42, 0.86); });
   for (const id in PIECES) jobs.push(() => { const g = new THREE.Group(); plots[id](g); shot('d_' + id, g, 0.5, 0.5, 0.82); });
   jobs.push(() => { reseed(7); const k = new Kit(); k.box(2.4, 0.1, 1.5, '#86ab4c', 0, 0, 0); k.box(2.4, 0.03, 0.62, '#b08a5c', 0, 0.09, 0); for (const z of [-0.16, 0.16]) k.box(2.4, 0.012, 0.09, '#8f6d47', 0, 0.115, z); for (let i = 0; i < 26; i++) k.blob(0.03, '#cbb18a', (i / 26 - 0.5) * 2.3, 0.12, (i % 2 ? 1 : -1) * (0.27 + (i % 5) * 0.012), { det: 1 }); shot('b_ut', mesh(k.build()), 0.75, 0.5, 0.86); });
+  for (const id in FOLK) jobs.push(() => shot('f_' + id, person(id, true), 0.3, 0.08, 0.5, 0.14));
   for (const id in MACHINES) jobs.push(() => shot('m_' + id, vehicle(id), 0.75, 0.32, 0.9));
   for (let i = 0; i < jobs.length; i++) { jobs[i](); if (i % 4 === 3) { tick(i / jobs.length); await new Promise(f => setTimeout(f, 0)); } }
   out.b_fa = out.fa; r.setClearColor(old, oa); a.dispose(); b.dispose();

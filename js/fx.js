@@ -9,6 +9,8 @@ const KIND = {                             // szín, méret, élettartam, gravit
   viz:    ['#d8f1ff', 0.026, 0.85, 3.6, 0, 0.2],
   sziv:   ['#ff4d6a', 0.06, 1.5, -0.5, 0.3, 1.5],
   erme:   ['#ffcf3a', 0.055, 1.4, 1.8, 0, 0.6],
+  toll:   ['#fffaf0', 0.035, 2.2, 0.9, 0.2, 1.6],
+  jeg:    ['#f3fbff', 0.034, 0.9, 5, 0, 0.1],
   meh:    ['#f2b51d', 0.018, 2.6, 0, 0, 0],
 };
 const SOFT = new Set(['por', 'fust', 'korom']);

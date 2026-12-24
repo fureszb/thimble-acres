@@ -246,6 +246,12 @@ export const animalGeo = {
     }
     k.rod([0, 0.5, -0.34], [0, 0.25, -0.39], 0.012, a, p(0)); k.ball(0.028, w, 0, 0.23, -0.39, p(0));
   }),
+  roka: () => beast((k, p) => {
+    const h = { head: [0.2, 0.12, 1] }, o = '#d9702a', w = '#fbf3e6', d = '#3a2a24';
+    k.ball(0.085, o, 0, 0.17, 0, p(0, { s: [0.8, 0.85, 1.75], seg: 12, seg2: 8 })); k.ball(0.07, w, 0, 0.15, 0.06, p(0, { s: [0.75, 0.75, 1.1] })); k.ball(0.062, o, 0, 0.235, 0.17, p(0, { ...h, s: [1, 0.92, 1.1] })); k.add(new THREE.ConeGeometry(0.036, 0.1, 8), w, p(0, { ...h, p: [0, 0.22, 0.25], r: [PI / 2, 0, 0] })); k.ball(0.013, '#17120f', 0, 0.222, 0.3, p(0, { ...h, seg: 6, seg2: 4 }));
+    for (const s of [-1, 1]) { k.add(new THREE.ConeGeometry(0.026, 0.065, 5), o, p(0, { ...h, p: [s * 0.036, 0.305, 0.155] })); k.ball(0.009, '#17120f', s * 0.028, 0.25, 0.222, p(0, { ...h, seg: 6, seg2: 4 })); for (const z of [0.1, -0.1]) k.rod([s * 0.042, 0.14, z], [s * 0.042, 0, z + 0.008], 0.014, d, p(0, { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.15, 1] })); }
+    k.rod([0, 0.18, -0.13], [0, 0.15, -0.27], 0.045, o, p(0, { r2: 0.03 })); k.ball(0.05, o, 0, 0.155, -0.25, p(0, { s: [0.95, 0.95, 1.5] })); k.ball(0.036, w, 0, 0.15, -0.335, p(0, { s: [0.9, 0.9, 1.4] }));
+  }),
   puli: () => beast((k, p) => {                         // a gazda kutyája
     const h = { head: [0.17, 0.1, 1] }, b = '#1f1e22';
     k.blob(0.115, b, 0, 0.125, -0.01, p(0, { det: 2, rough: 0.12, s: [0.95, 0.9, 1.3] })); k.blob(0.085, b, 0, 0.2, 0.135, p(0, { ...h, det: 2, rough: 0.16 }));
@@ -267,6 +273,24 @@ export function farmer() {
   const la = limb(-0.13, 0.49, arm), ra = limb(0.13, 0.49, arm), ll = limb(-0.052, 0.25, leg), rl = limb(0.052, 0.25, leg);
   g.add(body, head, la, ra, ll, rl); g.userData = { body, head, la, ra, ll, rl };
   return g;
+}
+
+// a szomszédok: ugyanaz a csontváz, más ruha, haj és fejfedő
+export function person(id, bust) {
+  const g = new THREE.Group(), mk = fn => { const k = new Kit(); fn(k); return mesh(k.build()); }, skin = id === 'pista' ? '#dfa27c' : '#efbd96';
+  const P = {
+    juli: { arm: '#fbf6ea', leg: '#3a3f63', shoe: '#2f2a2c', body: k => { k.cyl(0.105, 0.185, 0.3, '#2f4f9a', 0, 0.05, 0, { seg: 18 }); k.box(0.2, 0.17, 0.14, '#fbf6ea', 0, 0.34, 0, { bev: 0.05 }); k.box(0.15, 0.24, 0.02, '#f6f1e6', 0, 0.09, 0.145, { r: [-0.24, 0, 0] }); k.box(0.21, 0.03, 0.145, '#d3382b', 0, 0.33, 0); for (let i = 0; i < 5; i++) k.ball(0.013, i % 2 ? '#d3382b' : '#f1b92f', -0.05 + i * 0.025, 0.12, 0.172, { seg: 6, seg2: 5 }); },
+      head: k => { k.ball(0.085, '#d3382b', 0, 0.082, -0.014, { s: [1, 1.02, 1] }); k.ball(0.07, skin, 0, 0.07, 0.022); k.ball(0.028, '#d3382b', 0, -0.004, 0.045); for (let i = 0; i < 9; i++) { const a = i * 0.7 - 2.8; k.ball(0.009, '#fff7e4', Math.sin(a) * 0.083, 0.115 + (i % 3) * 0.018, -0.014 + Math.cos(a) * 0.055, { seg: 6, seg2: 4 }); } k.box(0.07, 0.014, 0.02, '#d9d4cc', 0, 0.112, 0.07); } },
+    pista: { arm: '#c9b48a', leg: '#4a5a4c', shoe: '#3b2c22', body: k => { k.ball(0.125, '#4a5a4c', 0, 0.31, 0.012, { s: [1, 1, 0.82] }); k.box(0.2, 0.14, 0.13, '#4a5a4c', 0, 0.24, 0, { bev: 0.04 }); k.box(0.205, 0.1, 0.135, '#c9b48a', 0, 0.4, 0, { bev: 0.04 }); for (const s of [-1, 1]) k.box(0.028, 0.14, 0.15, '#3b4a3d', s * 0.055, 0.37, 0.002); k.box(0.012, 0.1, 0.012, C.acel, 0.07, 0.3, 0.105); },
+      head: k => { k.ball(0.075, skin, 0, 0.07, 0); k.ball(0.017, '#d18a68', 0, 0.066, 0.078, { seg: 7, seg2: 5 }); for (const s of [-1, 1]) k.rod([0, 0.045, 0.078], [s * 0.045, 0.036, 0.066], 0.013, '#d8d4cc'); k.cyl(0.082, 0.08, 0.035, '#4a4038', 0, 0.108, -0.006, { seg: 16 }); k.box(0.1, 0.014, 0.06, '#3b332c', 0, 0.106, 0.085, { r: [0.15, 0, 0] }); } },
+    erzsi: { arm: '#f7f9fb', leg: '#4b6fa5', shoe: '#e9e4da', body: k => { k.box(0.2, 0.32, 0.14, '#f7f9fb', 0, 0.16, 0, { bev: 0.035 }); k.box(0.08, 0.12, 0.012, '#54b0a0', 0, 0.36, 0.068); k.box(0.012, 0.28, 0.01, '#c9d3dc', 0, 0.17, 0.071); for (const s of [-1, 1]) { k.rod([s * 0.045, 0.47, 0.04], [s * 0.03, 0.36, 0.078], 0.007, '#33363c'); k.box(0.055, 0.05, 0.01, '#e6ebf0', s * 0.055, 0.21, 0.071); } k.ball(0.016, C.acel, 0.03, 0.345, 0.082, { seg: 8, seg2: 6 }); },
+      head: k => { k.ball(0.082, '#6e4326', 0, 0.082, -0.016); k.ball(0.07, skin, 0, 0.068, 0.018); k.ball(0.042, '#6e4326', 0, 0.165, -0.035); k.box(0.12, 0.03, 0.03, '#6e4326', 0, 0.122, 0.056, { bev: 0.012 }); } },
+    bence: { arm: '#f1b92f', leg: '#2b4a9b', shoe: '#d3382b', size: 0.76, body: k => { k.box(0.19, 0.12, 0.13, '#2b4a9b', 0, 0.23, 0, { bev: 0.04 }); for (let i = 0; i < 4; i++) k.box(0.2, 0.046, 0.135, i % 2 ? '#fbf6ea' : '#f1b92f', 0, 0.32 + i * 0.045, 0, { bev: 0.012 }); },
+      head: k => { k.ball(0.08, skin, 0, 0.075, 0); k.ball(0.078, '#c98a3c', 0, 0.086, -0.016); k.ball(0.068, skin, 0, 0.07, 0.02); k.ball(0.085, '#d3382b', 0, 0.112, -0.006, { s: [1, 0.62, 1] }); k.box(0.1, 0.012, 0.08, '#d3382b', 0, 0.108, 0.1, { r: [0.12, 0, 0], bev: 0.005 }); for (const s of [-1, 1]) k.ball(0.007, '#d98f62', s * 0.038, 0.058, 0.08, { seg: 5, seg2: 4 }); } },
+  }[id];
+  const body = mk(P.body), head = mk(k => { P.head(k); for (const s of [-1, 1]) k.ball(0.0095, '#2a211c', s * 0.027, 0.085, 0.083, { seg: 6, seg2: 4 }); k.box(0.03, 0.007, 0.012, '#b5583f', 0, 0.033, 0.083); }); head.position.y = 0.51;
+  const limb = (x, y, fn) => { const m = mk(fn); m.position.set(x, y, 0); return m; }, arm = k => { k.box(0.055, 0.15, 0.06, P.arm, 0, -0.15, 0, { bev: 0.02 }); k.ball(0.032, skin, 0, -0.17, 0); }, leg = k => { k.box(0.07, 0.2, 0.075, P.leg, 0, -0.2, 0, { bev: 0.02 }); k.box(0.075, 0.06, 0.12, P.shoe, 0, -0.25, 0.018, { bev: 0.02 }); };
+  const la = limb(-0.13, 0.49, arm), ra = limb(0.13, 0.49, arm); g.add(body, head, la, ra); la.rotation.z = -0.1; ra.rotation.z = 0.1; if (bust) return g; const ll = limb(-0.052, 0.25, leg), rl = limb(0.052, 0.25, leg); g.add(ll, rl); g.scale.setScalar(P.size || 1); g.userData = { body, head, la, ra, ll, rl }; return g;
 }
 
 // --- fák ------------------------------------------------------------------

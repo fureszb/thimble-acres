@@ -27,6 +27,14 @@ export class Sound {
       case 'broken': this.hiss(0, 0.5, 0.5, 500); for (let i = 0; i < 4; i++) this.tone(120 - i * 14, i * 0.13, 0.1, 0.16, 'square', 60); break;
       case 'hammer': this.tone(900, 0, 0.05, 0.05, 'triangle', 500); this.hiss(0, 0.05, 0.1, 1800); break;
       case 'goal': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.11, 0.5, 0.08, 'triangle')); break;
+      case 'tojas': this.tone(700, 0, 0.07, 0.09, 'sine', 980); this.tone(980, 0.07, 0.09, 0.07, 'sine', 760); break;
+      case 'locsol': this.hiss(0, 0.7, 0.16, 3200, 'highpass'); this.hiss(0.05, 0.5, 0.1, 1500); break;
+      case 'csobban': this.hiss(0, 0.22, 0.28, 1100); this.tone(420, 0.02, 0.14, 0.1, 'sine', 130); this.tone(620, 0.13, 0.1, 0.05, 'sine', 240); break;
+      case 'roka': for (let i = 0; i < 2; i++) this.tone(760, i * 0.24, 0.17, 0.09, 'sawtooth', 430); break;
+      case 'beszel': [[310, 390], [370, 300], [330, 430]].forEach(([a, b], i) => this.tone(a, i * 0.13, 0.12, 0.09, 'triangle', b)); break;
+      case 'vasar': [392, 523, 659, 523, 784].forEach((f, i) => { this.tone(f, i * 0.14, 0.24, 0.07, 'square'); this.tone(f * 1.5, i * 0.14, 0.22, 0.035, 'triangle'); }); break;
+      case 'motor': this.tone(60, 0, 0.7, 0.2, 'sawtooth', 110); this.hiss(0, 0.35, 0.14, 300); break;
+      case 'jeg': this.tone(2400 + Math.random() * 1600, 0, 0.03, 0.02, 'triangle', 1200); this.hiss(0, 0.04, 0.05, 4200); break;
       case 'letter': this.hiss(0, 0.18, 0.18, 2600); [659, 880].forEach((f, i) => this.tone(f, 0.12 + i * 0.14, 0.5, 0.06, 'triangle')); break;
       case 'bad': this.tone(220, 0, 0.18, 0.12, 'triangle', 165); break;
       case 'ripe': this.tone(784, 0, 0.3, 0.06); this.tone(1175, 0.1, 0.4, 0.05); break;

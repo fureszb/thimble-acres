@@ -24,7 +24,7 @@ export default {
   code: 'en', label: 'English', num, ft, amount, qty, goods,
   per: (p, k) => `${ft(p)}${k === 'tojas' ? ' each' : '/' + unitOf(1, k)}`,
   seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
-  weather: { napos: 'Sunny', felhos: 'Cloudy', eso: 'Rain', vihar: 'Storm', hoseg: 'Heat wave', ho: 'Snow' },
+  weather: { napos: 'Sunny', felhos: 'Cloudy', eso: 'Rain', vihar: 'Storm', hoseg: 'Heat wave', ho: 'Snow', jeg: 'Hail' },
   buildings: {
     tyuk: { name: 'Chicken yard', info: '14 eggs a day for 1 sack of feed.' },
     juh: { name: 'Sheepfold', info: 'Curly-horned Racka sheep. 2.4 kg of wool a day.' },
@@ -65,6 +65,12 @@ export default {
     seta: { text: 'Pet an animal', hint: 'Click the dog, or use the Walk camera to visit the chickens.' },
     ontozes: { text: 'Install irrigation on a field', hint: 'You will find it in the field window.' },
     allat: { text: 'Keep at least two kinds of animals', hint: 'Build a sheepfold or a cowshed.' },
+    segit: { text: 'Help a neighbor', hint: 'Someone drops by now and then. Click them, or talk to them on a walk.' },
+    kezi: { text: 'Work 24 tiles with a machine you drive yourself', hint: 'On a walk, get on the tractor or the combine.' },
+    vasar: { text: 'Finish in the top three at the village fair', hint: 'It opens on day 6 of every autumn and lasts three days.' },
+    baratok: { text: 'Make friends with all four neighbors', hint: 'Do three favors for each of them.' },
+    pecas: { text: 'Catch 25 fish with a rod', hint: 'On a walk, stand at the edge of the pond or the stream.' },
+    gyoztes: { text: 'Win the village fair twice', hint: 'Wine, cheese and bread score the most points.' },
     fajta: { text: 'Harvest five different crops', hint: 'Each one needs its own season and amount of water.' },
     vagyon: { text: 'Save 250,000 Ft with no debt', hint: 'Pay back the loan under Bank.' },
     ut: { text: 'Own 14 tiles of road', hint: 'Road is the first card in the Build window.' },
@@ -80,20 +86,40 @@ export default {
     negyallat: { text: 'Keep chickens, sheep, cows and bees', hint: 'An apiary does best next to flowering fields.' },
     hirnev: { text: 'Reach reputation 5 with 25 orders', hint: 'Every order you deliver improves your name.' },
     flotta: { text: 'Own three level 3 machines', hint: 'Upgrade them in the Machines window.' },
-    tartalek: { text: 'Save 2,500,000 Ft with no debt', hint: 'Bread, cheese and wine earn the most.' },
+    tartalek: { text: 'Save 4,000,000 Ft with no debt', hint: 'Bread, cheese and wine earn the most.' },
   },
-  ledger: { 'Öntözés': 'Irrigation', 'Fenntartás': 'Upkeep', 'Gépek': 'Machines', 'Kamat': 'Interest', 'Takarmány': 'Feed', 'Eladás': 'Sales', 'Megrendelés': 'Orders', 'Beruházás': 'Investments', 'Vetés': 'Sowing', 'Visszabontás': 'Demolition', 'Jutalom': 'Rewards', 'Üzemanyag': 'Fuel', 'Javítás': 'Repairs', 'Trágyázás': 'Manure', 'Biztosítás': 'Insurance' },
+  ledger: { 'Szomszédok': 'Neighbors', 'Öntözés': 'Irrigation', 'Fenntartás': 'Upkeep', 'Gépek': 'Machines', 'Kamat': 'Interest', 'Takarmány': 'Feed', 'Eladás': 'Sales', 'Megrendelés': 'Orders', 'Beruházás': 'Investments', 'Vetés': 'Sowing', 'Visszabontás': 'Demolition', 'Jutalom': 'Rewards', 'Üzemanyag': 'Fuel', 'Javítás': 'Repairs', 'Trágyázás': 'Manure', 'Biztosítás': 'Insurance' },
 
-  // Grandpa's letters, one per chapter; the seventh closes the story
+  // Grandpa's letters, one per chapter; the last one closes the story
   story: [
     { title: 'The key to the farm', text: 'Here is the key. The farm is yours now. The wheat on the first field will be ripe soon, and I have already plowed the other one. Take your time: sow, wait for the harvest, and see what it fetches at the market.' },
     { title: 'Life in the yard', text: 'I saw the truck leave with your first crop. Now fill that yard with life! Animals earn money even while the soil rests, and customers pay more than the market. And pet the dog for me.' },
     { title: 'Tired soil', text: 'Soil gets tired when you always ask it for the same thing. Rotate your crops, and build roads, because mud eats tractors. I found the old millstones in the barn: flour will take you further than wheat.' },
     { title: 'Bread and cheese', text: 'The baker wanted to buy your flour. I told him you would bake your own bread! One more thing: the vineyard, the forest and the pond are for sale. You do not need them all at once, so pick the one you like.' },
     { title: 'Beyond the fence', text: 'New land, new work. Prune the vines before the end of summer and pick the grapes in autumn; the wine is ready by spring. Cut only as much wood as grows back. Fish sells best in winter.' },
+    { title: 'The village', text: 'A farm is worth as much as the neighbors who stop by. Julie, Steve, Lizzie and Ben all count on you. And in autumn there is the fair: bring your best goods, and do not let Thyme Hill Farm take the ribbon again!' },
     { title: 'Best farm in the county', text: 'I have entered you in the county farm contest. The jury looks at your reputation, your machines and your cash box. It will not be easy, but I saw where you started.' },
     { title: 'Back home', text: 'You won! I am sitting on the bench in front of the house and cannot get enough of the view. I have no more advice to give. The farm is yours, so run it the way you like.' },
   ],
+
+  // neighbors: five requests in a row, then a farewell
+  folk: {
+    juli: { name: 'Aunt Julie', role: 'Best cook in the village', perk: 'Your bakery makes 20% more bread.', last: 'So much kindness from one neighbor! Take this envelope, and come over for lunch on Sunday.', asks: [
+      'I am making noodles for Sunday and I have run out of eggs. Could you spare thirty?', 'My back cannot take the bending any more. Collect the eggs from the nests by hand and show me how quick you are!',
+      'I hear you grind your own wheat. I would bake a strudel if I had some flour.', 'There is a wedding in the village! We need eighty loaves, and yours are the only ones I trust.', 'I am baking honey cookies for the grandchildren. Five kilos of honey would do, the real kind!'] },
+    pista: { name: 'Old Steve', role: 'Retired mechanic', perk: 'Machine repairs cost 40% less.', last: 'You drive better than I ever did. I was saving this for a machine of my own, so spend it for me.', asks: [
+      'I plowed this land for forty years. Get on the tractor yourself for once and sow twelve tiles!', 'My potatoes have rotted in the cellar. Thirty sacks would see me through to spring.', 'I hear the driving is going well. Now do it properly: forty tiles, sowing or harvesting, I do not mind.',
+      'Fish soup without paprika is just hot water. Could you bring me some, ground?', 'The workshop needs a new roof. Ten cubic meters of timber should do it.'] },
+    erzsi: { name: 'Lizzie', role: 'Vet', perk: 'Your animals give 10% more.', last: 'These animals could not be in a better place. The clinic is chipping in too.', asks: [
+      'Your animals are shy of people. Pet six of them so they get used to us!', 'I need knitted blankets for the sick lambs at the clinic. Six kilos of wool would be enough.', 'I am raising orphaned calves and they drink like mad. Forty liters of milk would save lives.',
+      'I am hosting a charity dinner for the shelter. Could you bring four kilos of cheese?', 'A fox has been seen around here. Do not hurt it, just chase it away from the chickens!'] },
+    bence: { name: 'Ben', role: 'The kid next door', perk: 'He picks up any eggs left in the nests.', last: 'Best summer of my life! You can have my piggy bank. Mom put some in too.', asks: [
+      'Can I watch you water? You fill the can at the well. Water the fields eight times and I will count!', 'Dad says you know how to fish. Catch three and I will hold the bucket!', 'I want a sunflower maze for my school. With twenty sacks of seed it will be huge next year.',
+      'The pumpkin lantern contest is coming! One out of ten sacks has to be scary.', 'I am running a fishing contest and you are the only grown-up in it. The goal is eight fish!'] },
+  },
+  // things to do by hand
+  deeds: { hajt: n => `${n} ${s(n, 'tile')} with a machine you drive`, locsol: n => `${n} ${s(n, 'watering')} with the can`, simogat: n => `${n} ${s(n, 'animal')} petted`, tojas: n => `${n} ${s(n, 'nest')} of eggs`, horgasz: n => `${n} fish with a rod`, roka: n => `${n} ${s(n, 'fox', 'foxes')} chased away` },
+  rivals: ['Birch Grove Farm', 'Thyme Hill Farm', 'Wild Pear Farm'],
 
   msg: {
     ripe: (name, w, d) => `Ripe: ${low(name)} (${w}×${d} tiles)`,
@@ -112,6 +138,8 @@ export default {
     noFit: 'It doesn\'t fit here.', roadThere: 'There is already a road here.',
     built: name => `Finished: ${low(name)}`, broke: name => `Your ${low(name)} has broken down. Get it repaired under Machines.`, repaired: name => `Repaired: ${low(name)}`, serviced: name => `Serviced: ${low(name)}`, payout: x => `Insurance payout: ${x}`,
     wine: n => `The wine is ready: ${n} bottles`, forestTired: 'The forest is worn out, so logging has stopped.', fullStore: 'The granary is full.',
+    visit: name => `You have a visitor: ${name}`, askReady: name => `Favor done: ${name}. Report it in the Journal.`, fair: 'The village fair is open: every price is 15% higher for three days.',
+    fox: 'A fox is sneaking up on the chickens! Click it, or run over there.', foxChased: 'You chased the fox away.', foxDog: 'The dog chased the fox away.', foxWon: 'The fox got in. The chickens will not lay for three days.',
   },
 
   ui: {
@@ -186,7 +214,7 @@ export default {
     removeFieldQ: 'Remove this field?', removeFieldText: 'The crop on it is lost too, and you don\'t get your money back.', removeFieldYes: 'Remove',
     demolishQ: name => `Demolish: ${low(name)}?`, demolishText: back => `You get half the price back: ${back}.`, demolishYes: 'Demolish',
     newGameText: 'The save of your current farm will be lost.', cancel: 'Cancel',
-    marks: { tele: 'Granary full', sarlo: 'Ready to harvest', csepp: 'Thirsty', mag: 'Ready to sow', epul: 'Under construction', csavar: 'Broken down', ollo: 'Needs pruning', hal: 'Ready to fish' },
+    marks: { tele: 'Granary full', sarlo: 'Ready to harvest', csepp: 'Thirsty', mag: 'Ready to sow', epul: 'Under construction', csavar: 'Broken down', ollo: 'Needs pruning', hal: 'Ready to fish', beszed: 'Visitor', roka: 'Fox!', zaszlo: 'Village fair' },
 
     goalDone: (text, reward) => `Goal reached: ${low(text[0]) + text.slice(1)}. Reward: ${reward}`,
     brokeQ: 'You are out of money', brokeText: 'The bank will reschedule your debt once: it clears your negative balance and gives you 60,000 Ft, but all of it is added to your loan.', accept: 'Accept',
@@ -196,8 +224,13 @@ export default {
     placeTouch: name => `${name}: drag it into place, then put it down.`, placeMouse: name => `${name}: click where you want it.`,
     place: 'Put down', done: 'Done', noFit: 'It doesn\'t fit here', dragRect: 'Hold and drag a rectangle.', fixedThing: 'This is part of the farm and can\'t be removed.',
     followHint: name => `${name}. Press the button again for the next machine.`,
-    walkHint: 'W A S D: walk, Shift: run, drag: look around, F G R: actions',
+    walkHint: 'W A S D: walk, Shift: run, drag: look around, F G R: actions. Days pass more slowly on a walk.',
+    walkTouch: 'Walk with the stick on the left. Days pass more slowly on a walk.', driveTouch: 'The stick is your throttle and steering. Working by hand yields 8% more.',
+    driveHint: 'W and S: forward and reverse, A and D: steer. Working by hand yields 8% more.',
+    drive: name => `Get on the ${low(name)}`, getOff: 'Get off', reapHere: 'Start harvesting', pickEggs: 'Pick up the eggs', fillCan: 'Fill the watering can', waterField: n => `Water, ${n} left`, goFish: 'Go fishing', waitBite: 'Wait for a bite…', pull: 'Pull it out!', missed: 'The fish got away.', noBite: 'The fish are not biting any more today.', talk: name => `Talk to ${name}`, chase: 'Chase the fox away',
+    folkTitle: 'Neighbors', folkNone: 'You have not met anyone yet. Visitors start coming in chapter 2.', setAside: 'Your workshops leave the requested goods alone.', folkIdle: 'Nothing needed right now.', folkDone: 'A true friend.', hearts: (n, max) => `${n} of ${max} hearts`, perkAt: (n, perk) => `From ${n} hearts: ${low(perk[0]) + perk.slice(1)}`, perkOn: perk => `Helping you: ${low(perk[0]) + perk.slice(1)}`, giveIt: 'Hand it over', tellIt: 'Share the news', thanks: (name, pay) => `${name} is grateful. Gift: ${pay}`,
+    fairTitle: 'Village fair', fairInfo: n => `Every price is 15% higher for ${n} more ${s(n, 'day')}.`, fairPick: 'Enter up to three goods. Processed goods and a good reputation score the most.', fairNothing: 'You have nothing to enter right now.', fairEnter: n => `Enter ${n} ${s(n, 'product')}`, fairYou: 'You', fairRank: n => `Place ${n}`, fairPts: n => `${n} points`, fairPrize: 'Prizes: 45,000, 22,000 and 10,000 Ft.', openFair: 'Open the village fair',
     pet: { tyuk: 'Pet the chicken', juh: 'Pet the sheep', tehen: 'Pet the cow', puli: 'Pet the dog' },
-    ride: name => `Ride the ${low(name)}`, manageField: 'Manage this field', books: 'Go in and do the books',
+    manageField: 'Manage this field', books: 'Go in and do the books',
   },
 };

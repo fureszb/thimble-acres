@@ -6,7 +6,7 @@ import { Sim } from '../js/sim.js';
 
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
 const { hu, en } = LANGS, goods = Object.keys(D.GOODS);
-const arg = { q: 45, n: 1, k: 'buza', name: 'X', who: 'X', w: 6, d: 4, p: 12, max: 3, used: 10.5, cap: 300, days: 12, year: 2, day: 3, season: 'X', seasons: ['X', 'Y'], up: true, bees: true, text: 'Xy', mode: 'X' };
+const arg = { q: 45, n: 1, k: 'buza', name: 'X', who: 'X', w: 6, d: 4, p: 12, max: 3, used: 10.5, cap: 300, days: 12, year: 2, day: 3, season: 'X', seasons: ['X', 'Y'], up: true, bees: true, text: 'Xy', mode: 'X', perk: 'Xy' };
 const call = f => f(...f.toString().match(/^\(?([^)=]*)\)?\s*=>/)[1].split(',').map(a => a.trim()).filter(Boolean).map(a => arg[a] ?? '1'));
 
 (function same(a, b, path) {
@@ -23,6 +23,8 @@ const call = f => f(...f.toString().match(/^\(?([^)=]*)\)?\s*=>/)[1].split(',').
 for (const c of ['hu', 'en']) {
   setLang(c);
   for (const [t, keys] of [['CROPS', ['name', 'note']], ['PRODUCTS', ['name']], ['BUILDINGS', ['name', 'info']], ['FIXED', ['name', 'info']], ['MACHINES', ['name', 'info']], ['PIECES', ['name', 'info']], ['CRAFTS', ['name']], ['GOALS', ['text', 'hint']]]) for (const k in D[t]) for (const key of keys) ok(D[t][k][key], `${c} ${t}.${k}.${key} hiányzik`);
+  for (const k in D.FOLK) { ok(L.folk[k].asks.length === D.FOLK[k].asks.length, `${c} szomszéd kérései: ${k}`); for (const a of D.FOLK[k].asks) ok(a.act ? L.deeds[a.act] : D.GOODS[a.good], `${c} ${k}: ismeretlen kérés`); }
+  ok(L.story.length === D.CHAPTERS + 1, `${c} levelek száma`);
   for (const k in D.WEATHER) ok(L.weather[k], `${c} időjárás ${k}`);
   for (const k of goods) for (const q of [1, 2.5, 40]) ok(!/undefined|NaN/.test(L.qty(q, k) + L.amount(q, k) + L.per(q, k)), `${c} mennyiség ${k}`);
 }

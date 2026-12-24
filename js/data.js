@@ -94,10 +94,11 @@ export const WEATHER = {
   vihar:  { evap: 0.2,  rain: 42 },
   hoseg:  { evap: 1.9,  rain: 0 },
   ho:     { evap: 0.2,  rain: 5 },
+  jeg:    { evap: 0.3,  rain: 24 },
 };
 export const WEATHER_ODDS = [
-  { napos: 40, felhos: 25, eso: 30, vihar: 5 },
-  { napos: 42, hoseg: 20, felhos: 14, eso: 14, vihar: 10 },
+  { napos: 40, felhos: 25, eso: 29, vihar: 4, jeg: 2 },
+  { napos: 42, hoseg: 20, felhos: 14, eso: 14, vihar: 7, jeg: 3 },
   { napos: 30, felhos: 32, eso: 33, vihar: 5 },
   { napos: 25, felhos: 33, ho: 42 },
 ];
@@ -112,6 +113,18 @@ export const PIECES = {
 // gépfejlesztés: 2 lépcső, mindegyik gyorsít, takarékosabb és strapabíróbb
 export const UPGRADE = { cost: [0.38, 0.58], speed: 1.22, fuel: 0.85, wear: 0.72, off: 1.35, max: 3 };
 
+// szomszédok: egymás után öt kérésük van; good: hozz ennyi árut, act: végezd el ennyiszer kézzel
+export const FOLK = {
+  juli:  { asks: [{ ch: 2, good: 'tojas', n: 30 }, { ch: 2, act: 'tojas', n: 8 }, { ch: 3, good: 'liszt', n: 10 }, { ch: 4, good: 'kenyer', n: 80 }, { ch: 5, good: 'mez', n: 5 }] },
+  pista: { asks: [{ ch: 2, act: 'hajt', n: 12 }, { ch: 2, good: 'krumpli', n: 30 }, { ch: 3, act: 'hajt', n: 40 }, { ch: 4, good: 'orolt', n: 14 }, { ch: 5, good: 'ronk', n: 10 }] },
+  erzsi: { asks: [{ ch: 2, act: 'simogat', n: 6 }, { ch: 2, good: 'gyapju', n: 6 }, { ch: 3, good: 'tej', n: 40 }, { ch: 4, good: 'sajt', n: 4 }, { ch: 5, act: 'roka', n: 1 }] },
+  bence: { asks: [{ ch: 2, act: 'locsol', n: 8 }, { ch: 2, act: 'horgasz', n: 3 }, { ch: 3, good: 'napraforgo', n: 20 }, { ch: 4, good: 'tok', n: 10 }, { ch: 5, act: 'horgasz', n: 8 }] },
+};
+export const FRIEND = 3;                  // ennyi szívtől segít a szomszéd: Juli néni a kemencénél, Pista bácsi a javításnál, Erzsi az állatoknál, Bence a tojásoknál
+export const HAND = { nest: 5, egg: 2, can: 10, water: 72, bites: 3, care: 1.08 };      // fészkenként ennyi tojáskupac, kannányi víz, napi kapás; kézi munkával ennyivel több a termés
+export const FAIR = { from: 6, days: 3, price: 1.15, prize: [45000, 22000, 10000], show: { tojas: 20, tej: 10, gyapju: 2, mez: 2, liszt: 4, kenyer: 20, orolt: 6, sajt: 1, szolo: 4, bor: 6, ronk: 2, hal: 3 },
+  points: { tok: 18, levendula: 17, paprika: 16, tojas: 17, tej: 17, gyapju: 19, mez: 22, liszt: 18, orolt: 22, kenyer: 25, szolo: 20, sajt: 29, bor: 31, ronk: 14, hal: 20 } };      // vásár ősszel; a fel nem sorolt termény 5 egység és 14 pont
+
 const stock = (s, k) => s.stats.made?.[k] || 0;      // eddig összesen ennyi készült belőle
 // ch: fejezet; egy fejezet céljai tetszőleges sorrendben teljesíthetők
 export const GOALS = [
@@ -123,11 +136,13 @@ export const GOALS = [
   { id: 'seta',    ch: 2, reward: 6000,   check: s => s.stats.pets >= 1 },
   { id: 'ontozes', ch: 2, reward: 12000,  check: s => s.fields.some(f => f.irrig) },
   { id: 'allat',   ch: 2, reward: 25000,  check: s => s.herds() >= 2 },
+  { id: 'segit',   ch: 2, reward: 10000,  uj: 1, check: s => s.helped >= 1 },
   { id: 'fajta',   ch: 3, reward: 30000,  check: s => s.stats.kinds.length >= 5 },
   { id: 'vagyon',  ch: 3, reward: 40000,  check: s => s.money >= 250000 && s.loan === 0 },
   { id: 'ut',      ch: 3, reward: 10000,  check: s => s.roads.size >= 14 },
   { id: 'valtas',  ch: 3, reward: 15000,  check: s => (s.stats.turns || 0) >= 4 },
   { id: 'orlo',    ch: 3, reward: 20000,  check: s => s.has('orlo') },
+  { id: 'kezi',    ch: 3, reward: 15000,  uj: 1, check: s => (s.stats.hand.hajt || 0) >= 24 },
   { id: 'kenyer',  ch: 4, reward: 35000,  check: s => stock(s, 'kenyer') >= 600 },
   { id: 'sajt',    ch: 4, reward: 35000,  check: s => stock(s, 'sajt') >= 40 },
   { id: 'gep2',    ch: 4, reward: 25000,  check: s => s.machines.some(m => m.lvl > 1) },
@@ -136,11 +151,15 @@ export const GOALS = [
   { id: 'ronk',    ch: 5, reward: 40000,  check: s => stock(s, 'ronk') >= 100 },
   { id: 'hal',     ch: 5, reward: 40000,  check: s => stock(s, 'hal') >= 100 },
   { id: 'negyallat', ch: 5, reward: 40000, check: s => s.herds() >= 3 && s.has('mehes') },
-  { id: 'hirnev',  ch: 6, reward: 60000,  check: s => s.reputation >= 5 && s.stats.orders >= 25 },
-  { id: 'flotta',  ch: 6, reward: 60000,  check: s => s.machines.filter(m => m.lvl >= UPGRADE.max).length >= 3 },
-  { id: 'tartalek', ch: 6, reward: 100000, check: s => s.money >= 2500000 && s.loan === 0 },
+  { id: 'vasar',   ch: 6, reward: 30000,  uj: 1, check: s => s.stats.fairBest > 0 && s.stats.fairBest <= 3 },
+  { id: 'baratok', ch: 6, reward: 60000,  uj: 1, check: s => Object.keys(FOLK).every(k => s.friend(k)) },
+  { id: 'pecas',   ch: 6, reward: 15000,  uj: 1, check: s => (s.stats.hand.horgasz || 0) >= 25 },
+  { id: 'hirnev',  ch: 7, reward: 60000,  check: s => s.reputation >= 5 && s.stats.orders >= 25 },
+  { id: 'gyoztes', ch: 7, reward: 60000,  uj: 1, check: s => s.stats.fairWins >= 2 },
+  { id: 'flotta',  ch: 7, reward: 60000,  check: s => s.machines.filter(m => m.lvl >= UPGRADE.max).length >= 3 },
+  { id: 'tartalek', ch: 7, reward: 100000, check: s => s.money >= 4000000 && s.loan === 0 },
 ];
-export const CHAPTERS = 6;
+export const CHAPTERS = 7;
 
 // a nevek mindig az éppen választott nyelven olvashatók: CROPS.buza.name, BUILDINGS.tyuk.info, GOALS[0].text
 const texts = (table, pick, ...keys) => { for (const k in table) for (const key of keys) Object.defineProperty(table[k], key, { get: () => pick()[table[k].id || k][key] }); };

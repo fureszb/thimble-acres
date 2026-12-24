@@ -398,10 +398,10 @@ export class World {
   update(dt, simDt, cam, fx) {
     const w = this.sim.weather, k = 1 - Math.exp(-dt * 0.9);
     U.uTime.value += dt;
-    const want = { napos: 0.25, hoseg: 0.05, felhos: 0.8, eso: 0.95, vihar: 1, ho: 0.85 }[w];
-    this.cloudy = lerp(this.cloudy, want, k); this.dark = lerp(this.dark, w === 'vihar' ? 1 : w === 'eso' ? 0.55 : w === 'ho' ? 0.2 : w === 'felhos' ? 0.18 : 0, k);
-    this.rainAmt = lerp(this.rainAmt, w === 'eso' ? 0.75 : w === 'vihar' ? 1 : 0, k * 1.4); this.snowAmt = lerp(this.snowAmt, w === 'ho' ? 1 : 0, k * 1.2);
-    U.uWind.value = lerp(U.uWind.value, w === 'vihar' ? 2.2 : w === 'eso' ? 1.0 : w === 'hoseg' ? 0.3 : 0.6, k); U.uWet.value = lerp(U.uWet.value, this.rainAmt, k * 0.5);
+    const want = { napos: 0.25, hoseg: 0.05, felhos: 0.8, eso: 0.95, vihar: 1, ho: 0.85, jeg: 0.95 }[w];
+    this.cloudy = lerp(this.cloudy, want, k); this.dark = lerp(this.dark, w === 'vihar' ? 1 : w === 'jeg' ? 0.75 : w === 'eso' ? 0.55 : w === 'ho' ? 0.2 : w === 'felhos' ? 0.18 : 0, k);
+    this.rainAmt = lerp(this.rainAmt, w === 'eso' ? 0.75 : w === 'vihar' ? 1 : w === 'jeg' ? 0.55 : 0, k * 1.4); this.snowAmt = lerp(this.snowAmt, w === 'ho' ? 1 : 0, k * 1.2);
+    U.uWind.value = lerp(U.uWind.value, w === 'vihar' ? 2.2 : w === 'jeg' ? 1.7 : w === 'eso' ? 1.0 : w === 'hoseg' ? 0.3 : 0.6, k); U.uWet.value = lerp(U.uWet.value, this.rainAmt, k * 0.5);
     this.applySeason(1 - Math.exp(-dt * 1.2));
 
     // napszak
