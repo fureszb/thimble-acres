@@ -1,0 +1,18 @@
+// Offline működés: telepítéskor a teljes játék a gyorsítótárba kerül, utána onnan indul.
+// A következő két sort az `npm run pwa` írja (tools/pwa.mjs), kézzel ne módosítsd.
+const VERSION = 'a5ae46131310';
+const FILES = ["css/style.css","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","js/audio.js","js/camera.js","js/data.js","js/fleet.js","js/folk.js","js/fx.js","js/guide.js","js/i18n.js","js/kit.js","js/lang/en.js","js/lang/hu.js","js/life.js","js/main.js","js/map.js","js/minimap.js","js/models.js","js/music.js","js/photo.js","js/plots.js","js/post.js","js/pwa.js","js/share.js","js/sim.js","js/thumbs.js","js/ui.js","js/wild.js","js/world.js","manifest.webmanifest","vendor/fonts/fonts.css","vendor/fonts/nunito-sans-latin-ext-opsz-normal.woff2","vendor/fonts/nunito-sans-latin-opsz-normal.woff2","vendor/fonts/paytone-one-latin-400-normal.woff2","vendor/fonts/paytone-one-latin-ext-400-normal.woff2","vendor/three/addons/environments/RoomEnvironment.js","vendor/three/addons/geometries/RoundedBoxGeometry.js","vendor/three/addons/utils/BufferGeometryUtils.js","vendor/three/three.module.min.js"];
+
+const PREFIX = 'tanya-', CACHE = PREFIX + VERSION, ROOT = new URL('./', self.location).pathname;
+
+// no-cache: a böngésző HTTP-tárából se kerülhessen régi fájl az új változatba. Ha egy fájl is hiányzik, marad az előző változat.
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', ...FILES].map(f => new Request(f, { cache: 'no-cache' }))))));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))));
+self.addEventListener('message', e => { if (e.data === 'frissits') self.skipWaiting(); });
+
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
+  if (e.request.mode === 'navigate') { if (u.pathname !== ROOT && u.pathname !== ROOT + 'index.html') return; e.respondWith(serve('./', e.request)); return; }   // a ?lang= és a ?nap= ugyanaz az oldal
+  if (FILES.includes(u.pathname.slice(ROOT.length))) e.respondWith(serve(e.request, e.request));
+});
+const serve = async (key, req) => (await (await caches.open(CACHE)).match(key, { ignoreSearch: true })) || fetch(req);

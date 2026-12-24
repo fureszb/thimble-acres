@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Thimble Acres · Tenyérnyi Tanya</title>
 <meta name="description" content="Thimble Acres (Tenyérnyi Tanya) is a 3D farm management game played in the browser, in English and Hungarian. The farm is a miniature diorama on a wooden plinth: the player ploughs fields, sows and harvests crops, keeps animals, sells on a changing market and plans around seasons and weather. It has a free camera, a machine-follow camera, a cinematic camera and a walk mode.">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,500;6..12,700;6..12,800&family=Paytone+One&display=swap">
+<meta name="theme-color" content="#22347a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
 <link rel="stylesheet" href="css/style.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body class="cim">
 <canvas id="c" data-ta="canvas"></canvas>
@@ -19,6 +22,7 @@
   <h1 data-t="title">Thimble Acres</h1>
   <p data-t="tagline"></p>
   <div class="sor"><button id="folytat" class="fo" data-t="continue" hidden></button><button id="ujjatek" class="fo" data-t="loading" disabled></button><button id="napi" class="fo" data-t="daily" hidden></button></div>
+  <button id="letolt" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span data-t="getApp"></span></button>
   <div id="toltes"><i></i></div>
 </section>
 
@@ -60,5 +64,6 @@
 <dialog id="ablak"></dialog>
 <script type="module" src="js/i18n.js"></script>
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/pwa.js"></script>
 </body>
 </html>

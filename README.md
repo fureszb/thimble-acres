@@ -2,7 +2,7 @@
 
 **[Play it in your browser](https://tanya.1crt.top/?lang=en)** · [Magyarul: Tenyérnyi Tanya](https://tanya.1crt.top/?lang=hu)
 
-A whole farm that fits on your table. Thimble Acres is a small 3D farm management game built with Three.js: plow fields, sow and harvest, keep animals, build roads, craft goods, get to know the neighbors, and get everything in before the storm. No install, no account, no build step.
+A whole farm that fits on your table. Thimble Acres is a small 3D farm management game built with Three.js: plow fields, sow and harvest, keep animals, build roads, craft goods, get to know the neighbors, and get everything in before the storm. No account, no build step, and it can be installed as an app (PWA) that also runs offline.
 
 ![The farm as a wooden-plinth diorama](docs/diorama.jpg)
 
@@ -47,12 +47,14 @@ The game saves itself in your browser. A save code in the settings moves a farm 
 
 ## Run it locally
 
-You need Node.js for the tests and Python 3 for the local server. The game itself loads Three.js and its fonts from public CDNs, so it needs an internet connection.
+You need Node.js for the tests and Python 3 for the local server. Three.js and the fonts are bundled in `vendor/`, so the game makes no outside requests.
 
 ```bash
 npm start      # http://localhost:5180
 npm test       # language parity, game rules, maps, shared links, music and simulated farms
 ```
+
+After changing any game file, run `npm run pwa`: it refreshes the file list and version in `sw.js`, so installed copies pick up the update. `npm run deploy` does this by itself.
 
 ## Code layout
 
@@ -64,6 +66,7 @@ npm test       # language parity, game rules, maps, shared links, music and simu
 | `js/camera.js`, `js/post.js`, `js/photo.js`, `js/thumbs.js` | Cameras, ambient occlusion, depth of field, photo mode, icons |
 | `js/audio.js`, `js/music.js` | Synthesized sound and seasonal music |
 | `js/ui.js`, `js/guide.js`, `js/minimap.js`, `js/main.js` | Interface, first steps and game loop |
+| `sw.js`, `js/pwa.js`, `manifest.webmanifest`, `tools/pwa.mjs` | Installable app, download helper, offline cache and updates |
 | `js/i18n.js`, `js/lang/` | Language selection and texts |
 
 Identifiers and comments in the code are in Hungarian.
@@ -76,4 +79,4 @@ A Tenyérnyi Tanya egy böngészőben futó 3D farmjáték: szánts, vess, arass
 
 ## License
 
-[MIT](LICENSE). Three.js (MIT) and the Paytone One and Nunito Sans fonts (SIL OFL) are loaded from their CDNs and are not part of this repository.
+[MIT](LICENSE). Three.js (MIT) and the Paytone One and Nunito Sans fonts (SIL OFL) are bundled in `vendor/` with their own licenses.

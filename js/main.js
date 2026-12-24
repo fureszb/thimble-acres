@@ -21,6 +21,7 @@ import { UI } from './ui.js';
 import { Photo } from './photo.js';
 import { Guide } from './guide.js';
 import { clean, pack, unpack, dailyOpt, isDay, today } from './share.js';
+import { offerApp } from './pwa.js';
 
 const $ = id => document.getElementById(id), KEY = 'tenyernyi-tanya-1', KEY_DAY = 'tenyernyi-tanya-nap', OPT = 'tenyernyi-tanya-opt';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
@@ -64,6 +65,7 @@ class Game {
     $('folytat').onclick = () => { this.start(); const n = this.opt.lepes; if (!this.visit && n > 0 && n < 90) this.guide.start(n); }; $('ujjatek').onclick = () => this.visit ? this.goHome() : this.ui.newGame(o => this.fresh(o), { warn: this.hasSave });
     $('napi').onclick = () => this.ui.daily(this.nap || today()); $('haza').onclick = () => this.goHome(); $('fotoz').onclick = () => this.photo.on ? this.photo.close() : this.photo.open(); if (this.badLink) this.ui.ask(L.ui.badLinkQ, L.ui.badLink, L.ui.done, () => {}, '');
     this.bind(); requestAnimationFrame(t => this.loop(t)); if (hot?.playing) this.start(true);
+    offerApp({ save: () => this.hasSave && !this.visit ? this.saveCode() : '', quiet: !!(this.visit || this.nap || this.badLink || hot?.playing) });
   }
 
   title() {

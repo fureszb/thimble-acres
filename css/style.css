@@ -17,6 +17,8 @@ html:not(.kesz) #cimlap{opacity:0}
 #nyelvek{display:flex;width:max-content;gap:2px;margin:-8px 0 14px -4px;padding:3px;border-radius:13px;background:#ffffff1f}#nyelvek button{min-height:38px;padding:0 14px;border-radius:10px;font-size:15px}#nyelvek button[aria-pressed=true]{background:#fff;color:var(--ind)}
 #cimlap h1{font-size:clamp(36px,6.4vw,52px)}
 #cimlap p{margin:12px 0 22px;font-size:17px;max-width:40ch}
+#letolt{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;margin-top:14px;padding:8px 18px;border-radius:14px;border:2px solid #ffffff8c;color:#fff;font-size:16px;font-weight:800}#letolt:active{background:#ffffff26}
+.appfej{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:center}.appfej img{display:block}.lepesek{list-style:none;margin:0;padding:0;display:grid;gap:8px}.lepesek li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;background:var(--halv);border-radius:14px;padding:10px 14px 10px 10px;line-height:1.35}.lepesek svg{width:44px;height:44px;padding:10px;background:#fff;border-radius:11px;color:var(--ind2)}.appment{display:grid;gap:10px;border-top:1px solid var(--vonal);padding-top:14px;font-size:15px}.test textarea{width:100%;font-size:13px;-webkit-user-select:text;user-select:text}
 .sor{display:flex;flex-wrap:wrap;gap:10px}
 .fo{background:var(--pap);color:#fff;min-height:48px;padding:10px 24px;border-radius:14px;font-size:17px;font-weight:800;box-shadow:0 4px 0 #8d1d10}
 .fo:active{transform:translateY(3px);box-shadow:0 1px 0 #8d1d10}
@@ -127,5 +129,5 @@ dialog{border:0;border-radius:22px;padding:0;max-width:min(440px,calc(100% - 32p
   #sugo{bottom:calc(140px + var(--b))}#sugo.fent{bottom:auto;top:calc(120px + var(--t))}.csuszkak{grid-template-columns:1fr}.csuszkak label{grid-template-columns:96px 1fr}.tonusok button{font-size:13px}.terkep{grid-template-columns:128px 1fr}.terkep canvas{width:128px;height:128px}#vendeg{width:calc(100% - 24px);justify-content:space-between;font-size:15px}.vendegseg.setal #bot,.vendegseg.setal #futas{bottom:calc(110px + var(--b))}.evszakok{grid-template-columns:1fr 1fr}
   .setal #also{align-items:center;bottom:calc(18px + var(--b))}.setal .seb{align-self:center;margin:0}#bot{bottom:calc(76px + var(--b))}#futas{bottom:calc(92px + var(--b))}
 }
-@media(max-height:480px) and (min-width:560px){#panel{max-height:calc(100% - 90px);top:8px;bottom:auto;left:auto;right:8px;width:340px;z-index:7}.cel{display:none}.eszk button{height:48px}}
+@media(max-height:480px) and (min-width:560px){#cimlap{bottom:calc(10px + var(--b));padding:20px 26px}#cimlap h1{font-size:34px}#cimlap p{margin:8px 0 14px}#panel{max-height:calc(100% - 90px);top:8px;bottom:auto;left:auto;right:8px;width:340px;z-index:7}.cel{display:none}.eszk button{height:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
