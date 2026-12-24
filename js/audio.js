@@ -27,6 +27,7 @@ export class Sound {
       case 'broken': this.hiss(0, 0.5, 0.5, 500); for (let i = 0; i < 4; i++) this.tone(120 - i * 14, i * 0.13, 0.1, 0.16, 'square', 60); break;
       case 'hammer': this.tone(900, 0, 0.05, 0.05, 'triangle', 500); this.hiss(0, 0.05, 0.1, 1800); break;
       case 'goal': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.11, 0.5, 0.08, 'triangle')); break;
+      case 'kattan': this.hiss(0, 0.03, 0.4, 2600, 'highpass'); this.hiss(0.09, 0.05, 0.3, 1800); break;
       case 'tojas': this.tone(700, 0, 0.07, 0.09, 'sine', 980); this.tone(980, 0.07, 0.09, 0.07, 'sine', 760); break;
       case 'locsol': this.hiss(0, 0.7, 0.16, 3200, 'highpass'); this.hiss(0.05, 0.5, 0.1, 1500); break;
       case 'csobban': this.hiss(0, 0.22, 0.28, 1100); this.tone(420, 0.02, 0.14, 0.1, 'sine', 130); this.tone(620, 0.13, 0.1, 0.05, 'sine', 240); break;

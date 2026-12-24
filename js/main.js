@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sim } from './sim.js';
 import { Fleet } from './fleet.js';
-import { HALF, PLOT, edge, height, ground, plotAt, clamp, toTile, tileX } from './map.js';
+import { HALF, PLOT, POND, edge, height, ground, plotAt, clamp, toTile, tileX } from './map.js';
 import { BUILDINGS, MACHINES, PIECES, COST, FIELD_MAX } from './data.js';
 
 const WALK_TIME = 0.35;                    // séta közben ennyivel lassabban telik a nap, hogy legyen idő a kézi munkára
@@ -18,10 +18,14 @@ import { Rig, MODES } from './camera.js';
 import { Sound } from './audio.js';
 import { makeThumbs } from './thumbs.js';
 import { UI } from './ui.js';
+import { Photo } from './photo.js';
+import { Guide } from './guide.js';
+import { clean, pack, unpack, dailyOpt, isDay, today } from './share.js';
 
-const $ = id => document.getElementById(id), KEY = 'tenyernyi-tanya-1', OPT = 'tenyernyi-tanya-opt';
+const $ = id => document.getElementById(id), KEY = 'tenyernyi-tanya-1', KEY_DAY = 'tenyernyi-tanya-nap', OPT = 'tenyernyi-tanya-opt';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 const touch = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const obj_ = v => v && typeof v === 'object' ? { ...v } : {};
 const breathe = () => new Promise(r => setTimeout(r, 0)), progress = p => { $('toltes').firstChild.style.width = `${p * 100}%`; };
 
 // mp: legfeljebb ennyi millió képpont készül, akármekkora is a kijelző; sh: hány képkockánként frissül az árnyék
@@ -44,20 +48,38 @@ class Game {
     this.sound = new Sound(); this.sound.on = this.opt.hang; this.sound.music = this.opt.zene;
   }
   async init(hot) {
-    onLang(() => { this.ui?.relabel(); this.world?.nameplate(); });
+    onLang(() => { this.ui?.relabel(); this.world?.nameplate(); this.title(); if (this.photo?.on) this.photo.draw(); this.guide?.show(); });
     const r = this.r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
     r.localClippingEnabled = true; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.92; r.info.autoReset = true;
     progress(0.1); await breathe();
     this.thumbs = await makeThumbs(r, p => progress(0.1 + p * 0.4));
     try { await Promise.race([document.fonts.load('74px "Paytone One"', 'Tenyérnyi Thimble'), new Promise(f => setTimeout(f, 1500))]); } catch {}
-    const save = hot?.sim || store.get(KEY); this.hasSave = !!save && !save.over;
-    this.build(this.hasSave ? save : null); progress(0.9); await breathe();
+    const q = new URLSearchParams(location.search), link = location.hash.startsWith('#t=') && location.hash.slice(3); this.nap = isDay(q.get('nap')) ? q.get('nap') : null;
+    this.photo = new Photo(this); this.guide = new Guide(this);
+    const save = hot?.sim || store.get(KEY); this.hasSave = !!save && !save.over; let guest = null; if (link) try { guest = await unpack(link); } catch (e) { console.warn('A meghívó nem olvasható.', e); this.badLink = true; }
+    this.visit = !!guest; this.build(guest || (this.hasSave ? save : null)); progress(0.9); await breathe();
     for (const o of [this.world.rain, this.world.snow]) o.visible = true; this.r.shadowMap.needsUpdate = true; this.r.compile(this.scene, this.cam); this.post.render(this.scene, this.cam);
     this.frame(performance.now()); progress(1);
-    const b = $('ujjatek'); b.disabled = false; say(b, this.hasSave ? 'newGame' : 'letsGo'); $('folytat').hidden = !this.hasSave; setTimeout(() => $('toltes').hidden = true, 350);
-    $('folytat').onclick = () => this.start(); b.onclick = () => this.ui.newGame(o => { this.build(null, o); this.start(); }, { warn: this.hasSave });
+    setTimeout(() => $('toltes').hidden = true, 350); this.title();
+    $('folytat').onclick = () => { this.start(); const n = this.opt.lepes; if (!this.visit && n > 0 && n < 90) this.guide.start(n); }; $('ujjatek').onclick = () => this.visit ? this.goHome() : this.ui.newGame(o => this.fresh(o), { warn: this.hasSave });
+    $('napi').onclick = () => this.ui.daily(this.nap || today()); $('haza').onclick = () => this.goHome(); $('fotoz').onclick = () => this.photo.on ? this.photo.close() : this.photo.open(); if (this.badLink) this.ui.ask(L.ui.badLinkQ, L.ui.badLink, L.ui.done, () => {}, '');
     this.bind(); requestAnimationFrame(t => this.loop(t)); if (hot?.playing) this.start(true);
   }
+
+  title() {
+    const b = $('ujjatek'), v = this.visit; if (!this.world) return; b.disabled = false; say(b, v ? 'goHome' : this.hasSave ? 'newGame' : 'letsGo'); $('folytat').hidden = !v && !this.hasSave; say($('folytat'), v ? 'lookAround' : 'continue'); $('napi').hidden = v; if (this.nap) $('napi').classList.add('hivo');
+    const p = document.querySelector('#cimlap p'); if (v) p.textContent = L.ui.visitText(this.sim.name || L.ui.noName, this.sim.year); else say(p, 'tagline');
+  }
+  goHome() { location.href = location.pathname + (new URLSearchParams(location.search).get('lang') ? `?lang=${L.code}` : ''); }
+  fresh(o) { this.day = null; this.build(null, o); this.start(); if ((this.opt.lepes ?? 0) < 90) this.guide.start(); }
+  // a napi kihívás külön mentésbe kerül, a saját tanyát nem érinti
+  startDaily(day) { if (this.playing) this.save(); this.guide.pause(); const d = store.get(KEY_DAY) || {}; this.day = day; const run = d.run?.daily === day && !d.run.over ? d.run : null; this.build(run, run ? undefined : dailyOpt(day)); this.start(); }
+  dailyBest() { return obj_(store.get(KEY_DAY)?.best); }
+  finish(net) {
+    const s = this.sim, d = store.get(KEY_DAY) || {}, best = obj_(d.best), old = best[s.daily]; best[s.daily] = Math.max(net, old ?? -1e12); for (const k of Object.keys(best).sort().slice(0, -60)) delete best[k];
+    store.set(KEY_DAY, { best, run: null }); this.sound.play(net > (old ?? -1e12) ? 'vasar' : 'goal'); this.ui.open(null); this.ui.dailyEnd(s, old);
+  }
+  leaveDaily() { this.day = null; const save = store.get(KEY); this.hasSave = !!save && !save.over; if (this.hasSave) { this.build(save); this.start(); } else this.goHome(); }
 
   // új vagy betöltött tanya felépítése
   build(save, opt) {
@@ -90,9 +112,11 @@ class Game {
       .on('weather', w => { if (w === 'vihar') this.cut({ x: 0, y: 1, z: 1, pitch: 0.3, dist: 30, yaw: this.rig.goal.yaw + 0.5, fov: 30 }); })
       .on('season', k => { if (k === 3 || k === 0) this.cut({ x: -0.8, y: 0.6, z: -1, pitch: 0.24, dist: 11, yaw: 0.5, fov: 30 }); })
       .on('day', () => this.save())
+      .on('finish', net => this.finish(net))
       .on('broke', () => this.broke());
   }
   start(instant) {
+    document.body.classList.toggle('vendegseg', this.visit); $('vendeg').hidden = !this.visit; if (this.visit) this.ui.visitBar();
     this.sound.start(); this.playing = true; document.body.classList.remove('cim'); $('cimlap').hidden = true; this.rig.intro = null; this.rig.idle = 0;
     Object.assign(this.rig.goal, { x: 0.8, y: 0, z: 2.6, yaw: 0.45, pitch: 0.7, dist: Math.min(this.rig.far, this.cam.aspect < 1 ? 34 : 27), fov: 26 }); this.rig.stiff = instant || calm ? 30 : 1.5; this.sound.play('rooster');
   }
@@ -104,12 +128,13 @@ class Game {
     const s = this.sim, U = L.ui; if (!s.rescued) this.ui.ask(U.brokeQ, U.brokeText, U.accept, () => s.rescue(), U.newGame, () => this.restart(true), true);
     else this.ui.ask(U.overQ, U.overText(s.year, s.seasonName, s.stats.harvests), U.newGame, () => this.restart(true), '', null, true);
   }
-  restart(must) { this.ui.newGame(o => { store.del(KEY); this.build(null, o); this.start(); }, { must, warn: !must }); }
+  restart(must) { this.ui.newGame(o => { store.del(KEY); this.fresh(o); }, { must, warn: !must }); }
 
   // --- mentés, beállítások ------------------------------------------------
-  save() { if (this.playing && !this.sim.over) store.set(KEY, this.sim.save()); }
+  save() { if (!this.playing || this.sim.over || this.visit) return; if (this.sim.daily) store.set(KEY_DAY, { ...store.get(KEY_DAY), run: this.sim.save() }); else store.set(KEY, this.sim.save()); }
   saveCode() { return btoa(unescape(encodeURIComponent(JSON.stringify(this.sim.save())))); }
-  loadCode(c) { try { const o = JSON.parse(decodeURIComponent(escape(atob(c.trim())))); if (/[<>]|\\"/.test(JSON.stringify(o))) throw 0; new Sim(o); store.set(KEY, o); this.build(o); this.start(); this.ui.toast({ text: L.ui.loaded, kind: 'jo' }); } catch { this.ui.toast({ text: L.ui.badCode, kind: 'baj' }); } }
+  loadCode(c) { try { const o = clean(JSON.parse(decodeURIComponent(escape(atob(c.trim()))))); new Sim(o); store.set(KEY, o); this.build(o); this.start(); this.ui.toast({ text: L.ui.loaded, kind: 'jo' }); } catch { this.ui.toast({ text: L.ui.badCode, kind: 'baj' }); } }
+  async shareLink() { return `${location.origin}${location.pathname}#t=${await pack(this.sim.save())}`; }
   setOpt(k, v) {
     this.opt[k] = v; store.set(OPT, this.opt);
     if (k === 'zene') this.sound.music = v; if (k === 'dof') this.post.setDof(v && (!this.auto || !!STEPS[this.step].dof)); if (k === 'napszak') this.world.todMode = v;
@@ -130,7 +155,7 @@ class Game {
     if (this.ghost) { this.scene.remove(this.ghost); this.ghost = null; } this.tool = t; this.tiles.count = 0; $('cimke').hidden = true; if (t) { if (this.rig.mode !== 'szabad') this.camera('szabad'); this.sel = null; this.ui.open(null); } else this.ui.open(this.ui.panel?.k || null, this.ui.panel?.o);
     if (t?.kind === 'build') { this.ghost = building(t.type === 'fa' ? 'viragos' : t.type); this.ghost.traverse(o => { if (o.isMesh) { o.castShadow = false; o.material = matGhostOk; } }); this.ghost.visible = false; this.scene.add(this.ghost); }
     const s = $('segito'); s.hidden = !t; if (!t) return;
-    const U = L.ui, text = t.kind === 'field' ? U.fieldHelp(ft(COST.fieldTile)) : t.kind === 'ut' ? U.roadHelp(ft(COST.roadTile)) : t.kind === 'bont' ? U.removeHelp(ft(COST.clearTree)) : U[touch ? 'placeTouch' : 'placeMouse'](BUILDINGS[t.type].name);
+    const U = L.ui, text = t.kind === 'field' ? U.fieldHelp(ft(this.sim.fieldTile)) : t.kind === 'ut' ? U.roadHelp(ft(COST.roadTile)) : t.kind === 'bont' ? U.removeHelp(ft(COST.clearTree)) : U[touch ? 'placeTouch' : 'placeMouse'](BUILDINGS[t.type].name);
     s.innerHTML = `<span>${text}</span>${t.kind === 'build' && touch ? `<button class="gomb" id="letesz">${U.place}</button>` : ''}<button class="gomb m" id="megse">${t.kind === 'build' ? U.cancel : U.done}</button>`; $('megse').onclick = () => this.setTool(null); if ($('letesz')) $('letesz').onclick = () => this.placeGhost(); this.ui.tools(t.kind === 'field' ? 'szant' : t.kind === 'bont' ? 'bont' : 'epit');
     if (t.kind === 'build' && touch) this.moveGhost(innerWidth / 2, innerHeight / 2);
   }
@@ -183,7 +208,7 @@ class Game {
     if (F.fox && !F.fox.flee && at(F.fox, 0.2, 0.45)) return { kind: 'uz' }; if (F.guest && !F.guest.away && at(F.guest, 0.35, 0.35)) return { kind: 'beszel', id: F.guest.id }; return null;
   }
   click(x, y) {
-    if (this.rig.intro || this.rig.mode === 'film') return; const who = !this.tool && this.pickFolk(x, y); if (who) return this.interact(who); const pet = !this.tool && this.pickAnimal(x, y); if (pet) return this.interact(pet); const h = this.pick(x, y);
+    if (this.rig.intro || this.rig.mode === 'film' || this.photo.on) return; if (this.visit) { const pet = this.pickAnimal(x, y); if (pet) this.interact(pet); return; } const who = !this.tool && this.pickFolk(x, y); if (who) return this.interact(who); const pet = !this.tool && this.pickAnimal(x, y); if (pet) return this.interact(pet); const h = this.pick(x, y);
     if (this.tool?.kind === 'bont') { if (h.b?.type === 'fa') { if (this.sim.removeBuilding(h.b)) { this.sound.play('build'); this.fx.burst('por', tileX(h.b.i), 0.3, tileX(h.b.j), 10); } } else if (h.f || (h.b && !h.b.fixed)) { this.setTool(null); this.select(h.f || h.b); } else if (h.b) this.ui.toast({ text: L.ui.fixedThing, kind: 'hir' }); else { const p = this.ground(x, y); if (p && this.sim.removeRoad(toTile(p.x), toTile(p.z))) this.sound.play('build'); } return; }
     if (this.rig.mode === 'seta') return; if (h.m) return this.follow(h.m); if (h.pc) return this.selectPiece(h.pc); if (h.f || (h.b && h.b.type !== 'fa')) this.select(h.f || h.b); else if (this.ui.panel) this.ui.open(null);
   }
@@ -191,7 +216,7 @@ class Game {
   onPanel(p) { this.sel = p?.o?.w ? p.o : null; this.outline(this.sel); }
 
   // --- kamera -------------------------------------------------------------
-  camera(m) { if (this.rig.intro) return; this.sound.play('click'); if (m !== 'szabad' && this.tool) this.setTool(null); if (m === 'gep') { const list = this.sim.machines; if (this.rig.mode === 'gep') this.target = list[(list.indexOf(this.target) + 1) % list.length]; else this.target = list.find(q => q.state !== 'all') || list[0]; } if (m === 'seta' || m === 'film') this.ui.open(null); this.rig.setMode(m); if (m === 'gep') this.ui.toast({ text: L.ui.followHint(MACHINES[this.target.type].name), kind: 'hir' }); }
+  camera(m) { if (this.rig.intro || this.photo.on) return; this.sound.play('click'); if (m !== 'szabad' && this.tool) this.setTool(null); if (m === 'gep') { const list = this.sim.machines; if (this.rig.mode === 'gep') this.target = list[(list.indexOf(this.target) + 1) % list.length]; else this.target = list.find(q => q.state !== 'all') || list[0]; } if (m === 'seta' || m === 'film') this.ui.open(null); this.rig.setMode(m); if (m === 'gep') this.ui.toast({ text: L.ui.followHint(MACHINES[this.target.type].name), kind: 'hir' }); }
   follow(m) { if (!m) return; if (this.tool) this.setTool(null); this.ui.open(null); this.target = m; this.rig.setMode('gep'); }
   onMode(m) {
     if (m !== 'seta' && this.life?.driving) this.getOff();
@@ -203,7 +228,7 @@ class Game {
     const s = this.sim, L = [], add = (a, b, dur = 10, track) => L.push({ a: { y: 0.4, fov: 30, ...a }, b: { y: 0.4, fov: 30, ...a, ...b }, dur, track }), at = o => ({ x: o.i - HALF + o.w / 2, z: o.j - HALF + o.d / 2 }), y0 = Math.random() * 6;
     add({ x: 0, z: 0, yaw: y0, pitch: 0.42, dist: 38, fov: 26 }, { yaw: y0 + 0.9, pitch: 0.6 }, 12); add({ x: -1, z: -1.6, y: 0.6, yaw: 0.9, pitch: 0.16, dist: 7 }, { yaw: 0.1, dist: 5.2 }); const crop = s.fields.filter(f => f.crop && f.growth > 0.4).sort((a, b) => b.growth - a.growth)[0]; if (crop) add({ ...at(crop), y: 0.25, yaw: 1.2, pitch: 0.12, dist: 5 }, { yaw: 0.4, pitch: 0.2, dist: 6.5 }, 11);
     for (const m of s.machines) if (m.state !== 'all') add({ x: m.x, z: m.z, yaw: m.h + 2.2, pitch: 0.2, dist: 4.6 }, { yaw: m.h + 3.6, dist: 6 }, 11, () => m);
-    for (const b of s.buildings.filter(b => BUILDINGS[b.type]?.animal).slice(0, 3)) add({ ...at(b), y: 0.3, yaw: 0.5, pitch: 0.18, dist: 4.4 }, { yaw: -0.4, pitch: 0.28 }, 9); add({ x: -10, z: -11, y: 3.2, yaw: 0.9, pitch: 0.12, dist: 8 }, { yaw: 0.2, dist: 9.5 }, 10); add({ x: -8.5, z: -3.5, y: -0.1, yaw: 0.9, pitch: 0.14, dist: 6 }, { yaw: 1.5, pitch: 0.24, dist: 8 }, 10); const g = s.buildings.find(b => b.type === 'golya'); if (g) add({ ...at(g), y: 1.8, yaw: 2, pitch: 0.05, dist: 4 }, { yaw: 1.1 }, 8);
+    for (const b of s.buildings.filter(b => BUILDINGS[b.type]?.animal).slice(0, 3)) add({ ...at(b), y: 0.3, yaw: 0.5, pitch: 0.18, dist: 4.4 }, { yaw: -0.4, pitch: 0.28 }, 9); add({ x: -10, z: -11, y: 3.2, yaw: 0.9, pitch: 0.12, dist: 8 }, { yaw: 0.2, dist: 9.5 }, 10); add({ x: POND.x, z: POND.z, y: -0.1, yaw: 0.9, pitch: 0.14, dist: 6 }, { yaw: 1.5, pitch: 0.24, dist: 8 }, 10); const g = s.buildings.find(b => b.type === 'golya'); if (g) add({ ...at(g), y: 1.8, yaw: 2, pitch: 0.05, dist: 4 }, { yaw: 1.1 }, 8);
     for (const id in s.pieces) if (!s.pieces[id].left) { const q = PLOT[id]; add({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, yaw: q.side * -0.6, pitch: 0.3, dist: 15 }, { yaw: q.side * 0.5, pitch: 0.42 }, 11); }
     const gu = this.life.folk.guest; if (gu) add({ x: gu.x, z: gu.z, y: 0.35, yaw: 0.8, pitch: 0.12, dist: 3.2 }, { yaw: 0.1 }, 8, () => gu);
     add({ x: this.life.f.x, z: this.life.f.z, y: 0.35, yaw: 0.3, pitch: 0.14, dist: 3.4 }, { yaw: 1.1 }, 8, () => this.life.f); return L;
@@ -211,9 +236,9 @@ class Game {
 
   // --- billentyűk, botkormány ----------------------------------------------
   bind() {
-    addEventListener('resize', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); this.last = 0; this.sound.pause(document.hidden); }); addEventListener('pagehide', () => this.save()); for (const n of ['pointermove', 'pointerdown', 'wheel']) addEventListener(n, () => this.seen = performance.now(), { passive: true, capture: true });
+    addEventListener('resize', () => this.resize()); addEventListener('hashchange', () => { if (location.hash.startsWith('#t=')) location.reload(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); this.last = 0; this.sound.pause(document.hidden); }); addEventListener('pagehide', () => this.save()); for (const n of ['pointermove', 'pointerdown', 'wheel']) addEventListener(n, () => this.seen = performance.now(), { passive: true, capture: true });
     addEventListener('keydown', e => {
-      if (e.target.closest?.('input,textarea,select') || $('ablak').open || !this.playing || e.metaKey || e.ctrlKey) return; const k = e.code; if (this.rig.mode === 'film' && k !== 'KeyH') { this.camera('szabad'); return; }
+      if (e.target.closest?.('input,textarea,select') || $('ablak').open || !this.playing || e.metaKey || e.ctrlKey) return; const k = e.code; if (k === 'KeyP') { this.photo.on ? this.photo.close() : this.photo.open(); return; } if (this.photo.on) { if (k === 'Escape') this.photo.close(); return; } if (this.rig.mode === 'film' && k !== 'KeyH') { this.camera('szabad'); return; }
       if (k === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.setSpeed(this.speed ? 0 : this.lastSpeed || 1); } else if (k === 'Escape') { if (this.tool) this.setTool(null); else if (this.ui.panel) this.ui.open(null); else if (this.rig.mode !== 'szabad') this.camera('szabad'); }
       else if (k === 'KeyH') document.body.classList.toggle('rejt'); else if (['KeyF', 'KeyG', 'KeyR'].includes(k) && this.near) this.interact(this.near[['KeyF', 'KeyG', 'KeyR'].indexOf(k)]); else if (/^Digit[1-4]$/.test(k)) this.camera(MODES[+k[5] - 1]); if (k.startsWith('Arrow')) e.preventDefault();
     });
@@ -239,11 +264,11 @@ class Game {
     const drv = this.life.driving; if (drv) { this.fleet.input = [clamp(x, -1, 1), clamp(-z, -1, 1)]; this.life.input = null; }
     const f = this.life.f; if (this.rig.idle > 1 && f.v > (drv ? 0.12 : 0.4) && z < 0.5) { const d = Math.atan2(Math.sin(f.h + Math.PI - this.rig.goal.yaw), Math.cos(f.h + Math.PI - this.rig.goal.yaw)); this.rig.goal.yaw += d * 0.016 * (drv ? 2 : x ? 0.6 : 1.2); }
     if (touch) { $('bot').hidden = !!this.ui.panel; $('futas').hidden = !!this.ui.panel || !!drv; }      // a botkormány ne takarja a megnyitott ablakot
-    this.near = drv ? this.life.folk.driving() : this.life.nearby(); const U = L.ui, box = $('muveletek'), h = this.ui.panel ? '' : this.near.map((n, i) => `<button data-n="${i}" ${i ? '' : 'id="muvelet"'}>${this.actionName(n, U)}${touch ? '' : `<kbd>${'FGR'[i]}</kbd>`}</button>`).join(''); box.hidden = !h; if (h !== this.nearH) box.innerHTML = this.nearH = h;
+    this.near = drv ? this.life.folk.driving() : this.life.nearby(); if (this.visit) this.near = this.near.filter(n => n.kind === 'pet'); const U = L.ui, box = $('muveletek'), h = this.ui.panel ? '' : this.near.map((n, i) => `<button data-n="${i}" ${i ? '' : 'id="muvelet"'}>${this.actionName(n, U)}${touch ? '' : `<kbd>${'FGR'[i]}</kbd>`}</button>`).join(''); box.hidden = !h; if (h !== this.nearH) box.innerHTML = this.nearH = h;
   }
 
   // --- képkockák ----------------------------------------------------------
-  resize() { const w = innerWidth, h = innerHeight; const pr = Math.min(devicePixelRatio || 1, this.q.pr, Math.sqrt(this.q.mp * 1e6 / (w * h))); this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.post.size(w, h, pr); }
+  resize(top) { const w = innerWidth, h = innerHeight; const pr = Math.min(top || devicePixelRatio || 1, this.q.pr, Math.sqrt(this.q.mp * 1e6 / (w * h))); this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.post.size(w, h, pr); }
   // 60 kép/mp a felső határ; ha máshol gépelsz vagy szünetel a játék, sokkal ritkábban rajzol
   loop(t) {
     requestAnimationFrame(q => this.loop(q)); if (document.hidden) { this.raf = 0; return; }
@@ -253,8 +278,8 @@ class Game {
   }
   frame(t) {
     const dt = Math.min(0.15, this.last ? (t - this.last) / 1000 : 0.016); this.last = t; const s = this.sim, run = this.playing && !$('ablak').open && !document.hidden ? this.speed : this.playing ? 0 : 0.6;
-    let left = dt * run; while (left > 1e-5) { const d = Math.min(0.05, left); if (this.playing) s.tick(this.rig.mode === 'seta' ? d * WALK_TIME : d); this.fleet.update(d); left -= d; }
-    if (this.playing && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = 0.5; s.checkGoal(); this.post_(); }
+    let left = dt * run; while (left > 1e-5) { const d = Math.min(0.05, left); if (this.playing && !this.visit) s.tick(this.rig.mode === 'seta' ? d * WALK_TIME : d); if (!this.visit) this.fleet.update(d); left -= d; }
+    if (this.playing && !this.visit && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = 0.5; s.checkGoal(); this.post_(); }
     if (this.rig.mode === 'seta') this.walkInput(); else this.near = null;
     if (this.rig.mode === 'gep' && !s.machines.includes(this.target)) this.target = s.machines[0];
     this.life.update(dt, dt * run); this.rig.update(dt, { machine: this.target, farmer: { x: this.life.f.x, y: this.life.f.y, z: this.life.f.z } }); this.cam.updateMatrixWorld();
@@ -262,10 +287,10 @@ class Game {
     this.world.aim = this.rig.cur; this.world.update(dt, dt * run, this.cam, this.fx); this.fx.light.value = 1.05 - this.world.night * 0.72 - this.world.dark * 0.25; this.fx.update(dt); if (this.hoverDirty && !this.tool && !this.sel && this.mouse && this.rig.mode === 'szabad') { this.hoverDirty = false; const pup = this.pickFolk(...this.mouse) || this.pickAnimal(...this.mouse), p = !pup && this.ground(...this.mouse), pc = p && plotAt(p.x, p.z), o = p && !pc && (s.fieldAt(toTile(p.x), toTile(p.z)) || s.buildingAt(toTile(p.x), toTile(p.z))); this.outline(o && o.type !== 'fa' ? o : null); $('c').style.cursor = pup || pc || (o && o.type !== 'fa') ? 'pointer' : ''; } else if (this.rig.mode !== 'szabad' && !this.sel) this.frameBox.visible = false;
     if (s.weather === 'jeg' && run && Math.random() < dt * 9) this.sound.play('jeg');
     if (s.weather === 'vihar' && run && Math.random() < dt * 0.22) { this.world.flash = 1; this.rig.shake = 0.6; this.sound.play('thunder'); }
-    const u = this.post.u, m = this.rig.mode; u.uFocus.value = this.rig.focus; u.uAper.value += (({ szabad: 2.1, gep: 1.1, seta: 0.75, film: 1.5 }[m]) - u.uAper.value) * Math.min(1, dt * 3); u.uNight.value = this.world.night; u.uBars.value += ((m === 'film' || this.rig.event ? 1 : 0) - u.uBars.value) * Math.min(1, dt * 4); u.uFade.value = this.rig.fade || 0;
+    const u = this.post.u, m = this.rig.mode; u.uFocus.value = this.rig.focus; u.uAper.value += ((this.photo.on ? this.photo.aper : { szabad: 2.1, gep: 1.1, seta: 0.75, film: 1.5 }[m]) - u.uAper.value) * Math.min(1, dt * 3); u.uNight.value = this.world.night; u.uBars.value += ((m === 'film' || this.rig.event ? 1 : 0) - u.uBars.value) * Math.min(1, dt * 4); u.uFade.value = this.rig.fade || 0;
     this.fno = (this.fno || 0) + 1; if (this.fno % this.q.sh === 0 || this.fno < 4) this.r.shadowMap.needsUpdate = true;
     this.post.render(this.scene, this.cam);
-    this.ui.tick(dt); this.ui.marks((x, y, z) => this.project(x, y, z), dt); const near = s.machines.reduce((a, q) => q.state === 'all' ? a : Math.max(a, 1 / (1 + (Math.hypot(q.x - this.cam.position.x, q.z - this.cam.position.z, this.cam.position.y) / 6) ** 2)), 0); this.sound.update({ wind: this.world.cloudy, rain: this.world.rainAmt, engine: run ? near : 0, night: this.world.night, season: s.season });
+    this.guide.tick(dt); this.ui.tick(dt); this.ui.marks((x, y, z) => this.project(x, y, z), dt); const near = s.machines.reduce((a, q) => q.state === 'all' ? a : Math.max(a, 1 / (1 + (Math.hypot(q.x - this.cam.position.x, q.z - this.cam.position.z, this.cam.position.y) / 6) ** 2)), 0); this.sound.update({ wind: this.world.cloudy, rain: this.world.rainAmt, engine: run ? near : 0, night: this.world.night, season: s.season });
   }
   project(x, y, z) { const v = (this.pv ||= new THREE.Vector3()).set(x, y, z).project(this.cam); return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
   adapt(t) {                               // a képernyőfrissítések valódi távolságát figyeli, így mások terhelését is érzi

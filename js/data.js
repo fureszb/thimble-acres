@@ -159,6 +159,7 @@ export const GOALS = [
   { id: 'flotta',  ch: 7, reward: 60000,  check: s => s.machines.filter(m => m.lvl >= UPGRADE.max).length >= 3 },
   { id: 'tartalek', ch: 7, reward: 100000, check: s => s.money >= 4000000 && s.loan === 0 },
 ];
+export const PIECE_START = { szolo: { care: false, must: 0, wine: true, health: 100 }, erdo: { mode: 1, health: 100 }, to: { fish: 0 } };      // egy frissen vett darab állapota
 export const CHAPTERS = 7;
 
 // a nevek mindig az éppen választott nyelven olvashatók: CROPS.buza.name, BUILDINGS.tyuk.info, GOALS[0].text

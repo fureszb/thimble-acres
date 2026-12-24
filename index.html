@@ -18,7 +18,7 @@
   <div id="nyelvek" role="group" aria-label="Nyelv / Language"><button data-lang="hu" lang="hu">Magyar</button><button data-lang="en" lang="en">English</button></div>
   <h1 data-t="title">Thimble Acres</h1>
   <p data-t="tagline"></p>
-  <div class="sor"><button id="folytat" class="fo" data-t="continue" hidden></button><button id="ujjatek" class="fo" data-t="loading" disabled></button></div>
+  <div class="sor"><button id="folytat" class="fo" data-t="continue" hidden></button><button id="ujjatek" class="fo" data-t="loading" disabled></button><button id="napi" class="fo" data-t="daily" hidden></button></div>
   <div id="toltes"><i></i></div>
 </section>
 
@@ -33,7 +33,7 @@
 
 <nav id="jobb">
   <div class="szeg" id="kamerak" role="group" data-ta="cameraGroup"></div>
-  <div class="kis"><button id="hang" data-ta="soundToggle"></button><button id="menu" data-ta="settings"></button></div>
+  <div class="kis"><button id="fotoz" data-ta="photo"></button><button id="hang" data-ta="soundToggle"></button><button id="menu" data-ta="settings"></button></div>
 </nav>
 
 <div id="uzenetek" role="status" aria-live="polite"></div>
@@ -51,6 +51,11 @@
 <div id="muveletek" hidden></div>
 <button id="futas" data-t="run" hidden></button>
 <div id="film" data-t="filmBack" hidden></div>
+<div id="sugo" role="status" hidden></div>
+<div id="mutato" aria-hidden="true" hidden><i></i></div>
+<div id="foto" hidden></div>
+<div id="vaku" aria-hidden="true"></div>
+<div id="vendeg" hidden><span></span><button class="gomb" id="haza"></button></div>
 
 <dialog id="ablak"></dialog>
 <script type="module" src="js/i18n.js"></script>

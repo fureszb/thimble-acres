@@ -13,7 +13,7 @@ for (let j = 0; j < N; j++) console.log(g.slice(j * N, j * N + N).map(c => ({ vi
 console.log('híd', BRIDGE, 'ÉNy magasság', height(-13, -13).toFixed(2), 'hídfők', [1, -1].map(s => waterField(BRIDGE.x - Math.sin(BRIDGE.a) * 1.25 * s, BRIDGE.z + Math.cos(BRIDGE.a) * 1.25 * s).w.toFixed(2)));
 
 function play(years, strategy) {
-  const s = new Sim(), fl = new Fleet(s), log = [];
+  const s = new Sim(null, { map: 0 }), fl = new Fleet(s), log = [];
   let goals = [];
   s.on('goal', x => goals.push(`${x.id}@${s.day}`));
   s.on('day', () => { strategy(s); s.checkGoal(); if (s.day % SEASON_DAYS === 0) log.push(Math.round(s.money / 1000)); });

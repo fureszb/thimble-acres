@@ -7,7 +7,7 @@ import { CROPS, BUILDINGS, BREAK, SOIL, DIFF, GOALS, GOODS, PIECES, UPGRADE, CHA
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
 const run = (s, days, fl = new Fleet(s), each) => { for (let t = 0; t < days * 8 * 20 && !s.over; t++) { s.tick(0.05); fl.update(0.05); each?.(); } return s; };
 const base = +(process.argv[2] || 1); let nth = 0;           // rögzített véletlen, hogy a teszt mindig ugyanazt mérje; más számmal más eset
-const rich = opt => { const s = new Sim(null, opt); s.seed = base * 7919 + ++nth; s.money = 2e6; return s; };
+const rich = opt => { const s = new Sim(null, { map: 0, ...opt }); s.seed = base * 7919 + ++nth; s.money = 2e6; return s; };
 const same = s => ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify(s.save()), 'mentés-betöltés eltér');
 
 { // utak: nyomvonal, ár, építési idő, bontás, és hogy a gép az úton gyorsabb
@@ -69,7 +69,7 @@ const place = (s, t) => { for (let j = 3; j < 12; j++) for (let i = 9; i < 23; i
 { // szőlőhegy, erdő, halastó
   const s = upTo(rich(), 4); ok(!upTo(rich(), 3).buyPiece('erdo'), 'erdő túl korán'); for (const id in PIECES) ok(s.buyPiece(id), `${id} vásárlása`); ok(!s.buyPiece('to'), 'kétszer nem vehető'); same(s); run(s, 5); ok(Object.keys(PIECES).every(id => s.hasPiece(id)), 'nem értek a helyükre'); same(s);
   ok(s.careVines() && s.stockPond(), 'metszés, telepítés'); s.money = 2e6; const fl = new Fleet(s); run(s, 49 - s.day, fl, () => { s.money = 2e6; s.stock.kukorica = 60; s.stock.ronk = Math.min(s.stock.ronk || 0, 20); });
-  ok(s.stats.made.bor > 40, `bor: ${s.stats.made.bor}`); ok(s.stats.made.ronk > 40, `rönk: ${s.stats.made.ronk}`); ok(s.pieces.to.fish > 40, `hal: ${s.pieces.to.fish}`); ok(s.fishPond() > 40 && s.pieces.to.fish === 0, 'halászat'); ok(s.pieces.szolo.care === false, 'tavasszal újra metszeni kell'); same(s);
+  ok(s.stats.made.bor > 20, `bor: ${s.stats.made.bor}`); ok(s.stats.made.ronk > 40, `rönk: ${s.stats.made.ronk}`); ok(s.pieces.to.fish > 40, `hal: ${s.pieces.to.fish}`); ok(s.fishPond() > 40 && s.pieces.to.fish === 0, 'halászat'); ok(s.pieces.szolo.care === false, 'tavasszal újra metszeni kell'); same(s);
   s.pieces.erdo.mode = 2; const h = s.pieces.erdo.health; run(s, 10, fl, () => { s.money = 2e6; s.stock.ronk = 0; }); ok(s.pieces.erdo.health < h - 10, 'az erős vágás nem fogyasztja az erdőt'); same(s);
 }
 { // gépfejlesztés

@@ -72,7 +72,7 @@ export class Rig {
     addEventListener('keydown', e => { if (e.target.closest?.('input,textarea,select')) return; if (!e.metaKey && !e.ctrlKey) this.keys.add(e.code); });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
   }
-  turn(dx, dy) { const g = this.goal, k = this.mode === 'szabad' ? 0.0052 : 0.0065; if (this.mode === 'gep') this.off -= dx * k; else g.yaw -= dx * k; g.pitch = clamp(g.pitch + dy * k, this.mode === 'seta' ? -0.12 : 0.12, 1.48); }
+  turn(dx, dy) { const g = this.goal, k = this.mode === 'szabad' ? 0.0052 : 0.0065; if (this.mode === 'gep') this.off -= dx * k; else g.yaw -= dx * k; g.pitch = clamp(g.pitch + dy * k, this.mode === 'seta' ? -0.12 : this.free ? 0.02 : 0.12, 1.48); }
   pan(dx, dy) {
     const g = this.goal, s = 2 * this.cur.dist * Math.tan(this.cur.fov * Math.PI / 360) / innerHeight, f = dy * s / Math.max(0.35, Math.sin(this.cur.pitch)), r = -dx * s, c = Math.cos(g.yaw), n = Math.sin(g.yaw);
     g.x = clamp(g.x + r * c - f * n, edge.x0, edge.x1); g.z = clamp(g.z - r * n - f * c, -HALF, HALF);

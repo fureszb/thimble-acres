@@ -1,7 +1,7 @@
 // A makett maga: domborzat, metszett földrétegek, víz, fű, fák, táblák, felhők, csapadék, fények.
 import * as THREE from 'three';
 import { L } from './i18n.js';
-import { edge, owned, N, HALF, inMap, toTile, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, streamInfo } from './map.js';
+import { edge, owned, N, HALF, inMap, toTile, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, LAND, map, streamInfo } from './map.js';
 import { CROPS, BUILDINGS } from './data.js';
 import { Plots } from './plots.js';
 import { T_RAW, T_SOWN, T_CUT } from './sim.js';
@@ -200,7 +200,7 @@ export class World {
     k.box(29.5, 0.95, 29.5, '#7d4a2c', 0, -3.32, 0, { bev: 0.16, vary: 0 }); k.box(28.75, 0.22, 28.75, '#93592f', 0, -2.44, 0, { bev: 0.08, vary: 0 });
     for (let i = 0; i < 70; i++) { const y = -3.2 + rnd() * 0.72, l = 1 + rnd() * 5, u = (rnd() - 0.5) * (28 - l); const c = i % 2 ? '#6d3f25' : '#8c5533'; if (i % 4 === 0) k.box(l, 0.012, 0.01, c, u, y, 14.752); else if (i % 4 === 1) k.box(0.01, 0.012, l, c, 14.752, y, u); else if (i % 4 === 2) k.box(l, 0.012, 0.01, c, u, y, -14.752); else k.box(0.01, 0.012, l, c, -14.752, y, u); }
     const g = mesh(k.build(), std({ roughness: 0.45 })); this.scene.add(g);
-    this.plates = []; const p = this.plate(() => L.ui.title, 4.6, 0.62); p.position.set(0, -2.86, 14.78); this.scene.add(p);
+    this.plates = []; const p = this.plate(() => this.sim.name || L.ui.title, 4.6, 0.62); p.position.set(0, -2.86, 14.78); this.scene.add(p);
   }
   nameplate() { for (const f of this.plates) f(); }
   plate(name, w, h) {                      // réztábla; nyelvváltáskor újraíródik
@@ -258,7 +258,7 @@ export class World {
     const put = (kind, x, z, s, r) => { const m = this.treeM[kind]; if (n[kind] < 330) m.setMatrixAt(n[kind]++, compose(x, height(x, z), z, r, s, s * (0.92 + hash(x, z) * 0.2))); };
     for (const b of this.sim.buildings) if (b.type === 'fa') {
       const h = hash(b.i * 1.7, b.j * 2.3), h2 = hash(b.j * 3.1, b.i * 1.1), x = tileX(b.i) + (h - 0.5) * 0.35, z = tileX(b.j) + (h2 - 0.5) * 0.35, hill = height(x, z) > 0.25, wet = waterField(x, z).w < 2.2;
-      const kind = hill ? (h < 0.4 ? 'fenyo' : h < 0.8 ? 'akac' : 'nyar') : wet && h < 0.6 ? 'nyar' : h < 0.45 ? 'gyumolcs' : 'akac';
+      const own = LAND[map.land].fa, kind = own ? own[Math.floor(h * 2.999)] : hill ? (h < 0.4 ? 'fenyo' : h < 0.8 ? 'akac' : 'nyar') : wet && h < 0.6 ? 'nyar' : h < 0.45 ? 'gyumolcs' : 'akac';
       const s = 0.82 + h2 * 0.45; put(kind, x, z, s, h * 6.28); this.treeAt.push([x, z]);
       if (h2 > 0.45) put('bokor', x + (h - 0.5) * 0.9, z + 0.32, 0.6 + h * 0.6, h2 * 6);
     }
@@ -387,7 +387,8 @@ export class World {
     const s = this.sim, t = (s.day % 12 + s.time) / 12, cur = LOOK[s.season], nxt = LOOK[(s.season + 1) % 4], k = smooth(0.78, 1, t) * 0.5, p = 0.5 + smooth(0, 0.18, t) * 0.5, prv = s.day < 12 ? cur : LOOK[(s.season + 3) % 4];
     const mix = f => { let a = f(cur); if (t < 0.18) a = blend(f(prv), a, p); return k ? blend(a, f(nxt), k) : a; };
     const blend = (a, b, q) => typeof a === 'number' ? lerp(a, b, q) : col(a).lerp(col(b), q);
-    return { top: col(mix(l => l.bg[0])), low: col(mix(l => l.bg[1])), ga: col(mix(l => l.ga)), gb: col(mix(l => l.gb)), la: col(mix(l => l.la)), lb: col(mix(l => l.lb)), leaf: mix(l => l.leaf), bloom: mix(l => l.bloom), snow: mix(l => l.snow) };
+    const T = LAND[map.land].tint, wash = c => { c.r *= T[0]; c.g *= T[1]; c.b *= T[2]; return c; };      // minden tájnak saját zöldje van
+    return { top: col(mix(l => l.bg[0])), low: col(mix(l => l.bg[1])), ga: wash(col(mix(l => l.ga))), gb: wash(col(mix(l => l.gb))), la: col(mix(l => l.la)), lb: col(mix(l => l.lb)), leaf: mix(l => l.leaf), bloom: mix(l => l.bloom), snow: mix(l => l.snow) };
   }
   applySeason(k) {
     const n = this.lookNow(), c = this.look;
@@ -406,7 +407,7 @@ export class World {
 
     // napszak
     if (this.todMode === 'auto') this.tod = (this.tod + dt / 260) % 1;
-    else { const goal = { nap: 0.32, alkony: 0.745, ej: 0.88 }[this.todMode]; this.tod = lerp(this.tod, goal, 1 - Math.exp(-dt * 1.6)); }
+    else { const goal = typeof this.todMode === 'number' ? this.todMode : { nap: 0.32, alkony: 0.745, ej: 0.88 }[this.todMode]; this.tod = lerp(this.tod, goal, 1 - Math.exp(-dt * 1.6)); }
     let a = SKY[0], b = SKY[1]; for (let i = 0; i < SKY.length - 1; i++) if (this.tod >= SKY[i][0]) { a = SKY[i]; b = SKY[i + 1]; }
     const t = smooth(0, 1, (this.tod - a[0]) / (b[0] - a[0])), mixc = (o, i) => o.set(a[i]).lerp(col(b[i]), t), el = lerp(a[1], b[1], t), az = lerp(a[2], b[2], t);
     this.night = lerp(a[8], b[8], t);
