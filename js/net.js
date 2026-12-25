@@ -12,8 +12,8 @@ export class Net {
   join(hello) { this.hello = hello; this.connect(); }
   connect() {
     clearTimeout(this.timer); clearTimeout(this.guard); const ws = this.ws = new this.WS(this.url), mine = fn => e => { if (this.ws === ws) fn(e); };
-    this.sentHello = false; this.guard = setTimeout(() => { if (this.ws !== ws || this.over) return; this.ws = null; ws.close(); this.lost(); }, WAIT); this.guard?.unref?.();      // ha a hálózat elnyeli a kérést, ne várjon örökké
-    ws.onopen = mine(() => { this.sentHello = true; ws.send(JSON.stringify({ t: 'be', ...this.hello })); }); ws.onmessage = mine(e => this.take(JSON.parse(e.data))); ws.onclose = mine(() => this.lost());
+    this.sentHello = false; this.guard = setTimeout(() => { if (this.ws !== ws || this.over) return; this.ws = null; ws.close(); this.why = `ido-${this.sentHello ? 1 : 0}`; this.lost(); }, WAIT); this.guard?.unref?.();      // ha a hálózat elnyeli a kérést, ne várjon örökké
+    ws.onopen = mine(() => { this.sentHello = true; ws.send(JSON.stringify({ t: 'be', ...this.hello })); }); ws.onmessage = mine(e => this.take(JSON.parse(e.data))); ws.onclose = mine(e => { this.why = `${e?.code || 0}-${this.sentHello ? 1 : 0}`; this.lost(); });
   }
   lost() {
     clearTimeout(this.guard); if (this.over) return; const was = this.live; this.live = false; this.pending.clear(); this.queue = []; this.asked = 0;

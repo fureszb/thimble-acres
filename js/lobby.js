@@ -49,7 +49,8 @@ export class Lobby {
       did: (who, name, a, q) => { if (q && who !== net.me) g.ui.toast({ text: who ? `${net.nameOf(who)}: ${this.said(q)}` : this.said(q), kind: who ? 'hir' : 'jo' }); if (name === 'nev') this.remember(); }, other: m => this.got(m),
       state: live => { if (live) { this.remember(); history.replaceState(null, '', `#f=${net.code}`); if (net.dropped) g.ui.toast({ text: K.back, kind: 'jo' }); net.dropped = false; if (document.hidden) net.away(true); } else { net.dropped = true; g.ui.toast({ text: K.lost, kind: 'baj' }); } this.bar(); },
       secret: ok => g.ui.toast({ text: ok ? K.passwordSet : K.passwordBad, kind: ok ? 'jo' : 'baj' }),
-      error: k => {
+      error: async k => {
+        if (k === 'szerver' && !net.sim) { k = await this.probe(net); if (!d.open) return; }
         d.onclose = null; if (d.open) d.close(); const c = net.code || hello.kod || '';
         if (net.sim && !['jelszo', 'rossz'].includes(k)) { if (k === 'regi') { location.hash = `f=${c}`; location.reload(); return; } return g.ui.ask(L.ui.multi, K.errors[k] || K.errors.szerver, L.ui.done, () => g.goHome(), '', null, true); }
         if (k === 'regi') { history.replaceState(null, '', c ? `#f=${c}` : location.pathname); update(); } this.open(c, K.errors[k] ? k : 'szerver');
@@ -58,6 +59,8 @@ export class Lobby {
     d.onclose = () => { if (!d.open) net.close(); };      // az előző ablak bezárása késve is megérkezhet
     $('nem').onclick = () => d.close(); d.showModal(); net.fresh = !!hello.kod && !hello.jegy; net.join({ r: RULES, ...hello, ...(cleanLook(load().fig) ? { fig: load().fig } : {}) });
   }
+  // nem sikerült belépni: az internet, a szerver vagy csak az élő kapcsolat hiányzik? A szerver naplójába is bekerül, személyes adat nélkül.
+  async probe(net) { try { const r = await fetch(`kozos?gond=${net.why || 0}`, { cache: 'no-store', signal: AbortSignal.timeout?.(8000) }); return r.ok && (await r.json()).rules ? 'halo' : 'szerver'; } catch { return 'net'; } }
   // a saját figura: a szerver jegyzi meg, és mindenkinek kiküldi
   dress() { const g = this.g, n = g.net, s = g.sim; if (!n?.sim || n.sim !== s || !s.mine || !n.mine || !g.life) return; const { fig } = look(n.me, n.mine.fig); if (fig.join() !== s.mine.fig.join()) { s.mine.fig = fig; g.life.dress(fig); } }
   figure() { const n = this.g.net; wardrobe(look(n.me, n.mine?.fig).fig, v => { if (!this.allowed('figura')) return; keep({ ...load(), fig: v }); n.extra({ t: 'fig', v }); }, null, this.g.sim.team.p[n.me]); }
