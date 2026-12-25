@@ -44,7 +44,7 @@ try {
 
   // gépvezetés: egy gépen egy ember ül, kettőn ketten; mindenki ugyanazt látja, és aki elmegy, annak a gépe hazaindul
   A.net.cmd('seb', [1]); await until(() => A.net.speed === 1, 'lassítás'); const [m1, m2] = A.net.sim.machines.filter(m => !m.broken && !m.fix), at = p => p.net.sim.machines.find(m => m.id === m1.id);
-  assert.equal((await Promise.all([B.cmd('vezet', m1.id), C.cmd('vezet', m1.id)])).filter(Boolean).length, 1, 'ketten ültek egy gépre'); const D1 = at(A).by === B.net.me ? B : C, D2 = D1 === B ? C : B; assert.ok(await D2.cmd('vezet', m2.id)); assert.ok(!(await D2.cmd('vezet', m1.id)));
+  assert.equal((await Promise.all([B.cmd('vezet', m1.id), C.cmd('vezet', m1.id)])).filter(Boolean).length, 1, 'ketten ültek egy gépre'); await until(() => at(A).by && at(B).by && at(C).by, 'mindenki látja a vezetőt'); await until(() => !(at(A).refill > 0), 'tankolás vége', 15000); const D1 = at(A).by === B.net.me ? B : C, D2 = D1 === B ? C : B; assert.ok(await D2.cmd('vezet', m2.id)); assert.ok(!(await D2.cmd('vezet', m1.id)));
   const from = [at(A).x, at(A).z]; D1.net.steer(0.3, 1); D2.net.steer(-0.5, 1); D2.net.cmd('kormany', [5, 1]); D2.net.cmd('kormany', ['1', null]); await wait(1500); D1.net.steer(0, -1); await wait(700); await same(A, B, C); assert.ok(Math.hypot(at(A).x - from[0], at(A).z - from[1]) > 0.05, 'nem mozdult a gép'); assert.equal(at(A).state, 'kezi');
   assert.ok(await D1.cmd('leszall')); await until(() => !at(A).by, 'leszállás'); D2.net.ws.terminate(); await until(() => !A.net.sim.machines.some(m => m.by), 'elment vezető'); await until(() => D2.states.at(-1) === true, 'visszatérés'); await same(A, B, C); A.net.cmd('seb', [4]); await until(() => A.net.speed === 4, 'gyorsítás');
   // ki hol jár

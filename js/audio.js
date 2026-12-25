@@ -36,6 +36,7 @@ export class Sound {
       case 'goal': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.11, 0.5, 0.08, 'triangle')); break;
       case 'kattan': this.hiss(0, 0.03, 0.4, 2600, 'highpass'); this.hiss(0.09, 0.05, 0.3, 1800); break;
       case 'aratas': { if (!this.c || !this.on) break; const M = SEASON_MUSIC[this.season || 0], t = this.c.currentTime; [0, 2, 4, 7, 9, 11].forEach((d, i) => this.pluck(freq(M, d + (M.key < 250 ? 7 : 0)), t + i * 0.09, 0.07)); this.bell(freq(M, 14), t + 0.56, 0.05); this.hiss(0, 0.9, 0.12, 3800, 'highpass'); break; }
+      case 'evszak': [0, 4, 7, 12, 16, 19, 24].forEach((d, i) => this.tone(262 * 2 ** (d / 12), i * 0.1, 0.9 - i * 0.05, 0.07, 'triangle')); [0, 7, 12].forEach(d => this.tone(262 * 2 ** (d / 12), 0.8, 1.6, 0.06, 'triangle')); this.hiss(0, 1.6, 0.14, 2600, 'highpass'); break;
       case 'szarnyak': for (let i = 0; i < 9; i++) this.hiss(i * 0.055, 0.045, 0.14 * (1 - i / 11), 900 + i * 60); for (let i = 0; i < 4; i++) this.tone(3000 + Math.random() * 900, 0.1 + i * 0.11, 0.06, 0.02, 'sine', 3600); break;
       case 'tojas': this.tone(700, 0, 0.07, 0.09, 'sine', 980); this.tone(980, 0.07, 0.09, 0.07, 'sine', 760); break;
       case 'locsol': this.hiss(0, 0.7, 0.16, 3200, 'highpass'); this.hiss(0.05, 0.5, 0.1, 1500); break;

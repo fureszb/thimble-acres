@@ -2,12 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
-import { CROPS, BUILDINGS, BREAK, SOIL, DIFF, GOALS, GOODS, PIECES, UPGRADE, CHAPTERS, FOLK, FRIEND, HAND, FAIR } from '../js/data.js';
+import { CROPS, BUILDINGS, BREAK, SOIL, DIFF, GOALS, GOODS, PIECES, UPGRADE, CHAPTERS, FOLK, FRIEND, HAND, FAIR, DAY_SEC, PARTS } from '../js/data.js';
 
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
-const run = (s, days, fl = new Fleet(s), each) => { for (let t = 0; t < days * 8 * 20 && !s.over; t++) { s.tick(0.05); fl.update(0.05); each?.(); } return s; };
+const run = (s, days, fl = new Fleet(s), each) => { for (let t = 0; t < days * DAY_SEC * 20 && !s.over; t++) { s.tick(0.05); fl.update(0.05); each?.(); } return s; };
 const base = +(process.argv[2] || 1); let nth = 0;           // rögzített véletlen, hogy a teszt mindig ugyanazt mérje; más számmal más eset
-const rich = opt => { const s = new Sim(null, { map: 0, ...opt }); s.seed = base * 7919 + ++nth; s.money = 2e6; return s; };
+const rich = opt => { const s = new Sim(null, { map: 0, ...opt }); s.seed = base * 7919 + ++nth; s.money = 2e6; Object.assign(s.stock, { ronk: 150, ko: 150 }); return s; };
 const same = s => ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify(s.save()), 'mentés-betöltés eltér');
 
 { // utak: nyomvonal, ár, építési idő, bontás, és hogy a gép az úton gyorsabb
@@ -26,7 +26,7 @@ const same = s => ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify
   const s = rich(); let at; for (let j = 4; j < 11 && !at; j++) for (let i = 10; i < 22 && !at; i++) if (s.checkBuilding('juh', i, j)) at = [i, j];
   const b = s.build('juh', ...at); ok(b.left === BUILDINGS.juh.days && !s.has('juh'), 'azonnal kész');
   run(s, 1.5); ok(!s.stock.gyapju, 'épülő hodály termel'); same(s);
-  run(s, 3); ok(s.has('juh') && s.stock.gyapju > 0, 'kész hodály nem termel');
+  run(s, 5); ok(s.has('juh') && s.stock.gyapju > 0, 'kész hodály nem termel');
 }
 { // lerobbanás: áll, amíg meg nem javítják; 2 nap vagy sürgősen 1
   for (const fast of [false, true]) {
@@ -68,12 +68,13 @@ const place = (s, t) => { for (let j = 3; j < 12; j++) for (let i = 9; i < 23; i
 }
 { // szőlőhegy, erdő, halastó
   const s = upTo(rich(), 4); ok(!upTo(rich(), 3).buyPiece('erdo'), 'erdő túl korán'); for (const id in PIECES) ok(s.buyPiece(id), `${id} vásárlása`); ok(!s.buyPiece('to'), 'kétszer nem vehető'); same(s); run(s, 5); ok(Object.keys(PIECES).every(id => s.hasPiece(id)), 'nem értek a helyükre'); same(s);
-  ok(s.careVines() && s.stockPond(), 'metszés, telepítés'); s.money = 2e6; const fl = new Fleet(s); run(s, 49 - s.day, fl, () => { s.money = 2e6; s.stock.kukorica = 60; s.stock.ronk = Math.min(s.stock.ronk || 0, 20); });
+  ok(s.careVines() && s.stockPond(), 'metszés, telepítés'); s.money = 2e6; const fl = new Fleet(s); run(s, 49 - s.day, fl, () => { s.money = 2e6; s.stock.kukorica = 60; s.stock.ko = 0; s.stock.ronk = Math.min(s.stock.ronk || 0, 20); });
   ok(s.stats.made.bor > 20, `bor: ${s.stats.made.bor}`); ok(s.stats.made.ronk > 40, `rönk: ${s.stats.made.ronk}`); ok(s.pieces.to.fish > 40, `hal: ${s.pieces.to.fish}`); ok(s.fishPond() > 40 && s.pieces.to.fish === 0, 'halászat'); ok(s.pieces.szolo.care === false, 'tavasszal újra metszeni kell'); same(s);
   s.pieces.erdo.mode = 2; const h = s.pieces.erdo.health; run(s, 10, fl, () => { s.money = 2e6; s.stock.ronk = 0; }); ok(s.pieces.erdo.health < h - 10, 'az erős vágás nem fogyasztja az erdőt'); same(s);
 }
 { // gépfejlesztés
-  const s = rich(), m = s.machines[0], c = s.upgradeCost(m); ok(c > 0 && s.upgrade(m) && m.lvl === 2 && s.upgradeCost(m) > c, 'fejlesztés'); same(s); ok(s.upgrade(m) && m.lvl === UPGRADE.max && !s.upgrade(m), 'legfeljebb 3. szint');
+  const s = rich(), m = s.machines[0], c = s.upgradeCost(m, 'motor'), v = s.speedOf(m); ok(c > 0 && s.upgrade(m, 'motor') && !s.upgrade(m, 'kerek'), 'egyszerre egy alkatrész'); same(s); run(s, 1.1); ok(m.parts.motor === 2 && !m.up && s.upgradeCost(m, 'motor') > c && s.speedOf(m) > v, 'nagyobb motor, gyorsabb gép'); same(s);
+  ok(!s.upgrade(m, 'motor'), 'a gépszín szintje korlátoz'); s.buildings.find(b => b.type === 'gepszin').lvl = 5; const t = s.tankOf(m); for (const k in PARTS) while (s.upgradeCost(m, k)) { ok(s.upgrade(m, k), `${k} fejlesztése`); run(s, 5); s.money = 2e6; } ok(m.lvl === UPGRADE.top && s.tankOf(m) > t * 1.5 && Object.values(m.parts).every(q => q === UPGRADE.top), 'minden alkatrész a legjobb'); same(s);
 }
 { // fejezetek: minden cél elérhető, a sorrend egy fejezeten belül szabad, a régi mentések céljai megmaradnak
   const s = rich(); ok(s.chapter === 1, 'első fejezet'); s.stats.sales = 1e6; ok(s.checkGoal()?.id === 'eladas', 'fejezeten belül szabad sorrend'); same(s); let ch = 0; s.on('chapter', c => ch = c); Object.assign(s.stats, { sown: 1, harvests: 1, fieldsMade: 1 }); while (s.checkGoal()); ok(ch === 2 && s.chapter === 2, 'fejezetváltás');
@@ -86,7 +87,7 @@ const place = (s, t) => { for (let j = 3; j < 12; j++) for (let i = 9; i < 23; i
   ok(!f.job && f.stage === 'no', `a tábla nincs bevetve (${f.stage}, ${f.job})`); ok(s.stats.hand.hajt >= f.w * f.d && f.hand > 0.9, `kézi csempék ${s.stats.hand.hajt}, arány ${f.hand}`); same(s);
   const y = s.yieldK(f); f.hand = 0; ok(Math.abs(y / s.yieldK(f) - HAND.care) < 0.01, 'a kézi vetés jobban terem');
   fl.input = [1, 1]; const h = m.h; for (let t = 0; t < 60; t++) fl.update(0.05); ok(Math.abs(m.h - h) > 0.5, 'nem kormányozható'); for (let k = 0; k < 40; k++) { fl.input = [k % 3 - 1, k % 7 ? 1 : -1]; for (let t = 0; t < 40; t++) fl.update(0.05); } ok(Math.abs(m.x) < 14 && Math.abs(m.z) < 14 && fl.open(m.x, m.z), 'kiment a pályáról vagy épületbe hajtott');
-  s.breakDown(m); fl.update(0.05); ok(m.v === 0, 'törött gép megy'); m.broken = null; fl.leave(); run(s, 9, fl, () => { m.broken = null; s.fuel = 99; }); ok(m.state === 'all' && !fl.driver, 'nem ment haza'); same(s);
+  s.breakDown(m); fl.update(0.05); ok(m.v === 0, 'törött gép megy'); m.broken = null; fl.leave(); run(s, 9, fl, () => { m.broken = null; s.fuel = 99; }); ok(m.state === 'all' && !fl.driver, `nem ment haza: ${m.state}`); same(s);
   const q = new Fleet(s); q.take(m); const o = new Sim(JSON.parse(JSON.stringify(s.save()))); ok(o.machines.every(a => a.state !== 'kezi'), 'vezetés közben mentve beragad'); run(o, 2);
 }
 const withYard = opt => { const s = rich(opt); return [s, s.buildings.find(b => b.type === 'tyuk')]; };      // a kezdő tanyán már van egy tyúkudvar

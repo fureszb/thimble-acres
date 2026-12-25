@@ -1,7 +1,7 @@
 // Magyar szövegek. Az angol pár: en.js; a két fájl szerkezetének egyeznie kell (test/i18n.test.mjs ellenőrzi).
 const num = n => (Math.round(n * 10) / 10).toLocaleString('hu-HU');
 const ft = n => `${Math.round(n).toLocaleString('hu-HU')}\u00a0Ft`;
-const UNIT = { lucerna: 'bála', tojas: 'db', tej: 'l', gyapju: 'kg', mez: 'kg', kenyer: 'db', orolt: 'kg', sajt: 'kg', bor: 'palack', ronk: 'm³', hal: 'kg' }, unit = k => UNIT[k] || 'q';
+const UNIT = { lucerna: 'bála', tojas: 'db', tej: 'l', gyapju: 'kg', mez: 'kg', kenyer: 'db', orolt: 'kg', sajt: 'kg', bor: 'palack', ronk: 'm³', ko: 'm³', hal: 'kg' }, unit = k => UNIT[k] || 'q';
 const low = s => s.toLowerCase();
 
 const goods = {
@@ -14,7 +14,7 @@ const goods = {
   levendula: { name: 'Levendula', note: 'Évelő: aratás után újranő.' },
   lucerna: { name: 'Lucerna', note: 'Feljavítja a talajt, és takarmánynak is jó.' },
   tojas: { name: 'Tojás' }, tej: { name: 'Tej' }, gyapju: { name: 'Gyapjú' }, mez: { name: 'Méz' },
-  liszt: { name: 'Liszt' }, kenyer: { name: 'Kenyér' }, orolt: { name: 'Őrölt paprika' }, sajt: { name: 'Sajt' }, szolo: { name: 'Szőlő' }, bor: { name: 'Bor' }, ronk: { name: 'Rönkfa' }, hal: { name: 'Hal' },
+  liszt: { name: 'Liszt' }, kenyer: { name: 'Kenyér' }, orolt: { name: 'Őrölt paprika' }, sajt: { name: 'Sajt' }, szolo: { name: 'Szőlő' }, bor: { name: 'Bor' }, ronk: { name: 'Rönkfa' }, hal: { name: 'Hal' }, ko: { name: 'Kő' },
 };
 const amount = (q, k) => `${num(q)} ${unit(k)}`, qty = (q, k) => `${amount(q, k)} ${low(goods[k].name)}`;
 
@@ -24,23 +24,25 @@ export default {
   seasons: ['Tavasz', 'Nyár', 'Ősz', 'Tél'],
   weather: { napos: 'Napos', felhos: 'Felhős', eso: 'Eső', vihar: 'Vihar', hoseg: 'Hőség', ho: 'Havazás', jeg: 'Jégeső' },
   buildings: {
-    tyuk: { name: 'Tyúkudvar', info: 'Naponta 14 tojás, napi 1 q takarmányért.' },
-    juh: { name: 'Juhhodály', info: 'Rackajuhok. Naponta 2,4 kg gyapjú.' },
-    tehen: { name: 'Tehénistálló', info: 'Naponta 17 l tej, napi 3 q takarmányért.' },
+    tyuk: { name: 'Tyúkudvar', info: 'Tojást ad, és itt a legkönnyebb szaporítani.' },
+    juh: { name: 'Juhhodály', info: 'Rackajuhok, a gyapjuk jó pénzt ér.' },
+    tehen: { name: 'Tehénistálló', info: 'A legtöbbet hozó jószág, de sokat eszik.' },
     mehes: { name: 'Méhes', info: 'Méz tavasszal és nyáron. A közeli virágzó táblák 20%-kal többet teremnek.' },
     silo: { name: 'Magtár', info: '250 q-val több hely a terménynek.' },
     szelkut: { name: 'Szélkerekes kút', info: 'Felére csökkenti az öntözés napi költségét. Egy elég belőle.' },
     orlo: { name: 'Őrlő', info: 'Búzából lisztet, paprikából őrleményt készít.' },
     kemence: { name: 'Kemence', info: 'Lisztből kenyeret süt. A liszthez őrlő kell.' },
     sajt: { name: 'Sajtműhely', info: 'Tejből érlelt sajtot készít.' },
-    fa: { name: 'Fa', info: 'Árnyékot ad, és szép.' },
+    banya: { name: 'Kőbánya', info: 'Naponta 3,5 m³ építőkövet ad.' },
+    fa: { name: 'Fa', info: 'A csemete tíz nap alatt nő fel, utána kivághatod.' },
+    szikla: { name: 'Szikla', info: 'Szétverve építőkövet ad.' },
     golya: { name: 'Gólyafészek', info: 'Tavasztól őszig gólya lakja.' },
     bala: { name: 'Szalmabálák', info: 'Három kerek bála egymáson.' },
     viragos: { name: 'Virágágyás', info: 'Mályva és tulipán az udvarra.' },
   },
   fixed: {
-    haz: { name: 'Tanyaház', info: 'Itt laksz. A kéményen télen látszik igazán, hogy befűtöttek.' },
-    gepszin: { name: 'Gépszín', info: 'A gépek innen indulnak, és ide térnek vissza.' },
+    haz: { name: 'Tanyaház', info: 'A tanya szíve: a szintje szabja meg, meddig fejlesztheted a többi épületet.' },
+    gepszin: { name: 'Gépszín', info: 'A gépek innen indulnak. A szintje szabja meg, meddig fejleszthetők az alkatrészeik.' },
     gemes: { name: 'Gémeskút', info: 'Régi kút, de a kutya ma is innen iszik.' },
     malom: { name: 'Szélmalom', info: 'A domb tetején áll. Séta közben a gyaloghídon juthatsz fel hozzá.' },
   },
@@ -64,6 +66,15 @@ export default {
     ontozes: { text: 'Szerelj öntözőt egy táblára', hint: 'A tábla ablakában találod.' },
     allat: { text: 'Tarts legalább kétféle állatot', hint: 'Építs juhhodályt vagy tehénistállót.' },
     segit: { text: 'Segíts egy szomszédnak', hint: 'Néha átjön valaki. Kattints rá, vagy séta közben szólítsd meg.' },
+    favago: { text: 'Vágj ki tíz fát', hint: 'Koppints egy fára, vagy séta közben vágd ki kézzel.' },
+    haz2: { text: 'Fejleszd a tanyaházat 2. szintre', hint: 'Fa és kő kell hozzá. Koppints a házra.' },
+    fold: { text: 'Vegyél új földet', hint: 'A tanyától délre látod az eladó telkeket.' },
+    kicsi: { text: 'Szülessen hat kisállat', hint: 'Etesd és simogasd őket, a jókedvű állatok szaporodnak.' },
+    banya: { text: 'Bányássz 150 m³ követ', hint: 'Verd szét a sziklákat, vagy építs kőbányát.' },
+    birtok: { text: 'Legyen tiéd mind a hat déli föld', hint: 'Csak a már megvett telkek szomszédja vehető meg.' },
+    kuria: { text: 'Fejleszd a tanyaházat 5. szintre', hint: 'Rengeteg fa és kő kell, gyűjtsd előre.' },
+    csodagep: { text: 'Legyen egy géped csupa 5. szintű alkatrésszel', hint: 'Ehhez a gépszínt is fejleszteni kell.' },
+    csorda: { text: 'Tarts egyszerre 60 állatot', hint: 'Szintenként két hellyel több fér egy udvarba.' },
     kezi: { text: 'Művelj meg 24 csempét magad vezetett géppel', hint: 'Séta közben ülj fel a traktorra vagy a kombájnra.' },
     vasar: { text: 'Végezz az első háromban a falusi vásáron', hint: 'Minden ősz 6. napján nyit, három napig tart.' },
     baratok: { text: 'Legyen mind a négy szomszéd a barátod', hint: 'Három teljesített kérés kell mindegyiküknél.' },
@@ -76,18 +87,18 @@ export default {
     orlo: { text: 'Építs őrlőt', hint: 'A liszt többet ér, mint a búza.' },
     kenyer: { text: 'Süss 600 kenyeret', hint: 'Búza, őrlő és kemence kell hozzá.' },
     sajt: { text: 'Készíts 40 kg sajtot', hint: 'A sajtműhely a tehenek tejét dolgozza fel.' },
-    gep2: { text: 'Fejleszd egy géped 2. szintre', hint: 'A Gépek ablakban, amikor a gép parkol.' },
+    gep2: { text: 'Fejleszd egy géped 2. szintre', hint: 'A gép szintje az alkatrészei átlaga. A Gépek ablakban fejlesztheted őket.' },
     darab: { text: 'Vegyél egy új makettdarabot', hint: 'Az Építés ablak alján: szőlőhegy, erdő vagy halastó.' },
     szuret: { text: 'Palackozz 200 üveg bort', hint: 'Ősszel szüretelnek, a bor tavaszra forr ki.' },
-    ronk: { text: 'Termelj ki 100 m³ rönkfát', hint: 'Az erdő ablakában állítod be, mennyit vágjanak.' },
+    ronk: { text: 'Termelj ki 100 m³ rönkfát', hint: 'Erdőből vagy a tanya fáiból, mindegy.' },
     hal: { text: 'Halássz le 100 kg halat', hint: 'Tavasszal telepíts, télen halássz.' },
     negyallat: { text: 'Legyen tyúkod, juhod, tehened és méhesed', hint: 'A méhes a virágzó táblák mellett hoz a legtöbbet.' },
     hirnev: { text: 'Érd el az 5-ös hírnevet 25 rendeléssel', hint: 'Minden teljesített megrendelés javít a híreden.' },
-    flotta: { text: 'Legyen három 3. szintű géped', hint: 'A Gépek ablakban fejlesztheted őket.' },
+    flotta: { text: 'Legyen három 3. szintű géped', hint: 'Az alkatrészeiket a Gépek ablakban fejlesztheted.' },
     tartalek: { text: 'Gyűjts 4 000 000 Ft-ot adósság nélkül', hint: 'Kenyér, sajt, bor: a feldolgozott áru hozza a legtöbbet.' },
   },
   // a kulcsok a mentésben is szereplő tételnevek
-  ledger: { 'Öntözés': 'Öntözés', 'Fenntartás': 'Fenntartás', 'Gépek': 'Gépek', 'Kamat': 'Kamat', 'Takarmány': 'Takarmány', 'Eladás': 'Eladás', 'Megrendelés': 'Megrendelés', 'Beruházás': 'Beruházás', 'Vetés': 'Vetés', 'Visszabontás': 'Visszabontás', 'Jutalom': 'Jutalom', 'Üzemanyag': 'Üzemanyag', 'Javítás': 'Javítás', 'Trágyázás': 'Trágyázás', 'Biztosítás': 'Biztosítás', 'Szomszédok': 'Szomszédok' },
+  ledger: { 'Öntözés': 'Öntözés', 'Fenntartás': 'Fenntartás', 'Gépek': 'Gépek', 'Kamat': 'Kamat', 'Takarmány': 'Takarmány', 'Eladás': 'Eladás', 'Megrendelés': 'Megrendelés', 'Beruházás': 'Beruházás', 'Vetés': 'Vetés', 'Visszabontás': 'Visszabontás', 'Jutalom': 'Jutalom', 'Üzemanyag': 'Üzemanyag', 'Javítás': 'Javítás', 'Trágyázás': 'Trágyázás', 'Biztosítás': 'Biztosítás', 'Szomszédok': 'Szomszédok', 'Állatok': 'Állatok', 'Építőanyag': 'Építőanyag' },
 
   // Nagyapa levelei, fejezetenként egy; az utolsó a zárás
   story: [
@@ -98,7 +109,8 @@ export default {
     { title: 'Túl a kerítésen', text: 'Új föld, új munka. A szőlőt nyárig meg kell metszeni, ősszel szüretelni, a bor tavaszra forr ki. Az erdőből annyit vágj, amennyi visszanő. A halnak télen van a legjobb ára.' },
     { title: 'A falu népe', text: 'Egy tanya annyit ér, ahány szomszéd köszön be rajta. Juli néni, Pista bácsi, Erzsi és Bence mind számít rád. Ősszel pedig ott a vásár: vidd el a legjobb portékádat, és ne hagyd, hogy a Kakukkfű Major megint elvigye a szalagot!' },
     { title: 'A megye legjobb tanyája', text: 'Beneveztelek a megyei tanyaversenyre. A zsűri a hírnevedet, a gépeidet és a kasszádat nézi. Nem lesz könnyű, de én láttam, honnan indultál.' },
-    { title: 'Hazaértem', text: 'Megnyerted! Itt ülök a ház előtt a padon, és nem győzök betelni a látvánnyal. Több tanácsom nincs. A tanya a tiéd, csináld úgy, ahogy szereted.' },
+    { title: 'A nagy birtok', text: 'Elhoztad a kupát, ott a helye a kandalló fölött! De ne ülj meg: nézz délre. Az a vadon valamikor mind a családé volt. Vedd vissza telkenként, vágj utat a fák között, és építs akkora házat, amekkorát én csak lerajzolni mertem.' },
+    { title: 'Hazaértem', text: 'Kész a mű! Itt ülök a ház előtt a padon, és nem győzök betelni a látvánnyal. Több tanácsom nincs. A tanya a tiéd, csináld úgy, ahogy szereted.' },
   ],
 
   // szomszédok: öt kérés sorban, aztán a búcsúmondat
@@ -117,8 +129,12 @@ export default {
       'Jön a töklámpás-verseny! Tíz zsák tökből csak lesz egy ijesztő.', 'Horgászversenyt hirdettem, és te vagy benne az egyetlen felnőtt. Nyolc hal a cél!'] },
   },
   // amit kézzel kell elvégezni
-  deeds: { hajt: n => `${n} csempe magad vezetett géppel`, locsol: n => `${n} locsolás kannával`, simogat: n => `${n} simogatás`, tojas: n => `${n} fészekalja tojás`, horgasz: n => `${n} hal horgászbottal`, roka: n => `${n} elkergetett róka` },
+  deeds: { hajt: n => `${n} csempe magad vezetett géppel`, locsol: n => `${n} locsolás kannával`, simogat: n => `${n} simogatás`, tojas: n => `${n} fészekalja tojás`, horgasz: n => `${n} hal horgászbottal`, roka: n => `${n} elkergetett róka`, favag: n => `${n} kézzel kivágott fa`, kofejt: n => `${n} kézzel szétvert szikla`, etet: n => `${n} etetés` },
   rivals: ['Nyírfás Tanya', 'Kakukkfű Major', 'Vadkörte Gazdaság'],
+
+  // gépalkatrészek
+  partName: (k, type) => ({ motor: 'Motor', kerek: 'Kerekek', eszkoz: type === 'kombajn' ? 'Vágóasztal' : 'Eke', tank: 'Üzemanyagtank', alvaz: 'Alváz', fulke: 'Fülke' })[k],
+  partInfo: { motor: 'Gyorsabb, és kevesebbet fogyaszt.', kerek: 'Jobban halad a füvön.', eszkoz: 'Gyorsabban dolgozik, és több termést ad.', tank: 'Ritkábban áll meg tankolni.', alvaz: 'Lassabban kopik, ritkábban robban le.', fulke: 'Esőben, hóban is tempós, és kézzel vezetve több a termés.' },
 
   // a szimuláció üzenetei
   msg: {
@@ -135,6 +151,11 @@ export default {
     cantSow: name => `${name} most nem vethető.`,
     full: 'Tele a magtár, a kombájn vár. Adj el terményt.',
     harvested: (q, k) => `Betakarítva: ${qty(q, k)}`,
+    levelUp: (name, n) => `Elkészült: ${low(name)}, ${n}. szint`, partDone: (machine, part, n) => `${machine}: ${low(part)}, ${n}. szint`,
+    winterSoon: 'Két nap múlva itt a tél! Arass le mindent, és készíts be takarmányt.', landBought: 'Tiéd a föld! Irtsd ki rajta a fákat és a sziklákat, aztán építkezhetsz.',
+    born: { tyuk: 'Kikelt egy kiscsibe!', juh: 'Megszületett egy bárány!', tehen: 'Megszületett egy borjú!' },
+    noMat: list => `Kevés az építőanyag. Hiányzik: ${list.map(([k, q]) => qty(q, k)).join(', ')}.`, noCrew: n => `Mind a(z) ${n} építőd dolgozik. Várd meg, vagy siettesd őket.`,
+    houseFirst: n => `Előbb a tanyaházat fejleszd ${n}. szintre.`, shedFirst: n => `Előbb a gépszínt fejleszd ${n}. szintre.`,
     noFit: 'Ide nem fér el.', roadThere: 'Itt már van út.',
     built: name => `Elkészült: ${low(name)}`, broke: name => `Lerobbant: ${low(name)}. A Gépek gombnál megjavíttathatod.`, repaired: name => `Megjavítva: ${low(name)}`, serviced: name => `Szervizelve: ${low(name)}`, payout: x => `Kárt térített a biztosító: ${x}`,
     wine: n => `Kiforrt a bor: ${n} palack`, forestTired: 'Kifáradt az erdő, leállt a favágás.', fullStore: 'Tele a magtár.',
@@ -154,7 +175,7 @@ export default {
       rules: 'Az idő csak akkor telik, ha valaki itt van. Bontani, hitelt felvenni és nevet adni csak a farm gazdája tud. A farm magától mentődik a szerveren.', hostOnly: 'Ezt csak a farm gazdája teheti meg.', waitHost: 'Elfogyott a pénz. A farm gazdája kérhet egyszeri átütemezést, addig áll a munka.', speedBy: (name, mode) => `${name}: ${mode}`,
       password: 'Jelszavad ehhez a farmhoz', passwordWhy: 'A beceneveddel és ezzel a jelszóval bármelyik telefonról vagy gépről ugyanaz a játékos maradsz. Legalább hat karakter, jegyezd meg jól.', passwordNew: 'Jelszó beállítása', passwordChange: 'Jelszó módosítása', passwordSet: 'A jelszavad él.', passwordBad: 'A jelszót nem sikerült beállítani. Próbáld újra kicsit később, vagy más becenévvel.', save: 'Mentés', elsewhere: 'Belépés más eszközről', safeText: 'A beceneveddel, a farmkóddal és a jelszavaddal bárhonnan visszatérhetsz.', unsafeText: 'Adj meg egy jelszót, különben másik eszközről új játékosként lépsz be.',
       errors: { jelszo: 'Ez a becenév már foglalt ezen a farmon. Ha te vagy az, írd be a jelszavadat, különben válassz másikat.', rossz: 'Nem jó a jelszó. Próbáld újra.', rovid: 'A jelszó legalább hat karakter legyen.', szerver: 'A közös farmok szervere most nem érhető el. Próbáld újra kicsit később.', regi: 'Új változat jelent meg, frissítem a játékot. Ha nem töltődik újra magától, nyisd meg újra.', nincs: 'Ilyen kódú farm nincs. Nézd meg még egyszer a kódot.', tele: 'Ez a farm most tele van.', masik: 'Ezt a farmot egy másik lapon vagy eszközön nyitottad meg.', nev: 'Írj be egy becenevet!', kod: 'A farmkód hat betűből és számból áll.', sok: 'Most túl sokan próbálkoznak. Várj egy kicsit, és próbáld újra.' },
-      did: { vezet: name => `beült a gépbe: ${name}`, vet: name => `vetni küldte a traktort: ${name}`, arat: name => `aratást kért: ${name}`, elad: (name, v) => `eladta: ${name}, ${v}`, tabla: (name, v) => `új táblát szántott, ${v} mező`, epit: name => `építkezik: ${name}`, gepvesz: name => `gépet vett: ${name}`, fejleszt: name => `gépet fejlesztett: ${name}`, darabvesz: name => `új makettdarabot vett: ${name}`, segit: name => `segített neki: ${name}`, nevezes: (name, v) => `benevezett a vásárra, ${v}. hely`, ontoz: 'öntözést épített', ut: 'utat épít', bont: 'elbontott egy épületet', szunt: 'megszüntetett egy táblát', utbont: 'felszedett egy útdarabot', teljesit: 'teljesített egy megrendelést', felvesz: 'hitelt vett fel', torleszt: 'törlesztette a hitelt', mentoov: 'átütemezte az adósságot', roka: 'elkergette a rókát', javit: 'gépet javíttat', szerviz: 'szervizbe küldött egy gépet', halasz: 'lehalászta a tavat' },
+      did: { vezet: name => `beült a gépbe: ${name}`, vet: name => `vetni küldte a traktort: ${name}`, arat: name => `aratást kért: ${name}`, elad: (name, v) => `eladta: ${name}, ${v}`, tabla: (name, v) => `új táblát szántott, ${v} mező`, epit: name => `építkezik: ${name}`, gepvesz: name => `gépet vett: ${name}`, fejleszt: name => `gépet fejlesztett: ${name}`, darabvesz: name => `új makettdarabot vett: ${name}`, segit: name => `segített neki: ${name}`, nevezes: (name, v) => `benevezett a vásárra, ${v}. hely`, ontoz: 'öntözést épített', ut: 'utat épít', bont: 'elbontott egy épületet', szunt: 'megszüntetett egy táblát', utbont: 'felszedett egy útdarabot', teljesit: 'teljesített egy megrendelést', felvesz: 'hitelt vett fel', torleszt: 'törlesztette a hitelt', mentoov: 'átütemezte az adósságot', roka: 'elkergette a rókát', javit: 'gépet javíttat', szerviz: 'szervizbe küldött egy gépet', halasz: 'lehalászta a tavat', szint: name => `fejleszti: ${name}`, siet: name => `siettette az építőket: ${name}`, allatvesz: name => `állatot vett: ${name}`, allatelad: name => `állatot adott el: ${name}`, vesz: (name, v) => `építőanyagot vett: ${name}, ${v} m³`, fold: 'új földet vett', irt: 'kiirtatta a vadont egy telken', athelyez: 'áthelyezett valamit', allj: 'megállította vagy folytatta a munkát egy táblán' },
     },
     canvas: 'A tanya makettje', continue: 'Folytatás', loading: 'Makett készül…', newGame: 'Új játék', letsGo: 'Kezdjük!',
     getApp: 'Játék letöltése',
@@ -184,26 +205,42 @@ export default {
     stages: { vetes: 'A traktor szánt és vet', no: 'Növekszik', erett: 'Beért, aratható', tele: 'Tele a magtár, a kombájn vár', aratas: 'Aratás folyik' },
     soFar: (q, k) => `Eddig ${amount(q, k)}`,
     expected: (q, k, bees) => `Várható termés: ${amount(q, k)}${bees ? ', méhekkel' : ''}`,
+    stopHarvest: 'Aratás leállítása', stopSow: 'Vetés leállítása', workOn: 'Munka folytatása', onHold: 'Áll a munka. Ami eddig megvan, megmarad, és bármikor folytathatod.',
+    feel: { good: 'jól van, dolgozik', rest: 'pihen', tired: 'fárad, jót tenne egy szerviz', worn: 'nagyon kopott, bármikor lerobbanhat', broken: 'lerobbant, javítsd meg', fix: 'javítják', up: 'új alkatrészt kap', fuel: 'szomjas, tankolni megy', wait: 'vár, tele a magtár' },
     startHarvest: 'Aratás indítása', earlyHarvest: (q, k) => `Aratás félérve, kb. ${amount(q, k)}`,
     soil: 'Talajerő', dung: cost => `Trágyázás, ${cost}`, dungOwn: 'Trágyázás saját trágyával', dungHint: own => `Istállótrágya: ${num(own)} egység. A tábla erejét 22%-kal növeli.`, lowSoil: 'Kimerült a talaj: pihentesd, trágyázd, vagy vess lucernát.',
     same: p => `Ugyanaz a család, mint legutóbb: −${p}%`, change: 'Jó vetésváltás', tooLate: 'Tél előtt már nem érik be', frost: 'Fagyérzékeny: télen elpusztul, ha addig nem ér be.', autoHarvest: 'Aratás magától, ha beért',
     irrigation: cost => `Öntözés, napi ${cost}`, installIrrig: cost => `Öntöző felszerelése, ${cost}`, removeField: 'Tábla megszüntetése',
     fieldTitle: (w, d) => `Tábla, ${w}×${d}`,
 
-    openMachines: 'Gépek megnyitása', animals: 'Állatok', mood: 'Kedvük', moodGreat: 'Remek, 15%-kal többet adnak', moodGood: 'Jó. Simogasd meg őket séta közben!',
+    openMachines: 'Gépek megnyitása', animals: 'Állatok', mood: 'Kedvük', moodHint: 'A jókedvű állatok többet adnak, és szaporodnak. Etesd és simogasd őket!', moodCold: 'Télen fáznak: gyorsan romlik a kedvük, és többet esznek.', handFeed: 'Etetés', fedToday: 'Ma már megetetted őket', herdOut: (out, feed) => `Naponta kb. ${out}, ${num(feed)} q takarmányért.`,
+    buyAnimal: cost => `Vásárlás, ${cost}`, sellAnimal: price => `Eladás, +${price}`, herdFull: 'Betelt az udvar. Fejleszd, és több fér bele.',
+    timeLeft: (n, clock) => `Még ${num(n)} nap (${clock})`, hurry: cost => `Siettetés, ${cost}`, raising: n => `Fejlesztés ${n}. szintre. Közben is működik.`, builders: (free, n) => `Szabad építők: ${free} / ${n}`, topLevel: 'Ez a legmagasabb szint.', stockOf: 'Építőanyag a raktárban',
+    levelGain: { haz: 'Magasabb épületszintek, több építő és 100 q hely.', gepszin: 'Erősebb alkatrészek és gyorsabb szerelés.', tarol: '40%-kal több hely.', uzem: '35%-kal nagyobb napi adag.', udvar: 'Két hellyel több állatnak, melegebb téli ól.', mehes: '35%-kal több méz, messzebbre szálló méhek.', szelkut: 'Még olcsóbb öntözés.', banya: '60%-kal több kő.' },
+    move: 'Áthelyezés', movePick: 'Koppints arra, amit át akarsz tenni: épületre, táblára, fára, sziklára vagy díszre.', movePaid: cost => `Áthelyezés, ${cost}`, moveFixed: 'A ház, a gépszín, a kút és a malom a helyén marad.', field: 'Tábla',
+    cutTree: cost => `Kivágatás, ${cost}`, breakRock: cost => `Szétveretés, ${cost}`, gives: what => `Ennyit ad: ${what}`, byHand: 'Séta közben kézzel is megteheted: ingyen van, és több anyagot ad.', sapling: n => `Még csemete, ${num(n)} nap múlva nő fel.`, chop: (n, m) => `Favágás, ${n} / ${m}`, mine: (n, m) => `Sziklafejtés, ${n} / ${m}`,
+    landForSale: 'Eladó föld', landOwned: 'Saját föld', landInfo: 'Erdős, sziklás telek 14×9 csempén. Megveszed, kiirtod, és szánthatsz vagy építhetsz rajta.', landBuy: cost => `Megveszem, ${cost}`, landFar: 'Előbb egy szomszédos telket vegyél meg.', landWild: (trees, rocks) => `${trees} fa és ${rocks} szikla áll rajta.`, landClear: cost => `Az egész kiirtása, ${cost}`, landClean: 'A telek tiszta, szánthatsz és építhetsz rajta.', landTax: tax => `Telkenként napi ${tax} adó.`, landShow: 'Eladó földek megtekintése',
+    materials: 'Építőanyag vásárlása', buyMat: (q, k, cost) => `${amount(q, k)}: ${cost}`,
+    fuel: 'Üzemanyag', partUp: (cost, days) => `${cost}, ${num(days)} nap`, partTop: 'Kész', partHint: 'Az alkatrészeket parkoló gépen lehet cserélni.', partCap: n => `A gépszín mostani szintjén az alkatrészek ${n}. szintig fejleszthetők.`,
+    seasonCard: [
+      ['Tavasz', 'Olvad a hó, éled a föld.', ['Vethetsz: búza, kukorica, krumpli, napraforgó', 'Metszd meg a szőlőt', 'Újra szaporodnak az állatok']],
+      ['Nyár', 'Hosszú, forró napok.', ['Öntözd a táblákat', 'A méhek most hordják a mézet', 'Hőségben romlik az állatok kedve']],
+      ['Ősz', 'Aranyló földek, közelgő fagyok.', ['Arass le mindent tél előtt', 'A 6. napon nyit a falusi vásár', 'Vess búzát, az áttelel']],
+      ['Tél', 'Megállt a föld, nem lehet vetni.', ['Favágás: másfélszer annyi rönk', 'Olcsóbb gépalkatrészek', 'Építkezz és fejlessz', 'Etesd az állatokat, mert fáznak', 'A búza, a levendula és a lucerna áttelel, minden más elfagy']],
+    ],
     upkeep: 'Napi fenntartás', demolish: back => `Visszabontás, +${back}`,
-    build: 'Építés', decor: 'Dísz', buildDays: n => `${n} nap alatt készül el`, buildLeft: n => `Épül, még ${num(n)} nap.`, progress: 'Készültség', cancelBuild: back => `Építkezés leállítása, +${back}`, cancelBuildText: back => `Az építkezés leáll, ${back} összeget kapsz vissza.`,
+    build: 'Építés', decor: 'Dísz', buildDays: n => `${num(n)} nap alatt készül el`, buildLeft: n => `Épül, még ${num(n)} nap.`, progress: 'Készültség', cancelBuild: back => `Építkezés leállítása, +${back}`, cancelBuildText: back => `Az építkezés leáll, ${back} összeget kapsz vissza.`,
     road: 'Út', perTile: cost => `${cost} / csempe`, roadInfo: 'Úton a gépek négyszer gyorsabbak, és harmadannyi üzemanyag is elég nekik.', roadHelp: cost => `Húzz vonalat a fűre. Csempénként ${cost}.`,
     pieces: 'Új makettdarabok', fromChapter: n => `A ${n}. fejezettől`, owned1: 'Már a tiéd', pieceBuy: days => `${days} nap alatt ér a helyére`,
     recipe: (from, to) => `Naponta ${from}, ebből ${to}.`, product: 'Mit készítsen?', running: 'Működik', idle: 'Áll: kevés az alapanyag, vagy tele a magtár.',
-    level: n => `${n}. szint`, upgrade: (n, cost) => `Fejlesztés ${n}. szintre, ${cost}`, upgradeHint: 'Szintenként 22%-kal gyorsabb, kevesebbet fogyaszt, lassabban kopik, és a füvön is jobban halad.',
+    level: n => `${n}. szint`, upgrade: (n, cost) => `Fejlesztés ${n}. szintre, ${cost}`, upgradeHint: 'Válassz, melyik alkatrész legyen jobb. Mindegyik öt szintig fejleszthető.',
     vines: 'Tőkék állapota', prune: cost => `Metszés és kötözés, ${cost}`, pruneHint: 'Metszés nélkül csak fele termés lesz. Nyár végéig pótolható.', pruned: 'Megmetszve, szépen fejlődik.', picking: 'Folyik a szüret.', unpruned: 'Idén metszetlen maradt, feleannyit terem.', vinesRest: 'Télen pihen a szőlő.', must: n => `A pincében ${num(n)} q szőlő forr, tavaszra lesz bor.`, makeWine: 'Bor készüljön belőle',
     forest: 'Sűrűség', logging: 'Mennyit vágjanak?', forestModes: [['Pihentetés', 'Nincs vágás, sűrűsödik az erdő.'], ['Gyérítés', 'Napi 1,6 m³ rönk, ennyi visszanő.'], ['Erős vágás', 'Napi 4,6 m³ rönk, de fogy az erdő.']],
     fish: 'Halállomány', stockFish: cost => `Haltelepítés, ${cost}`, catchFish: kg => `Lehalászás, ${num(kg)} kg`, fishHint: 'Naponta 0,8 q takarmányt esznek, és nyáron nőnek a leggyorsabban. 20 kg-tól halászható.', noFish: 'Üres a tó. Télen nem lehet telepíteni.',
     journal: 'Napló', chapter: (n, name) => `${n}. fejezet: ${name}`, sign: 'Nagyapa', gotIt: 'Rendben', reward: x => `Jutalom: ${x}`, storyDone: 'Történet', freePlay: 'Minden cél teljesült. Innentől szabad játék!',
     condition: 'Állapot', readyIn: n => `Kész: ${num(n)} nap múlva`, repair: (days, cost) => `Javítás: ${days} nap, ${cost}`, repairFast: (days, cost) => `Sürgős: ${days} nap, ${cost}`, service: cost => `Szerviz, ${cost}`, wearHint: 'A kopott gép gyakrabban robban le. A füvön járás koptatja a leggyorsabban: építs utat a táblákhoz!',
     fixedCost: 'Napi állandó költség', fixedCostHint: 'Tanya, föld, gépek, állatok, kamat. Az üzemanyag, a takarmány és a javítás ezen felül van.',
-    machines: 'Gépek', machineStates: { all: 'Parkol', haza: 'Hazatart', uton: 'Úton a táblához', munka: 'Dolgozik', var: 'Vár: tele a magtár', rossz: 'Lerobbant', javit: 'Javítják', szerviz: 'Szervizben', kezi: 'Valaki vezeti' },
+    machines: 'Gépek', machineStates: { all: 'Parkol', haza: 'Hazatart', uton: 'Úton a táblához', munka: 'Dolgozik', var: 'Vár: tele a magtár', rossz: 'Lerobbant', javit: 'Javítják', szerviz: 'Szervizben', kezi: 'Valaki vezeti', tankol: 'Tankol', fejleszt: 'Fejlesztik' },
     tapMachine: 'Koppints egy gépre, és a kamera vele tart.', noRoom: 'Nincs több hely', owned: (n, max) => `${n} / ${max} darab`,
 
     market: 'Piac', granary: 'Magtár', spark: (n, up) => `Az elmúlt ${n} nap ára, most ${up ? 'emelkedik' : 'csökken'}`,
@@ -235,13 +272,13 @@ export default {
     removeFieldQ: 'Megszünteted a táblát?', removeFieldText: 'A rajta lévő növény is elvész, és a befektetett pénz nem jár vissza.', removeFieldYes: 'Megszüntetés',
     demolishQ: name => `${name}: visszabontás?`, demolishText: back => `Az ár felét, ${back} összeget kapod vissza.`, demolishYes: 'Visszabontás',
     newGameText: 'A mostani tanyád mentése elvész.', cancel: 'Mégse',
-    marks: { tele: 'Tele a magtár', sarlo: 'Aratható', csepp: 'Szomjazik', mag: 'Vethető', epul: 'Épül', csavar: 'Lerobbant', ollo: 'Metszeni kell', hal: 'Halászható', beszed: 'Vendég', roka: 'Róka!', zaszlo: 'Falusi vásár' },
+    marks: { tele: 'Tele a magtár', sarlo: 'Aratható', csepp: 'Szomjazik', mag: 'Vethető', epul: 'Épül', csavar: 'Lerobbant', ollo: 'Metszeni kell', hal: 'Halászható', beszed: 'Vendég', roka: 'Róka!', zaszlo: 'Falusi vásár', fejl: 'Fejlesztés', elado: 'Eladó föld', szunet: 'Áll a munka' },
 
     goalDone: (text, reward) => `Cél teljesítve: ${text}. Jutalom: ${reward}`,
     brokeQ: 'Üres a kassza', brokeText: 'A bank egyszer átütemezi a tartozásodat: nullázza a mínuszt, és ad 60 000 Ft-ot, de mindez a hiteledet növeli.', accept: 'Elfogadom',
     overQ: 'Csődbe ment a tanya', overText: (year, season, n) => `${year}. év, ${low(season)}. ${n} betakarítás után a gazdaság megszűnt. Legközelebb kevesebb hitellel?`,
 
-    fieldHelp: cost => `Húzz téglalapot a fűre. Csempénként ${cost}.`, removeHelp: cost => `Koppints fára, útra, táblára vagy épületre. Favágás: ${cost}.`,
+    fieldHelp: cost => `Húzz téglalapot a fűre. Csempénként ${cost}.`, removeHelp: cost => `Koppints fára, sziklára, útra, táblára vagy épületre. Favágás: ${cost}.`,
     placeTouch: name => `${name}: húzd a helyére, aztán tedd le.`, placeMouse: name => `${name}: kattints a helyére.`,
     place: 'Lerakás', done: 'Kész', noFit: 'Ide nem fér el', dragRect: 'Tartsd nyomva, és húzz egy téglalapot.', fixedThing: 'Ez a tanya része, nem bontható.',
     followHint: name => `${name}. A gomb újabb megnyomása a következő gépre vált.`,
@@ -259,6 +296,7 @@ export default {
     stepsTouch: { nez: 'Nézz körül! Egy ujjal húzd a tanyát, két ujjal közelíts.', tabla: 'Itt egy üres tábla. Koppints a felszántott földre!', arat: 'Beérett a búza! Koppints a sárga táblára, és arasd le.' },
     folkTitle: 'Szomszédok', folkNone: 'Még senkivel sem ismerkedtél meg. A 2. fejezettől járnak át vendégek.', setAside: 'Amit kért, azt az üzemek nem dolgozzák fel.', folkIdle: 'Most nem kér semmit.', folkDone: 'Igaz barátod.', hearts: (n, max) => `${n} / ${max} szív`, perkAt: (n, perk) => `${n} szívtől: ${low(perk[0]) + perk.slice(1)}`, perkOn: perk => `Segít neked: ${low(perk[0]) + perk.slice(1)}`, giveIt: 'Átadom', tellIt: 'Elújságolom', thanks: (name, pay) => `${name} hálás. Ajándék: ${pay}`,
     fairTitle: 'Falusi vásár', fairInfo: n => `Még ${n} napig 15%-kal magasabb minden ár.`, fairPick: 'Nevezz be legfeljebb három áruval. A feldolgozott áru és a jó hírnév ér a legtöbbet.', fairNothing: 'Most nincs miből nevezned.', fairEnter: n => `Nevezés ${n} áruval`, fairYou: 'Te', fairRank: n => `${n}. helyezés`, fairPts: n => `${n} pont`, fairPrize: 'Díjak: 45\u00a0000, 22\u00a0000 és 10\u00a0000\u00a0Ft.', openFair: 'Falusi vásár megnyitása',
+    dogCome: 'Gyere, kutyus!', dogStay: 'Maradj itt!',
     pet: { tyuk: 'Tyúk simogatása', juh: 'Juh simogatása', tehen: 'Tehén simogatása', puli: 'Kutya simogatása' },
     manageField: 'Tábla kezelése', books: 'Bemegyek a pénzügyekhez',
   },

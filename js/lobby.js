@@ -3,7 +3,7 @@ import { L, ft } from './i18n.js';
 import { Net } from './net.js';
 import { RULES } from './rules.js';
 import { HOST } from './commands.js';
-import { CROPS, GOODS, BUILDINGS, MACHINES, PIECES } from './data.js';
+import { CROPS, GOODS, BUILDINGS, FIXED, MACHINES, PIECES } from './data.js';
 import { cleanName } from './share.js';
 import { update } from './pwa.js';
 
@@ -11,6 +11,7 @@ const $ = id => document.getElementById(id), KEY = 'tenyernyi-tanya-kozos', esc 
 const load = () => { let o; try { o = JSON.parse(localStorage.getItem(KEY)); } catch {} return { nick: '', ...o, farms: o?.farms && typeof o.farms === 'object' ? o.farms : {} }; }, keep = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
 export const tidy = v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), invited = () => location.hash.startsWith('#f=') ? tidy(location.hash.slice(3)) : '';
 
+const HOUSES = { ...BUILDINGS, ...FIXED };
 export class Lobby {
   constructor(g) {
     this.g = g; this.mode = null; $('egy').onclick = () => { this.mode = 'egy'; g.title(); $(g.hasSave ? 'folytat' : 'ujjatek').focus(); }; $('vissza').onclick = () => { this.mode = null; g.nap = null; g.title(); $('egy').focus(); };
@@ -57,7 +58,7 @@ export class Lobby {
   link() { return `${location.origin}${location.pathname}#f=${this.g.net.code}`; }
   bar() { const n = this.g.net, b = $('tarsak'); b.hidden = !n; if (!n) return; const K = L.ui.kozos, on = n.people.filter(p => p.on).length; b.classList.toggle('szakadt', !n.live); b.textContent = n.live ? K.online(on) : K.waiting; if (this.g.ui.panel?.k === 'tarsak') this.g.ui.refresh(); }
   // mit csinált valaki: a napló egy sora
-  said([k, x, v]) { const K = L.ui.kozos, T = { vet: CROPS, arat: CROPS, elad: GOODS, epit: BUILDINGS, gepvesz: MACHINES, fejleszt: MACHINES, vezet: MACHINES, darabvesz: PIECES }[k], f = K.did[k]; const name = k === 'segit' ? L.folk[x]?.name : T && Object.hasOwn(T, x) ? T[x].name : ''; return typeof f === 'function' ? f(name || '', k === 'elad' ? ft(v) : v) : f || ''; }
+  said([k, x, v]) { const K = L.ui.kozos, T = { vet: CROPS, arat: CROPS, elad: GOODS, epit: BUILDINGS, gepvesz: MACHINES, fejleszt: MACHINES, vezet: MACHINES, darabvesz: PIECES, vesz: GOODS, szint: HOUSES, siet: HOUSES, allatvesz: HOUSES, allatelad: HOUSES }[k], f = K.did[k]; const name = k === 'segit' ? L.folk[x]?.name : T && Object.hasOwn(T, x) ? T[x].name : ''; return typeof f === 'function' ? f(name || '', k === 'elad' ? ft(v) : v) : f || ''; }
   allowed(name) { const n = this.g.net, K = L.ui.kozos; if (!n.live) this.g.ui.toast({ text: K.waiting, kind: 'baj' }); else if (HOST.has(name) && !n.host) this.g.ui.toast({ text: K.hostOnly, kind: 'baj' }); else return true; return false; }
   panel() {
     const n = this.g.net, K = L.ui.kozos; if (!n) return null;

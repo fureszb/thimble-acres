@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads';
 import { randomBytes, randomInt, createHash, timingSafeEqual, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { readFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
-import { readFile, writeFile, rename } from 'node:fs/promises';
+import { readFile, writeFile, rename, copyFile, constants } from 'node:fs/promises';
 import { join, resolve, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -66,7 +66,8 @@ class Room {
 async function open(code) {
   if (rooms.has(code)) return rooms.get(code); if (loading.has(code)) return loading.get(code);
   if (!existsSync(file(code))) throw 'nincs'; if (rooms.size + loading.size >= MAX.rooms) throw 'sok';
-  const p = (async () => { const r = new Room(code, JSON.parse(await readFile(file(code), 'utf8'))); await r.ready; rooms.set(code, r); r.rest(); return r; })().finally(() => loading.delete(code)); loading.set(code, p); return p;
+  const p = (async () => { const d = JSON.parse(await readFile(file(code), 'utf8')); if (d.dump && !d.dump.raw?.lands) await copyFile(file(code), join(DATA, code + '.regi.json'), constants.COPYFILE_EXCL).catch(e => { if (e.code !== 'EEXIST') throw e; });      // a nagy bővítés előtti farmról marad egy eredeti példány
+    const r = new Room(code, d); await r.ready; rooms.set(code, r); r.rest(); return r; })().finally(() => loading.delete(code)); loading.set(code, p); return p;
 }
 async function create(o) {
   if (farms >= MAX.farms || rooms.size + loading.size >= MAX.rooms) throw 'sok'; o = o && typeof o === 'object' ? o : {};

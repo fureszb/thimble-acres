@@ -2,7 +2,7 @@
 import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
 import { N, idx, height, BRIDGE, waterField, baseGrid } from '../js/map.js';
-import { CROPS, GOALS, SEASON_DAYS } from '../js/data.js';
+import { DAY_SEC, SEASON_DAYS } from '../js/data.js';
 
 let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
@@ -18,12 +18,12 @@ function play(years, strategy) {
   s.on('goal', x => goals.push(`${x.id}@${s.day}`));
   s.on('day', () => { strategy(s); s.checkGoal(); if (s.day % SEASON_DAYS === 0) log.push(Math.round(s.money / 1000)); });
   const dt = 1 / 20;
-  for (let t = 0; t < years * 48 * 8 / dt && !s.over; t++) {
+  for (let t = 0; t < years * 48 * DAY_SEC / dt && !s.over; t++) {
     s.tick(dt); fl.update(dt);
     if (t % 200 === 0) {
       ok(Number.isFinite(s.money), 'pénz nem szám');
       ok(s.used <= s.capacity + 1, 'túltöltött raktár');
-      for (const m of s.machines) ok(Number.isFinite(m.x) && Math.abs(m.x) < 14.5 && Math.abs(m.z) < 14.5, `gép kint ${m.x},${m.z}`);
+      for (const m of s.machines) ok(Number.isFinite(m.x) && Math.abs(m.x) < 14.5 && m.z > -14.5 && m.z < 41.5, `gép kint ${m.x},${m.z}`);
       for (const f of s.fields) ok(f.moist >= 0 && f.moist <= 100 && f.growth <= 1, 'tábla tartomány');
     }
   }

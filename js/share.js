@@ -1,6 +1,6 @@
 // Megosztás: mentés linkbe csomagolva, idegen adat szigorú átvizsgálása, napi kihívás.
 // Three.js és DOM nélkül, így Node alatt is tesztelhető.
-import { N, LAND, mix } from './map.js';
+import { N, ROWS, PLOTS, LAND, mix } from './map.js';
 import { CROPS, GOODS, BUILDINGS, FIXED, MACHINES, PIECES, PIECE_START, GOALS, DIFF, WEATHER, FOLK, FIELD_MAX } from './data.js';
 import { LANGS } from './i18n.js';
 
@@ -8,14 +8,14 @@ const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = (v, a,
 const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, arr = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
 const pick = (o, keys, fn) => { const r = {}; for (const k of Object.keys(obj(o))) if (keys(k)) { const v = fn(o[k], k); if (v !== undefined) r[k] = v; } return r; };
 const plain = v => typeof v === 'number' ? num(v, -1e9, 1e9) : typeof v === 'boolean' || v === null ? v : undefined, word = k => /^[a-zA-Z]{1,12}$/.test(k), number = k => /^\d{1,7}$/.test(k);
-const STAGES = ['ures', 'vetes', 'no', 'erett', 'aratas', 'tarlo'], JOBS = ['sow', 'harvest'], FAMS = [...new Set(Object.values(CROPS).map(c => c.fam))], ACTS = [...new Set(Object.values(FOLK).flatMap(f => f.asks.map(a => a.act)).filter(Boolean))];
+const STAGES = ['ures', 'vetes', 'no', 'erett', 'aratas', 'tarlo'], JOBS = ['sow', 'harvest'], FAMS = [...new Set(Object.values(CROPS).map(c => c.fam))], ACTS = [...new Set(Object.values(FOLK).flatMap(f => f.asks.map(a => a.act)).filter(Boolean)), 'favag', 'kofejt', 'etet'];
 
 // a tanya neve: csak ártalmatlan betűk, legfeljebb 24
 export const cleanName = v => typeof v === 'string' ? v.replace(/[^\p{L}\p{N} .,'’!?&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '';
 
 // ismeretlen forrásból jövő mentés: csak az ismert mezők, csak ismert értékekkel maradnak meg
 export function clean(o) {
-  o = obj(o); const r = { v: int(o.v, 1, 9, 1) }, set = (k, v) => { if (o[k] !== undefined) r[k] = v(o[k]); }, i32 = v => int(v, -(2 ** 31), 2 ** 32), cell = v => int(v, 0, N * N - 1);
+  o = obj(o); const r = { v: int(o.v, 1, 9, 1) }, set = (k, v) => { if (o[k] !== undefined) r[k] = v(o[k]); }, i32 = v => int(v, -(2 ** 31), 2 ** 32), cell = v => int(v, 0, N * ROWS - 1);
   if (!Array.isArray(o.fields) || !Array.isArray(o.buildings) || !Array.isArray(o.machines)) throw new Error('nem mentés');
   set('map', v => [int(arr(v, 2)[0], 0, 2 ** 31), own(LAND, v[1]) ? v[1] : 'patak']); set('base', i32); set('daily', v => isDay(v) ? v : null); set('result', v => v === null ? null : int(v, -1e9, 1e9)); set('seasons', v => arr(v, 4).map(q => int(q, -1e9, 1e9))); set('name', cleanName);
   set('seed', i32); set('time', v => num(v, 0, 1)); set('day', v => int(v, 0, 1e6)); for (const k of ['money', 'loan']) set(k, v => num(v, -1e9, 1e10)); for (const k of ['negDays', 'nextId', 'nextOrder', 'nextVisit', 'nextFox', 'bites', 'letter', 'goal']) set(k, v => int(v, -99, 1e7)); for (const k of ['reputation', 'dung', 'fuel', 'dogHappy']) set(k, v => num(v, 0, 1e6)); for (const k of ['rescued', 'over', 'insured']) set(k, v => v === true);
@@ -23,19 +23,20 @@ export function clean(o) {
   set('orders', v => arr(v, 9).filter(q => own(GOODS, obj(q).good)).map(q => { const p = { id: int(q.id, 0, 1e7), who: typeof q.who === 'string' ? Math.max(0, LANGS.hu.customers.indexOf(q.who)) : int(q.who, 0, LANGS.hu.customers.length - 1), good: q.good, qty: num(q.qty, 1, 1e6, 1), pay: num(q.pay, 0, 1e9), left: int(q.left, -1, 999) }; if (q.pinned !== undefined) p.pinned = !!q.pinned; return p; }));
   set('prices', v => pick(v, k => own(GOODS, k), q => ({ f: num(obj(q).f, 0.05, 20, 1), hist: arr(q?.hist, 200).map(x => num(x, 0, 1e7)), ...(q?.s !== undefined ? { s: num(q.s, -1e7, 1e7) } : {}) })));
   for (const k of ['ledger', 'lastLedger']) set(k, v => v === null && k === 'lastLedger' ? null : pick(v, q => own(LANGS.hu.ledger, q), plain));
+  set('lands', v => [...new Set(arr(v, 9).filter(p => Number.isInteger(p) && PLOTS[p]))]);
   set('pieces', v => pick(v, k => own(PIECES, k), (q, id) => { const S = PIECE_START[id], p = pick(q, c => c === 'left' || Object.hasOwn(S, c) || word(c), (x, c) => c === 'mode' ? int(x, 0, 2, 1) : Object.hasOwn(S, c) && typeof S[c] !== typeof x ? S[c] : plain(x)); for (const c in S) if (!Object.hasOwn(p, c)) p[c] = S[c]; return p; }));
   set('stats', v => pick(v, word, (x, k) => k === 'kinds' ? arr(x, 99).filter(c => own(CROPS, c)) : k === 'made' ? pick(x, c => own(GOODS, c), n => num(n, 0, 1e9)) : k === 'hand' ? pick(x, c => ACTS.includes(c), n => int(n, 0, 1e9)) : typeof x === 'number' ? num(x, 0, 1e12) : 0)); if (r.stats) r.stats.kinds ||= [];
   for (const k of ['nests', 'scare']) set(k, v => pick(v, number, x => int(x, 0, 99))); set('folk', v => pick(v, k => own(FOLK, k), q => ({ n: int(obj(q).n, 0, FOLK.juli.asks.length), on: q?.on === true, base: int(q?.base, 0, 1e9) })));
   set('visit', v => v && own(FOLK, v.who) ? { who: v.who, left: int(v.left, 0, 99) } : null); set('fox', v => v ? { b: int(v.b, 0, 1e7), left: int(v.left, 0, 99) } : null);
   set('fair', v => v ? { left: int(v.left, 0, 9), rank: v.rank ? int(v.rank, 1, 4) : null, ...(v.table ? { table: arr(v.table, 4).map(q => ({ who: int(obj(q).who, -1, 2), p: int(q?.p, 0, 999) })) } : {}) } : null);
-  set('roads', v => [...new Set(arr(v, N * N).map(cell))]); set('roadJobs', v => arr(v, N * N).map(cell));
-  r.fields = arr(o.fields, 60).map(f => {
-    f = obj(f); const i = int(f.i, 0, N - 1), j = int(f.j, 0, N - 1), w = int(f.w, 1, Math.min(FIELD_MAX, N - i), 1), d = int(f.d, 1, Math.min(FIELD_MAX, N - j), 1), crop = own(CROPS, f.crop) ? f.crop : null, q = {};
-    const must = { i, j, w, d, crop, stage: STAGES.includes(f.stage) && (crop || ['ures', 'tarlo'].includes(f.stage)) ? f.stage : 'ures', job: crop && JOBS.includes(f.job) ? f.job : null, growth: num(f.growth, 0, 1), moist: num(f.moist, 0, 100, 50), health: num(f.health, 0, 100, 100), tiles: String(f.tiles ?? '').replace(/[^012]/g, '0').padEnd(w * d, '0').slice(0, w * d) }, may = { last: v => FAMS.includes(v) ? v : null, lastCrop: v => own(CROPS, v) ? v : null };
+  set('roads', v => [...new Set(arr(v, N * ROWS).map(cell))]); set('roadJobs', v => arr(v, N * ROWS).map(cell));
+  r.fields = arr(o.fields, 120).map(f => {
+    f = obj(f); const i = int(f.i, 0, N - 1), j = int(f.j, 0, ROWS - 1), w = int(f.w, 1, Math.min(FIELD_MAX, N - i), 1), d = int(f.d, 1, Math.min(FIELD_MAX, ROWS - j), 1), crop = own(CROPS, f.crop) ? f.crop : null, q = {};
+    const must = { i, j, w, d, crop, stage: STAGES.includes(f.stage) && (crop || ['ures', 'tarlo'].includes(f.stage)) ? f.stage : 'ures', job: crop && JOBS.includes(f.job) ? f.job : null, growth: num(f.growth, 0, 1), moist: num(f.moist, 0, 100, 50), health: num(f.health, 0, 100, 100), tiles: String(f.tiles ?? '').replace(/[^012]/g, '0').padEnd(w * d, '0').slice(0, w * d) }, may = { hold: v => f.job && v === true ? true : undefined, last: v => FAMS.includes(v) ? v : null, lastCrop: v => own(CROPS, v) ? v : null };
     for (const k of Object.keys(f)) { const v = Object.hasOwn(must, k) ? must[k] : Object.hasOwn(may, k) ? may[k](f[k]) : word(k) ? plain(f[k]) : undefined; if (v !== undefined) q[k] = v; } return { ...q, ...Object.fromEntries(Object.entries(must).filter(([k]) => !Object.hasOwn(q, k))) };
   });
-  r.buildings = arr(o.buildings, 900).filter(b => Array.isArray(b) && (own(BUILDINGS, b[1]) || own(FIXED, b[1]))).map(b => { const T = BUILDINGS[b[1]] || FIXED[b[1]], q = [int(b[0], 0, 1e7), b[1], int(b[2], 0, N - T.w), int(b[3], 0, N - T.d), own(FIXED, b[1]) ? 1 : 0, int(b[5], 0, 99), num(b[6], 0, 99)]; if (b.length > 7) q.push(own(T.proc || {}, b[7]) ? b[7] : null, b[8] ? 1 : 0); return q.slice(0, Math.max(6, b.length)); });
-  r.machines = arr(o.machines, 9).map(m => Array.isArray(m) ? m : [m]).filter(m => own(MACHINES, m[0])).map(m => [m[0], ...m.slice(1, 5).map(v => num(v, 0, 1e6))]);
+  r.buildings = arr(o.buildings, 1600).filter(b => Array.isArray(b) && (own(BUILDINGS, b[1]) || own(FIXED, b[1]))).map(b => { const T = BUILDINGS[b[1]] || FIXED[b[1]], q = [int(b[0], 0, 1e7), b[1], int(b[2], 0, N - T.w), int(b[3], 0, ROWS - T.d), own(FIXED, b[1]) ? 1 : 0, int(b[5], 0, 100), num(b[6], 0, 99)]; if (b.length > 7) q.push(own(T.proc || {}, b[7]) ? b[7] : null, b[8] ? 1 : 0); if (b.length > 9) q.push(int(b[9], 1, 5, 1), num(b[10], 0, 99), T.animal ? int(b[11], 1, 40, T.count) : 0, T.animal ? int(b[12], 0, 9) : 0); return q.slice(0, Math.max(6, b.length)); });
+  r.machines = arr(o.machines, 9).map(m => Array.isArray(m) ? m : [m]).filter(m => own(MACHINES, m[0])).map(m => [m[0], ...m.slice(1, 7).map(v => num(v, 0, 1e6))]);
   return r;
 }
 

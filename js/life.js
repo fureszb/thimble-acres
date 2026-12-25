@@ -1,7 +1,7 @@
 // Ami mozog: gépek, teherautó, állatok, a gazda és a kutyája, gólya.
 import * as THREE from 'three';
-import { HALF, bridgeHeight, footing, ground, plank, plotAt, edge, PLOT, WATER_Y, toTile, clamp, waterField, inMap } from './map.js';
-import { BUILDINGS } from './data.js';
+import { HALF, SOUTH, bridgeHeight, footing, ground, plank, plotAt, edge, PLOT, WATER_Y, toTile, clamp, waterField, inMap } from './map.js';
+import { BUILDINGS, NATURE } from './data.js';
 import { matAnimal, depthAnimal } from './kit.js';
 import { vehicle, animalGeo, farmer, stork } from './models.js';
 import { Folk } from './folk.js';
@@ -20,21 +20,24 @@ export class Life {
     this.scene = scene; this.sim = sim; this.fx = fx; this.q = q; this.t = 0;
     this.cars = new Map(); for (const m of sim.machines) this.addCar(m); sim.on('machineNew', m => this.addCar(m)).on('machineUp', m => this.regear(m));
     this.herd = {}; for (const k of ['tyuk', 'juh', 'tehen', 'puli', 'roka']) {
-      const g = animalGeo[k](), cap = k === 'puli' || k === 'roka' ? 1 : 60, act = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); act.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aAct', act);
+      const g = animalGeo[k](), cap = k === 'puli' || k === 'roka' ? 1 : 140, act = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); act.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aAct', act);
       const m = new THREE.InstancedMesh(g, matAnimal, cap); m.customDepthMaterial = depthAnimal; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); this.herd[k] = { m, act, list: [] };
     }
-    for (const b of sim.buildings) this.addHerd(b); sim.on('buildingNew', ({ b }) => this.addHerd(b)).on('buildingDone', b => this.addHerd(b)).on('buildingGone', b => { for (const k in this.herd) this.herd[k].list = this.herd[k].list.filter(a => a.b !== b); });
+    for (const b of sim.buildings) this.addHerd(b); sim.on('buildingNew', ({ b }) => this.addHerd(b)).on('buildingDone', b => this.addHerd(b)).on('herd', b => this.addHerd(b)).on('buildingGone', b => this.dropHerd(b)).on('moved', b => { this.dropHerd(b); this.addHerd(b); });
+    this.come = false; this.dogHome = [-0.25, 1.4];      // a kutya csak hívásra megy a gazdával, különben a helye körül tesz-vesz
     this.dog = { x: -0.6, z: 0.2, h: 0, tx: 0, tz: 1, wait: 1, phase: 0, amp: 0, head: 0, y: 0 }; this.herd.puli.list.push(this.dog);
     const [hx, hz] = sim.mine?.home || [-1.6, 0.3]; this.f = { x: hx, z: hz, y: 0, h: 0, v: 0, phase: 0, hop: 0, home: [hx, hz], mesh: farmer(sim.mine?.color) }; scene.add(this.f.mesh);
     this.truck = vehicle('teher'); this.truck.visible = false; scene.add(this.truck); this.truckT = -1;
     this.bird = stork(true); this.bird.visible = false; scene.add(this.bird);
     sim.on('sale', () => { if (this.truckT < 0) this.truckT = 0; }); this.folk = new Folk(scene, sim, fx, this); this.wild = new Wild(scene, sim, fx, this);
   }
-  addCar(m) { const g = vehicle(m.type, m.lvl); g.position.set(m.x, 0, m.z); g.userData.m = m; this.scene.add(g); this.cars.set(m, g); }
+  addCar(m) { const g = vehicle(m.type, m.lvl, m.parts); g.position.set(m.x, 0, m.z); g.userData.m = m; this.scene.add(g); this.cars.set(m, g); }
   regear(m) { this.scene.remove(this.cars.get(m)); this.cars.delete(m); this.addCar(m); }
-  addHerd(b) {
+  dropHerd(b) { for (const k in this.herd) this.herd[k].list = this.herd[k].list.filter(a => a.b !== b); }
+  addHerd(b) {                             // annyi állat legyen kint, ahány az udvaré
     const B = BUILDINGS[b.type]; if (!B?.animal || b.left) return; const p = PENS[B.animal], cx = b.i - HALF + b.w / 2, cz = b.j - HALF + b.d / 2;
-    for (let i = 0; i < B.count; i++) this.herd[B.animal].list.push({ b, cx, cz, x: cx + p.a[0] + Math.random() * (p.a[1] - p.a[0]), z: cz + p.a[2] + Math.random() * (p.a[3] - p.a[2]), h: Math.random() * 6, tx: null, wait: Math.random() * 4, phase: 0, amp: 0, head: 0, s: 0.92 + Math.random() * 0.16, y: 0 });
+    const H = this.herd[B.animal], mine = H.list.filter(a => a.b === b); while (mine.length > b.n) { const a = mine.pop(); H.list.splice(H.list.indexOf(a), 1); }
+    for (let i = mine.length; i < b.n; i++) H.list.push({ b, cx, cz, x: cx + p.a[0] + Math.random() * (p.a[1] - p.a[0]), z: cz + p.a[2] + Math.random() * (p.a[3] - p.a[2]), h: Math.random() * 6, tx: null, wait: Math.random() * 4, phase: 0, amp: 0, head: 0, s: 0.92 + Math.random() * 0.16, y: 0 });
   }
 
   update(dt, simDt, cam) {
@@ -72,10 +75,10 @@ export class Life {
         a.head += ((a.wantHead || 0) - a.head) * Math.min(1, dt * 5); a.jump = Math.max(0, (a.jump || 0) - dt * 2); a.y = Math.sin(a.jump * Math.PI) * 0.12;
       }
     }
-    this.moveDog(dt); this.moveFarmer(dt); this.folk.update(dt, simDt); if (wx === 'jeg' && run) for (let i = 0; i < 3; i++) if (Math.random() < dt * 60) this.fx.spawn('jeg', (Math.random() - 0.5) * 26, 3.4, (Math.random() - 0.5) * 26, 0.4, -3, 0.2, 1.2);
+    this.moveDog(dt); this.moveFarmer(dt); this.folk.update(dt, simDt); if (wx === 'jeg' && run) for (let i = 0; i < 3; i++) if (Math.random() < dt * 60) this.fx.spawn('jeg', (Math.random() - 0.5) * 26, 3.4, clamp(cam.position.z - 14, 0, SOUTH - HALF) + (Math.random() - 0.5) * 26, 0.4, -3, 0.2, 1.2);
     for (const k in this.herd) {
-      const { m, act, list } = this.herd[k]; let n = 0;
-      for (const a of list.slice(0, m.instanceMatrix.count)) { const s = a.s || 1; m.setMatrixAt(n, M.compose(P.set(a.x, (a.y || 0) + 0.02 + Math.abs(Math.sin(a.phase)) * a.amp * 0.012, a.z), a.roll ? Q.setFromEuler(E.set(0, a.h, a.roll, 'YXZ')) : Q.setFromAxisAngle(UP, a.h), S.set(s, s, s))); act.array.set([a.phase, a.amp, a.head], n * 3); n++; }
+      const { m, act, list } = this.herd[k]; let n = 0, last = null;
+      for (const a of list.slice(0, m.instanceMatrix.count)) { const s = (a.s || 1) * (a.b?.cub && a.b !== last ? 0.55 : 1); last = a.b; m.setMatrixAt(n, M.compose(P.set(a.x, (a.y || 0) + 0.02 + Math.abs(Math.sin(a.phase)) * a.amp * 0.012, a.z), a.roll ? Q.setFromEuler(E.set(0, a.h, a.roll, 'YXZ')) : Q.setFromAxisAngle(UP, a.h), S.set(s, s, s))); act.array.set([a.phase, a.amp, a.head], n * 3); n++; }
       m.count = n; m.instanceMatrix.needsUpdate = true; act.needsUpdate = true;
     }
     this.moveTruck(dt); this.moveBird(dt, season, wx);
@@ -85,15 +88,17 @@ export class Life {
     if (season < 2 && !['eso', 'vihar', 'jeg'].includes(wx)) for (const b of this.sim.buildings) if (b.type === 'mehes' && !b.left && Math.random() < dt * 8) this.fx.spawn('meh', b.i - HALF + 0.3 + Math.random() * 1.4, 0.35 + Math.random() * 0.35, b.j - HALF + 0.6 + Math.random() * 0.6);
   }
 
+  // hívás és maradj; home: hazamegy az udvarra
+  stay(home) { const d = this.dog; this.come = false; this.dogHome = home ? [-0.25, 1.4] : [clamp(d.x, -11, 11), clamp(d.z, -12, SOUTH - 2)]; d.tx = home ? -0.6 : d.x; d.tz = home ? 1.2 : d.z; d.wait = 4; }
   moveDog(dt) {
     const d = this.dog, f = this.f; let tx = d.tx, tz = d.tz, sp = 0.9; const df = Math.hypot(f.x - d.x, f.z - d.z);
     d.belly = Math.max(0, (d.belly || 0) - dt); const flop = d.belly > 0.25 ? 2.6 : 0; d.roll = (d.roll || 0) + (flop - (d.roll || 0)) * Math.min(1, dt * 7); if (d.roll < 0.02) d.roll = 0;
     if (d.belly > 0) { d.amp *= 1 - Math.min(1, dt * 6); d.phase += dt * 9; d.y = footing(d.x, d.z) + Math.sin(Math.min(d.roll, 1.57)) * 0.12; return; }      // hanyatt fekszik, vakarni kell
-    if (d.hunt > 0 && this.folk.fox) { d.hunt -= dt; tx = this.folk.fox.x; tz = this.folk.fox.z; const a = Math.atan2(tx - d.x, tz - d.z); d.h += wrap(a - d.h) * Math.min(1, dt * 8); d.x = clamp(d.x + Math.sin(d.h) * 3 * dt, -13, 13); d.z = clamp(d.z + Math.cos(d.h) * 3 * dt, -13, 13); d.phase += dt * 60; d.amp = 1; d.y = footing(d.x, d.z) + Math.abs(Math.sin(d.phase * 0.5)) * 0.06; return; }
-    const still = this.walking && !this.driving && f.v < 0.15, side = still ? 0.75 : 2.6;     // ha a gazda megáll, elé ül
-    if (this.walking) { const far = this.driving ? 1.15 : 0.52; tx = f.x + Math.sin(f.h - side) * far; tz = f.z + Math.cos(f.h - side) * far; sp = df > 1.6 ? 2.6 : 1.4; if (df > 6) { d.x = tx; d.z = tz; } }
-    else { d.wait -= dt; if (d.wait < 0) { d.wait = 3 + Math.random() * 7; d.tx = -2.5 + Math.random() * 4.5; d.tz = 0.3 + Math.random() * 2.2; } }
-    const dx = tx - d.x, dz = tz - d.z, l = Math.hypot(dx, dz), go = l > (this.walking ? 0.22 : 0.1);
+    if (d.hunt > 0 && this.folk.fox) { d.hunt -= dt; tx = this.folk.fox.x; tz = this.folk.fox.z; const a = Math.atan2(tx - d.x, tz - d.z); d.h += wrap(a - d.h) * Math.min(1, dt * 8); d.x = clamp(d.x + Math.sin(d.h) * 3 * dt, -13, 13); d.z = clamp(d.z + Math.cos(d.h) * 3 * dt, -13, SOUTH - 1); d.phase += dt * 60; d.amp = 1; d.y = footing(d.x, d.z) + Math.abs(Math.sin(d.phase * 0.5)) * 0.06; return; }
+    if (!this.walking && this.come) this.stay(true); const come = this.come && this.walking, still = come && !this.driving && f.v < 0.15, side = still ? 0.75 : 2.6;     // ha a gazda megáll, elé ül
+    if (come) { const far = this.driving ? 1.15 : 0.52; tx = f.x + Math.sin(f.h - side) * far; tz = f.z + Math.cos(f.h - side) * far; sp = df > 4 ? 5 : df > 1.6 ? 2.6 : 1.4; if (df > 22) { d.x = tx; d.z = tz; } }
+    else { d.wait -= dt; if (d.wait < 0) { d.wait = 3 + Math.random() * 7; d.tx = this.dogHome[0] + (Math.random() - 0.5) * 4.5; d.tz = this.dogHome[1] + (Math.random() - 0.5) * 2.2; } }
+    const dx = tx - d.x, dz = tz - d.z, l = Math.hypot(dx, dz), go = l > (come ? 0.22 : 0.1);
     if (go) { d.h += wrap(Math.atan2(dx, dz) - d.h) * Math.min(1, dt * 7); const v = Math.min(sp, l * 4); d.x += dx / l * v * dt; d.z += dz / l * v * dt; d.phase += v * dt * 22; }
     else if (still) d.h += wrap(Math.atan2(f.x - d.x, f.z - d.z) - d.h) * Math.min(1, dt * 6);
     d.amp += ((go ? 1 : 0) - d.amp) * Math.min(1, dt * 8); d.head = go ? 0 : Math.sin(this.t * 1.3) * 0.12; d.y = footing(d.x, d.z) + Math.abs(Math.sin(d.phase * 0.5)) * d.amp * 0.05;
@@ -102,7 +107,7 @@ export class Life {
   // --- séta ---------------------------------------------------------------
   solid(x, z) {
     if (plank(x, z) !== null) return false;
-    if (Math.abs(x) > HALF - 0.25 || Math.abs(z) > HALF - 0.25) return this.offBoard(x, z);
+    if (Math.abs(x) > HALF - 0.25 || z < -HALF + 0.25 || z > SOUTH - 0.25) return this.offBoard(x, z);
     if (bridgeHeight(x, z) !== null) return false;
     if (waterField(x, z).w < 0.02) return true;
     const i = toTile(x), j = toTile(z), c = this.sim.cell(i, j);
@@ -110,6 +115,8 @@ export class Life {
     const lx = x - (c.i - HALF + c.w / 2), lz = z - (c.j - HALF + c.d / 2), box = (a, b, e, f) => lx > a && lx < b && lz > e && lz < f;
     switch (c.type) {
       case 'fa': return false;
+      case 'szikla': return Math.hypot(lx, lz) < 0.36;
+      case 'banya': return box(-0.85, 0.85, -0.85, 0.2);
       case 'haz': return box(-1.3, 1.3, -0.85, 0.42);
       case 'gepszin': return box(-2.5, 2.5, -1.0, -0.65) || Math.abs(lx) > 2.2;
       case 'tyuk': return box(-1.25, 0.05, -1.35, -0.35);
@@ -142,7 +149,7 @@ export class Life {
       if (f.gx !== undefined) { const dx = f.gx - f.x, dz = f.gz - f.z, l = Math.hypot(dx, dz); if (l > 8) { f.x = f.gx; f.z = f.gz; } else if (l > 0.12) { f.h += wrap(Math.atan2(dx, dz) - f.h) * Math.min(1, dt * 6); want = 0.7; } } }
     f.v += (want - f.v) * Math.min(1, dt * 9);
     const sx = Math.sin(f.h) * f.v * dt, sz = Math.cos(f.h) * f.v * dt, was = this.pen(f.x, f.z);
-    if (!this.solid(f.x + sx, f.z) || this.solid(f.x, f.z)) f.x = clamp(f.x + sx, edge.x0 + 0.3, edge.x1 - 0.3); if (!this.solid(f.x, f.z + sz) || this.solid(f.x, f.z)) f.z = clamp(f.z + sz, -13.7, 13.7);
+    if (!this.solid(f.x + sx, f.z) || this.solid(f.x, f.z)) f.x = clamp(f.x + sx, edge.x0 + 0.3, edge.x1 - 0.3); if (!this.solid(f.x, f.z + sz) || this.solid(f.x, f.z)) f.z = clamp(f.z + sz, -HALF + 0.3, SOUTH - 0.3);
     for (const [x, z] of this.trees?.() || []) { const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz); if (d < 0.2 && d > 0.001) { f.x = x + dx / d * 0.2; f.z = z + dz / d * 0.2; } }
     if (this.pen(f.x, f.z) !== was && f.hop <= 0) f.hop = 1;                       // átugrik a kerítésen
     f.hop = Math.max(0, f.hop - dt * 2.1);
@@ -162,6 +169,8 @@ export class Life {
     this.folk.nearby(tryIt);
     for (const m of this.sim.machines) tryIt(Math.hypot(m.x - f.x, m.z - f.z) * 0.8, 0.9, m.broken || m.fix || m.by ? { kind: 'gepek' } : { kind: 'vezet', m });
     const c = this.sim.cell(toTile(f.x), toTile(f.z)), c2 = this.sim.cell(toTile(f.x + Math.sin(f.h) * 0.7), toTile(f.z + Math.cos(f.h) * 0.7)); const fl = c?.tiles ? c : c2?.tiles ? c2 : null; if (fl) tryIt(0.8, 1, { kind: 'tabla', f: fl });
+    const yard = this.pen(f.x, f.z); if (yard?.n && !yard.fed && !yard.left) tryIt(0.35, 1, { kind: 'etet', b: yard });
+    let tree = null, td = 1.15; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = this.sim.cell(toTile(f.x) + a, toTile(f.z) + b); if (!NATURE[q?.type] || q.left) continue; const e = Math.hypot(q.i - HALF + 0.5 - f.x, q.j - HALF + 0.5 - f.z); if (e < td) { td = e; tree = q; } } if (tree) tryIt(td * 0.6, 1, { kind: 'vag', b: tree });
     if (Math.hypot(f.x + 1.5, f.z + 1.6) < 1.5) tryIt(0.7, 1, { kind: 'haz' });
     return Object.values(got).sort((a, b) => a.d - b.d).slice(0, 3);
   }

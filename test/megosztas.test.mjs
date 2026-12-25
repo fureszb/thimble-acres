@@ -2,12 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
-import { GOALS, PIECES, GOODS } from '../js/data.js';
+import { GOALS, PIECES, DAY_SEC, LANDS, NATURE } from '../js/data.js';
 import { setMap, map, lands, height, waterField, bridgeEnds, BRIDGE, POND, HALF } from '../js/map.js';
 import { clean, cleanName, pack, unpack, dailyOpt, isDay, today, blocks } from '../js/share.js';
 
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
-const run = (s, days, each) => { const fl = new Fleet(s); for (let t = 0; t < days * 8 * 10 && !s.over; t++) { s.tick(0.1); fl.update(0.1); each?.(t); } return s; }, J = JSON.stringify;
+const run = (s, days, each) => { const fl = new Fleet(s); for (let t = 0; t < days * DAY_SEC * 10 && !s.over; t++) { s.tick(0.1); fl.update(0.1); each?.(t); } return s; }, J = JSON.stringify;
 
 { // térképek: a 0 az eredeti makett, minden szám érvényes, kétszer ugyanaz
   setMap(0); const a = [height(-9, -9), waterField(-9.6, -1.5).w, BRIDGE.x, POND.r]; ok(map.land === 'patak' && a[3] === 2.15, 'eredeti térkép'); const seen = new Set(), beds = new Set();
@@ -15,7 +15,7 @@ const run = (s, days, each) => { const fl = new Fleet(s); for (let t = 0; t < da
   ok(seen.size === 160 && beds.size === 4, `különböző térképek: ${seen.size}, medrek: ${beds.size}`); setMap(0); ok(J(a) === J([height(-9, -9), waterField(-9.6, -1.5).w, BRIDGE.x, POND.r]), 'visszaváltás az eredetire');
 }
 { // minden tájon épen indul a tanya, és a mentés a térképpel együtt töltődik vissza
-  for (const land of lands) for (const seed of [11, 222, 3333]) { const s = new Sim(null, { map: seed, land }); ok(s.fields.length === 2 && s.machines.length === 2 && s.buildings.filter(b => b.type !== 'fa').length === 8, `${land} ${seed}: hiányos kezdés`); run(s, 6); const o = new Sim(s.save()); ok(J(o.save()) === J(s.save()) && J(o.flat) === J(s.flat), `${land} ${seed}: mentés`); ok(o.map[1] === land, 'táj'); }
+  for (const land of lands) for (const seed of [11, 222, 3333]) { const s = new Sim(null, { map: seed, land }); ok(s.fields.length === 2 && s.machines.length === 2 && s.buildings.filter(b => !NATURE[b.type]).length === 8, `${land} ${seed}: hiányos kezdés`); run(s, 6); const o = new Sim(s.save()); ok(J(o.save()) === J(s.save()) && J(o.flat) === J(s.flat), `${land} ${seed}: mentés`); ok(o.map[1] === land, 'táj'); }
   const a = new Sim(null, { map: 7, land: 'homok' }), b = new Sim(null, { map: 7, land: 'arter' }); ok(a.fieldTile < b.fieldTile && a.taj.evap > b.taj.evap, 'a tájak nem hatnak a gazdaságra');
 }
 { // napi kihívás: mindenkinek ugyanaz az idő, az ár és a megrendelés, akárhogy játszik; egy év után vége
@@ -25,7 +25,7 @@ const run = (s, days, each) => { const fl = new Fleet(s); for (let t = 0; t < da
   ok(J(dailyOpt('2026-12-24')) === J(opt) && dailyOpt('2026-12-25').map !== opt.map, 'napi térkép'); ok(isDay('2026-02-28') && !isDay('2026-02-30') && !isDay('x') && !isDay('2026-1-1') && isDay(today()), 'dátum'); ok(blocks([50000, 10, -5, 10000]) === '🟩🟨🟥🟩', 'kockák');
 }
 const busy = seed => { // sokféle állapotú tanya
-  const s = new Sim(null, { map: seed, name: 'Fűzfás Tanya' }); s.money = 3e6; s.done = GOALS.filter(g => g.ch < 6).map(g => g.id); for (const id in PIECES) s.buyPiece(id); for (const t of ['juh', 'orlo', 'kemence', 'mehes']) { o: for (let j = 3; j < 13; j++) for (let i = 9; i < 23; i++) if (s.checkBuilding(t, i, j)) { s.build(t, i, j); break o; } } s.buildings.find(b => b.type === 'orlo').rec = 'orolt'; s.come('juli'); s.insured = true;
+  const s = new Sim(null, { map: seed, name: 'Fűzfás Tanya' }); s.money = 4e6; Object.assign(s.stock, { ronk: 150, ko: 150 }); s.buildings.find(b => b.type === 'haz').lvl = 4; for (let p = 0; p < 6; p++) s.buyLand(p); s.upgrade(s.machines[0], 'tank'); s.done = GOALS.filter(g => g.ch < 6).map(g => g.id); for (const id in PIECES) s.buyPiece(id); for (const t of ['juh', 'orlo', 'kemence', 'mehes']) { o: for (let j = 3; j < 13; j++) for (let i = 9; i < 23; i++) if (s.checkBuilding(t, i, j)) { s.build(t, i, j); break o; } } s.buildings.find(b => b.type === 'orlo').rec = 'orolt'; s.come('juli'); s.insured = true;
   run(s, 40, t => { if (t % 80 === 0) for (const f of s.fields) { if (f.stage === 'erett') s.orderHarvest(f); if (['ures', 'tarlo'].includes(f.stage) && !f.job) { const k = ['krumpli', 'buza', 'napraforgo', 'kukorica'].find(q => s.canSow(f, q)); if (k) s.orderSow(f, k); } } }); return s;
 };
 { // a valódi mentést az átvizsgálás nem változtatja meg
@@ -33,7 +33,7 @@ const busy = seed => { // sokféle állapotú tanya
   const old = JSON.parse(readFileSync(new URL('./regi-mentes.json', import.meta.url))), q = new Sim(clean(old)); ok(q.fields.length === old.fields.length && q.money === old.money && q.map[0] === 0, 'régi mentés'); ok(J(q.save()) === J(new Sim(old).save()), 'régi mentés tisztítva más');
 }
 { // link: oda-vissza ugyanaz, és elfér egy üzenetben
-  const s = busy(77), c = await pack(s.save()), o = await unpack(c), v = new Sim(o); ok(c.length < 6000, `a link ${c.length} betű`); ok(v.name === 'Fűzfás Tanya' && v.day === s.day && v.fields.length === s.fields.length && J(v.buildings.map(b => [b.type, b.i, b.j])) === J(s.buildings.map(b => [b.type, b.i, b.j])) && J(v.map) === J(s.map) && Object.keys(v.pieces).length === 3, 'a látogató mást lát');
+  const s = busy(77), c = await pack(s.save()), o = await unpack(c), v = new Sim(o); ok(c.length < 12000, `a link ${c.length} betű`); ok(v.name === 'Fűzfás Tanya' && v.day === s.day && v.fields.length === s.fields.length && J(v.buildings.map(b => [b.type, b.i, b.j])) === J(s.buildings.map(b => [b.type, b.i, b.j])) && J(v.map) === J(s.map) && Object.keys(v.pieces).length === 3, 'a látogató mást lát');
   for (const c2 of ['', 'abc', 'x'.repeat(50), c.slice(0, -30), c + '<script>', '../../etc']) { let threw = false; try { await unpack(c2); } catch { threw = true; } ok(threw, `hibás kód átment: ${c2.slice(0, 20)}`); }
 }
 { // rosszindulatú vagy sérült adat: nem dob futás közben, és semmilyen szöveg nem marad benne

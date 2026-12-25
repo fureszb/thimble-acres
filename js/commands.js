@@ -1,11 +1,11 @@
 // Minden, amit egy játékos a tanyával tehet. Egyjátékos módban azonnal lefut, a közös farmon a szerver és minden játékos gépe
 // ugyanabban a sorrendben futtatja, ezért csak a paramétereitől és a szimulációtól függhet. A paraméterek idegen gépről is jöhetnek.
-import { N, inMap } from './map.js';
-import { BUILDINGS, CROPS, GOODS, MACHINES, PIECES, FOLK, FIELD_MAX } from './data.js';
+import { N, ROWS, inMap, PLOTS } from './map.js';
+import { BUILDINGS, CROPS, GOODS, MACHINES, PIECES, FOLK, FIELD_MAX, NATURE, MATERIAL, PARTS } from './data.js';
 import { cleanName } from './share.js';
 
-const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, tile = (i, j) => int(i, 0, N - 1) && int(j, 0, N - 1) && inMap(i, j);
-const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany']), field = (s, id) => s.fields.find(f => f.id === id), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id);
+const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, tile = (i, j) => int(i, 0, N - 1) && int(j, 0, ROWS - 1) && inMap(i, j);
+const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany']), field = (s, id) => s.fields.find(f => f.id === id), any = (s, id) => s.buildings.find(b => b.id === id), herd = (s, id) => s.buildings.find(b => b.id === id && b.n && !b.left), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id);
 const on = (o, fn) => o ? fn(o) : null, ready = (s, id) => s.pieces[id] && !s.pieces[id].left ? s.pieces[id] : null;
 
 export const COMMANDS = {
@@ -13,6 +13,7 @@ export const COMMANDS = {
   tabla: (s, i, j, w, d) => tile(i, j) && int(w, 1, FIELD_MAX) && int(d, 1, FIELD_MAX) ? s.buildField(i, j, w, d) : null,
   vet: (s, id, k) => on(own(CROPS, k) && field(s, id), f => s.orderSow(f, k)),
   arat: (s, id, early) => on(field(s, id), f => s.orderHarvest(f, !!early)),
+  allj: (s, id, v) => on(field(s, id), f => s.hold(f, !!v)),
   auto: (s, id, v) => on(field(s, id), f => { f.auto = !!v; if (v) s.orderHarvest(f); return true; }),
   pumpa: (s, id, v) => on(field(s, id), f => { f.pumpOn = !!v; return true; }),
   ontoz: (s, id) => on(field(s, id), f => { const was = f.irrig; s.installIrrig(f); return !was && f.irrig; }),
@@ -21,8 +22,19 @@ export const COMMANDS = {
   szunt: (s, id) => on(field(s, id), f => { s.removeField(f); return !s.fields.includes(f); }),
   // épületek, utak
   epit: (s, k, i, j) => own(BUILDINGS, k) && tile(i, j) ? s.build(k, i, j) : null,
-  bont: (s, id) => on(house(s, id), b => b.type !== 'fa' && s.removeBuilding(b)),
-  fa: (s, id) => on(house(s, id), b => b.type === 'fa' && s.removeBuilding(b)),
+  bont: (s, id) => on(house(s, id), b => !NATURE[b.type] && s.removeBuilding(b)),
+  fa: (s, id) => on(house(s, id), b => !!NATURE[b.type] && s.removeBuilding(b)),
+  vag: (s, id) => on(house(s, id), b => s.chop(b)),
+  athelyez: (s, id, i, j) => tile(i, j) && on(field(s, id) || house(s, id), o => s.move(o, i, j)),
+  szint: (s, id) => on(any(s, id), b => s.raise(b)),
+  siet: (s, id) => on(any(s, id), b => s.hurry(b)),
+  // déli földek
+  fold: (s, p) => int(p, 0, PLOTS.length - 1) ? s.buyLand(p) : null,
+  irt: (s, p) => int(p, 0, PLOTS.length - 1) ? s.clearLand(p) : null,
+  // állatok
+  etet: (s, id) => on(herd(s, id), b => s.feedHerd(b)),
+  allatvesz: (s, id) => on(herd(s, id), b => s.buyAnimal(b)),
+  allatelad: (s, id) => on(herd(s, id), b => s.sellAnimal(b)),
   ut: (s, a, b, c, d) => tile(a, b) && tile(c, d) ? s.buildRoad(s.roadPath([a, b], [c, d])) : null,
   utbont: (s, i, j) => tile(i, j) ? s.removeRoad(i, j) : null,
   recept: (s, id, k) => on(house(s, id), b => own(BUILDINGS[b.type].proc || {}, k) && (b.rec = k, b.idle = false, true)),
@@ -31,9 +43,10 @@ export const COMMANDS = {
   gepvesz: (s, k) => own(MACHINES, k) ? s.buyMachine(k) : null,
   javit: (s, id, fast) => on(machine(s, id), m => s.repair(m, !!fast)),
   szerviz: (s, id) => on(machine(s, id), m => s.service(m)),
-  fejleszt: (s, id) => on(machine(s, id), m => s.upgrade(m)),
+  fejleszt: (s, id, k) => on(own(PARTS, k) && machine(s, id), m => s.upgrade(m, k)),
   // piac, bank
   elad: (s, k, q) => own(GOODS, k) && typeof q === 'number' && q > 0 && q < 1e7 ? s.sell(k, q) : null,
+  vesz: (s, k, q) => MATERIAL.includes(k) && int(q, 1, 999) ? s.buy(k, q) : null,
   teljesit: (s, id) => s.fulfil(id),
   felvesz: s => { const was = s.loan; s.borrow(); return s.loan > was; },
   torleszt: s => { const was = s.loan; s.repay(); return s.loan < was; },
@@ -69,10 +82,10 @@ export function run(s, name, a, host = true, who = 1) {
 }
 
 // mi kerüljön az eseménynaplóba: [mit, kivel vagy mivel, összeg]
-const PLAIN = new Set(['ontoz', 'ut', 'bont', 'szunt', 'utbont', 'teljesit', 'felvesz', 'torleszt', 'mentoov', 'roka', 'javit', 'szerviz', 'halasz']);
+const PLAIN = new Set(['ontoz', 'ut', 'bont', 'szunt', 'utbont', 'teljesit', 'felvesz', 'torleszt', 'mentoov', 'roka', 'javit', 'szerviz', 'halasz', 'fold', 'irt', 'athelyez', 'allj']);
 export function note(s, name, a, r) {
   if (!r) return null;
   if (name === 'vet') return [name, a[1]]; if (name === 'arat') return [name, field(s, a[0])?.crop]; if (name === 'elad') return [name, a[0], r]; if (name === 'tabla') return [name, null, a[2] * a[3]];
-  if (['epit', 'gepvesz', 'darabvesz', 'segit'].includes(name)) return [name, a[0]]; if (name === 'fejleszt' || name === 'vezet') return [name, machine(s, a[0])?.type]; if (name === 'nevezes') return [name, null, r];
+  if (['epit', 'gepvesz', 'darabvesz', 'segit'].includes(name)) return [name, a[0]]; if (['szint', 'siet', 'allatvesz', 'allatelad'].includes(name)) return [name, any(s, a[0])?.type]; if (name === 'vesz') return [name, a[0], r]; if (name === 'fejleszt' || name === 'vezet') return [name, machine(s, a[0])?.type]; if (name === 'nevezes') return [name, null, r];
   return PLAIN.has(name) ? [name] : null;
 }

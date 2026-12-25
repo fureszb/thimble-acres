@@ -3,6 +3,8 @@
 
 export const N = 28;            // csempék egy oldalon
 export const HALF = N / 2;
+export const ROWS = 55;         // sorok: az első N sor a tanya, alatta a megvásárolható déli földek
+export const SOUTH = ROWS - HALF;      // a makett déli széle
 export const WATER_Y = -0.2;
 
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -42,7 +44,7 @@ export const START = [
   { ripe: [14, 19, 7, 3], bare: [5, 19, 7, 4], tyuk: [7, 12], silo: [16, 9], bala: [18, 10], viragos: [14, 12] },
   { ripe: [8, 18, 4, 5], bare: [15, 17, 6, 4], tyuk: [22, 9], silo: [8, 13], bala: [10, 14], viragos: [10, 11] },
 ];
-export const map = { seed: 0, land: 'patak', bed: 0, start: START[0], ne: 1, se: 1, nw: 1, sw: 0, off: 0 };
+export const map = { seed: 0, land: 'patak', bed: 0, start: START[0], ne: 1, se: 1, nw: 1, sw: 0, south: 1, off: 0 };
 const mix = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x165667b1, 0xc2b2ae35); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); return (h ^ h >>> 15) >>> 0; };
 export { mix };
 
@@ -61,6 +63,7 @@ export function streamInfo(x, z) {
   return { d: best, side, idx };
 }
 export const POND = { x: -9.6, z: -1.5, r: 2.15 };
+export const LAKE = { x: 0, z: 29, r: 2.4 };      // tó a déli földeken
 let wide = 0.78;
 
 // negatív: vízben vagyunk
@@ -68,7 +71,8 @@ export function waterField(x, z) {
   const s = streamInfo(x, z);
   const wob = (noise(x * 0.9 + 7, z * 0.9) - 0.5) * 0.5;
   const pond = Math.hypot((x - POND.x) * 0.92, z - POND.z) - POND.r + wob;
-  return { w: Math.min(s.d - wide + wob * 0.6, pond), d: s.d, side: s.side };
+  const lake = z > HALF ? Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.15) - LAKE.r + (noise(x * 0.8 + 3, z * 0.8) - 0.5) * 0.9 : 99;
+  return { w: Math.min(s.d - wide + wob * 0.6, pond, lake), d: s.d, side: s.side };
 }
 
 export function height(x, z) {
@@ -80,13 +84,14 @@ export function height(x, z) {
   }
   const ne = Math.hypot(x - 15, z + 15), se = Math.hypot(x - 15.5, z - 15.5);
   h += smooth(8, 0.5, ne) * 2.1 * map.ne + smooth(5.2, 0.5, se) * 1.15 * map.se; if (map.sw) h += smooth(5, 0.5, Math.hypot(x + 15.5, z - 15.8)) * map.sw;
+  if (z > HALF) { const a = map.off * 0.37; h += smooth(HALF + 0.5, HALF + 4, z) * (smooth(0.76, 0.98, noise(x * 0.2 + a, z * 0.2 + 40)) * 1.9 * map.south + noise(x * 0.35 + a, z * 0.35) * 0.05); }
   return lerp(h, -0.72, smooth(0.42, -0.75, f.w));
 }
 
 // --- csempék -------------------------------------------------------------
 export const tileX = i => i - HALF + 0.5;
 export const toTile = x => Math.floor(x + HALF);
-export const inMap = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
+export const inMap = (i, j) => i >= 0 && j >= 0 && i < N && j < ROWS;
 export const idx = (i, j) => j * N + i;
 
 export const ROAD_J = 15;                 // az út sora (z = 1..2)
@@ -108,8 +113,8 @@ export function bridgeHeight(x, z) {
 
 // alap csempetípusok: null = szabad és sík
 export function baseGrid() {
-  const g = new Array(N * N).fill(null);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const g = new Array(N * ROWS).fill(null);
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < N; i++) {
     let lo = 9, hi = -9;
     for (let a = 0; a <= 2; a++) for (let b = 0; b <= 2; b++) {
       const h = height(i - HALF + a / 2, j - HALF + b / 2);
@@ -134,6 +139,7 @@ function shape(seed, land, turn) {
   }
   STREAM.push(c[c.length - 2]);
   const R = B.pond[2] * T.pond, in_ = o ? 0 : Math.max(0, R - B.pond[2]); Object.assign(POND, { x: B.pond[0] + (o ? 0 : (r(30) - 0.5) * 0.7) - in_ * (map.bed === 2 ? 0 : map.bed === 3 ? -0.6 : 0.9), z: B.pond[1] + (o ? 0 : (r(31) - 0.5) * 0.7) - in_ * 0.7, r: R });
+  Object.assign(LAKE, { x: (r(50) - 0.5) * 16, z: 26 + r(51) * 8, r: 2.4 * T.pond }); map.south = 0.5 + T.hill * 0.5;
   Object.assign(map, o ? { nw: 1, ne: 1, se: 1, sw: 0 } : { nw: T.hill * (0.75 + r(40) * 0.5), ne: T.hill * (map.bed === 3 ? 0.35 : 0.35 + r(41) * 1.1), se: T.hill * (0.1 + r(42) * 1.2), sw: r(43) < 0.5 ? 0 : T.hill * (0.4 + r(44) * 0.9) });
   if (o) return setBridge(19), true;
   let best = null; for (let k = 6; k < 44; k++) { setBridge(k); const e = bridgeEnds(); if (Math.hypot(BRIDGE.x + 10, BRIDGE.z + 11) < 2.6 || e.some(q => q.w < 0.28 || Math.abs(q.x) > 12.4 || Math.abs(q.z) > 12.4 || q.h > 0.75) || waterField(BRIDGE.x, BRIDGE.z).w < -1.1) continue; const s = Math.abs(e[0].h - e[1].h) * 6 + Math.hypot(BRIDGE.x, BRIDGE.z) * 0.2; if (!best || s < best.s) best = { s, k }; }
@@ -145,7 +151,7 @@ function good() {
   const g = baseGrid(); const box = (p, w = 1, d = w) => [p[0], p[1], p[0] + (p[2] || w), p[1] + (p[3] || d)], S = map.start;
   for (const [a, b, c, d] of [...KEEP, box(S.ripe), box(S.bare), box(S.tyuk, 3), box(S.silo, 2), box(S.bala), box(S.viragos)]) for (let j = b; j < d; j++) for (let i = a; i < c; i++) if (['viz', 'domb'].includes(g[idx(i, j)])) return false;
   for (const [x, z] of [[13.8, -3.2], [13.8, 6.5], [-13.8, 8.6]]) { const h = height(x, z); if (h < -0.05 || h > 0.5) return false; }      // ide csatlakoznak a megvehető makettdarabok
-  return g.filter(c => c === null).length > 430;
+  return g.slice(0, N * N).filter(c => c === null).length > 430;
 }
 export const lands = Object.keys(LAND), landOf = seed => seed ? lands[mix(seed, 3) % lands.length] : 'patak';
 export function setMap(seed = 0, land) { seed = Math.abs(seed | 0); if (!LAND[land]) land = landOf(seed); for (let t = 0; t < 90; t++) if (shape(seed, land, t) && (!seed || good())) return map; return shape(0, land, 0), map; }
@@ -158,6 +164,10 @@ export function roadMask(x, z) {
   const wob = (noise(x * 1.7, z * 1.7) - 0.5) * 0.22;
   return Math.min(seg(1, 1.5, 15, 1.5, 0.5), seg(0.4, 1.5, 1.2, 1.5, 1.35), seg(2.6, 0.55, 6.6, 0.55, 0.5)) + wob;
 }
+
+// --- déli földek: hat telek, két oszlopban ------------------------------------
+export const PLOTS = Array.from({ length: 6 }, (_, p) => ({ i: p % 2 * 14, j: N + (p >> 1) * 9, w: 14, d: 9 }));
+export const plotOf = (i, j) => j < N ? -1 : Math.floor((j - N) / 9) * 2 + (i >= 14 ? 1 : 0);
 
 // --- a tanya mellé illeszthető makettdarabok -------------------------------
 // bz: itt vezet át a pallóhíd, side: melyik oldalon van
@@ -183,7 +193,7 @@ export function plotHeight(id, x, z) {
 export const plotAt = (x, z) => { for (const id of owned) { const p = PLOT[id]; if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return id; } return null; };
 export const plank = (x, z) => { for (const id of owned) { const p = PLOT[id], a = p.side > 0 ? HALF - 0.25 : p.x1 - 0.15, b = p.side > 0 ? p.x0 + 0.15 : -HALF + 0.25; if (Math.abs(z - p.bz) < 0.5 && x > a && x < b) return 0.1; } return null; };
 // talajszint bárhol; null: a makett szélén túl
-export function ground(x, z) { if (Math.abs(x) <= HALF && Math.abs(z) <= HALF) return plank(x, z) ?? height(x, z); const id = plotAt(x, z); return plank(x, z) ?? (id ? plotHeight(id, x, z) : null); }
+export function ground(x, z) { if (Math.abs(x) <= HALF && z >= -HALF && z <= SOUTH) return plank(x, z) ?? height(x, z); const id = plotAt(x, z); return plank(x, z) ?? (id ? plotHeight(id, x, z) : null); }
 // ahová a láb lép
 setMap(0);
 export const footing = (x, z) => bridgeHeight(x, z) ?? Math.max(-0.12, ground(x, z) ?? 0);
