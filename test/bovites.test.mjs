@@ -4,7 +4,7 @@ import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
 import { dump, revive, patch, digest } from '../js/sync.js';
 import { run as cmd, COMMANDS } from '../js/commands.js';
-import { DAY_SEC, NATURE, PARTS, LANDS, LEVEL, GOALS } from '../js/data.js';
+import { DAY_SEC, BUILDINGS, NATURE, PARTS, LANDS, LEVEL, GOALS } from '../js/data.js';
 import { PLOTS } from '../js/map.js';
 
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } }, J = JSON.stringify;
@@ -39,6 +39,10 @@ for (const map of [0, 4711]) { // földek
     const n = f.w * f.d; for (let t = 0; t < 4000 && left() > n - 4; t++) { live(); s.tick(0.05); fl.update(0.05); } const at = left(); ok(at > 0 && at < n && s.hold(f, true) && !f.busy, `${kind}: leállítás`); ok(!s.hold(f, true), 'kétszer nem'); same(s); sync(s);
     for (let t = 0; t < 1200; t++) { live(); s.tick(0.05); fl.update(0.05); } ok(left() === at && f.job === kind && s.machines.every(m => m.state === 'all'), `${kind}: áll, a gép hazament`); ok(s.hold(f, false), 'folytatás'); for (let t = 0; t < 6000 && f.job; t++) { live(); s.tick(0.05); fl.update(0.05); } ok(!f.job && !('hold' in f), `${kind}: befejezte`); same(s);
   }
+}
+{ // a kőfejtő az első fejezettől, kő nélkül, csak fából felépül, és követ ad
+  const s = rich(); s.stock.ko = 0; s.stock.ronk = 100; ok(!BUILDINGS.banya.ch && !s.matOf(BUILDINGS.banya).ko, 'csak fa kell hozzá'); let at = null; for (let j = 0; j < 27 && !at; j++) for (let i = 0; i < 27 && !at; i++) if (s.checkBuilding('banya', i, j)) at = [i, j];
+  ok(at && s.build('banya', ...at), 'kőfejtő építése'); run(s, 6); ok(s.stock.ko > 0, 'ad követ');
 }
 { // állatok
   const s = rich(), b = s.buildings.find(q => q.type === 'tyuk'); b.mood = 60; const e = b.mood; ok(s.feedHerd(b) && b.mood > e && !s.feedHerd(b), 'naponta egyszer etethető'); same(s); const n = b.n, m = s.money; if (n < s.room(b)) ok(s.buyAnimal(b) && b.n === n + 1 && s.money < m, 'vásárlás'); ok(s.sellAnimal(b), 'eladás'); while (b.n > 2) if (!s.sellAnimal(b)) break; ok(b.n >= 1 && !s.sellAnimal(b), 'pár nélkül nem marad'); const z = b.n; s.lvl = 1; for (let d = 0; d < 20; d++) { b.mood = 100; s.stock.kukorica = 60; run(s, 1); } ok(b.n > z && s.stats.born > 0, `szaporodás: ${z} → ${b.n}`); same(s);

@@ -28,6 +28,7 @@ import { Peers, look } from './peers.js';
 
 const $ = id => document.getElementById(id), KEY = 'tenyernyi-tanya-1', KEY_DAY = 'tenyernyi-tanya-nap', KEY_READ = 'tenyernyi-tanya-levelek', KEY_OLD = 'tenyernyi-tanya-regi', OPT = 'tenyernyi-tanya-opt';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
+const wide = () => innerWidth > 820 || innerWidth > innerHeight;      // oldalt nyíló panel
 const touch = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const obj_ = v => v && typeof v === 'object' ? { ...v } : {};
 const breathe = () => new Promise(r => setTimeout(r, 0)), progress = p => { $('toltes').firstChild.style.width = `${p * 100}%`; };
@@ -143,7 +144,7 @@ class Game {
   }
   buyPiece(id) { this.cmd('darabvesz', [id], r => r && this.showPiece(id)); }
   showPiece(id) { this.sound.play('build'); this.ui.open(null); if (this.rig.mode !== 'szabad') this.rig.setMode('szabad'); const q = PLOT[id]; Object.assign(this.rig.goal, { x: q.side * 12, z: (q.z0 + q.z1) / 2, dist: Math.min(this.rig.far, 52), pitch: 0.62, yaw: q.side * 0.35 }); this.rig.stiff = 1.8; }
-  selectPiece(id) { this.sound.play('click'); this.ui.open('darab', id); const q = PLOT[id]; if (this.rig.mode === 'szabad' && !this.sim.pieces[id].left) this.rig.focusOn((q.x0 + q.x1) / 2 + (innerWidth > 820 ? 1.6 : 0), (q.z0 + q.z1) / 2 + (innerWidth > 820 ? 0 : 4), 30); }
+  selectPiece(id) { this.sound.play('click'); this.ui.open('darab', id); const q = PLOT[id]; if (this.rig.mode === 'szabad' && !this.sim.pieces[id].left) this.rig.focusOn((q.x0 + q.x1) / 2 + (wide() ? 1.6 : 0), (q.z0 + q.z1) / 2 + (wide() ? 0 : 4), 30); }
   // Nagyapa levele akkor jön, amikor épp nem csinálsz mást
   post_() { const s = this.sim; if (s.chapter > (this.net ? this.net.letter : s.letter) && !this.tool && !this.ui.panel && this.rig.mode !== 'film' && !$('ablak').open) { if ((this.mail = (this.mail ?? 1) - 0.5) <= 0) { this.sound.play('letter'); this.ui.letter(s.chapter, () => this.ui.goal()); } } }
   broke() {
@@ -238,10 +239,10 @@ class Game {
     if (this.rig.intro || this.rig.mode === 'film' || this.photo.on) return; if (this.visit) { const pet = this.pickAnimal(x, y); if (pet) this.interact(pet); return; } const who = !this.tool && this.pickFolk(x, y); if (who) return this.interact(who); const pet = !this.tool && this.pickAnimal(x, y); if (pet) return this.interact(pet); const h = this.pick(x, y);
     if (this.tool?.kind === 'mozgat') { const o = h.f || h.b; if (o?.fixed) this.ui.toast({ text: L.ui.moveFixed, kind: 'hir' }); else if (o?.job || o?.busy) this.ui.toast({ text: L.msg.busy, kind: 'hir' }); else if (o) { this.sound.play('click'); this.setTool({ kind: 'mozgat', o, more: true }); } return; }
     if (this.tool?.kind === 'bont') { if (NATURE[h.b?.type]) this.cmd('fa', [h.b.id], r => { if (r) { this.sound.play('build'); this.fx.burst('por', tileX(h.b.i), 0.3, tileX(h.b.j), 10); } }); else if (h.f || (h.b && !h.b.fixed)) { this.setTool(null); this.select(h.f || h.b); } else if (h.b) this.ui.toast({ text: L.ui.fixedThing, kind: 'hir' }); else { const p = this.ground(x, y); if (p && ['ut', 'utalap'].includes(this.sim.cell(toTile(p.x), toTile(p.z)))) this.cmd('utbont', [toTile(p.x), toTile(p.z)], r => r && this.sound.play('build')); } return; }
-    if (this.rig.mode === 'seta') return; if (h.m) return this.follow(h.m); if (h.pc) return this.selectPiece(h.pc); if (h.land !== undefined && !this.sim.daily) return this.selectLand(h.land); if (NATURE[h.b?.type]) { this.sound.play('click'); this.ui.open('termeszet', h.b); } else if (h.f || h.b) this.select(h.f || h.b); else if (this.ui.panel) this.ui.open(null);
+    if (h.m) this.ui.card = h.m.id; if (this.rig.mode === 'seta') return; if (h.m) return this.follow(h.m); if (h.pc) return this.selectPiece(h.pc); if (h.land !== undefined && !this.sim.daily) return this.selectLand(h.land); if (NATURE[h.b?.type]) { this.sound.play('click'); this.ui.open('termeszet', h.b); } else if (h.f || h.b) this.select(h.f || h.b); else if (this.ui.panel) this.ui.open(null);
   }
-  select(o) { this.sound.play('click'); this.ui.open(o.tiles ? 'tabla' : 'epulet', o); if (this.rig.mode === 'szabad') this.rig.focusOn(o.i - HALF + o.w / 2 + (innerWidth > 820 ? 1.6 : 0), o.j - HALF + o.d / 2 + (innerWidth > 820 ? 0 : 3), 24); }
-  selectLand(p) { this.sound.play('click'); this.ui.open('telek', p); const P = PLOTS[p]; if (this.rig.mode === 'szabad') this.rig.focusOn(P.i - HALF + P.w / 2 + (innerWidth > 820 ? 1.6 : 0), P.j - HALF + P.d / 2 + (innerWidth > 820 ? 0 : 4), 30); }
+  select(o) { this.sound.play('click'); this.ui.open(o.tiles ? 'tabla' : 'epulet', o); if (this.rig.mode === 'szabad') this.rig.focusOn(o.i - HALF + o.w / 2 + (wide() ? 1.6 : 0), o.j - HALF + o.d / 2 + (wide() ? 0 : 3), 24); }
+  selectLand(p) { this.sound.play('click'); this.ui.open('telek', p); const P = PLOTS[p]; if (this.rig.mode === 'szabad') this.rig.focusOn(P.i - HALF + P.w / 2 + (wide() ? 1.6 : 0), P.j - HALF + P.d / 2 + (wide() ? 0 : 4), 30); }
   showLand() { const s = this.sim, p = PLOTS.findIndex((_, i) => s.canLand(i)); if (this.rig.mode !== 'szabad') this.camera('szabad'); this.selectLand(p < 0 ? 0 : p); }
   onPanel(p) { this.sel = p?.k === 'telek' ? PLOTS[p.o] : p?.o?.w ? p.o : null; this.outline(this.sel); }
 
@@ -271,12 +272,14 @@ class Game {
     addEventListener('keydown', e => {
       if (e.target.closest?.('input,textarea,select') || $('ablak').open || !this.playing || e.metaKey || e.ctrlKey) return; const k = e.code; if (k === 'KeyP') { this.photo.on ? this.photo.close() : this.photo.open(); return; } if (this.photo.on) { if (k === 'Escape') this.photo.close(); return; } if (this.rig.mode === 'film' && k !== 'KeyH') { this.camera('szabad'); return; }
       if (k === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.setSpeed(this.speed ? 0 : this.lastSpeed || 1); } else if (k === 'Escape') { if (this.tool) this.setTool(null); else if (this.ui.panel) this.ui.open(null); else if (this.rig.mode !== 'szabad') this.camera('szabad'); }
-      else if (k === 'KeyH') document.body.classList.toggle('rejt'); else if (k === 'KeyC' && this.rig.mode === 'seta') this.callDog(); else if (['KeyF', 'KeyG', 'KeyR'].includes(k) && this.near) this.interact(this.near[['KeyF', 'KeyG', 'KeyR'].indexOf(k)]); else if (/^Digit[1-4]$/.test(k)) this.camera(MODES[+k[5] - 1]); if (k.startsWith('Arrow')) e.preventDefault();
+      else if (k === 'KeyH') document.body.classList.toggle('rejt'); else if (k === 'KeyC' && !$('kutyus').hidden) this.callDog(); else if (['KeyF', 'KeyG', 'KeyR'].includes(k) && this.near) this.interact(this.near[['KeyF', 'KeyG', 'KeyR'].indexOf(k)]); else if (/^Digit[1-4]$/.test(k)) this.camera(MODES[+k[5] - 1]); if (k.startsWith('Arrow')) e.preventDefault();
     });
     const b = $('bot'), kn = b.firstChild, mv = e => { const r = b.getBoundingClientRect(), x = (e.clientX - r.left - 62) / 46, y = (e.clientY - r.top - 62) / 46, l = Math.max(1, Math.hypot(x, y)); this.rig.stick = [x / l, y / l]; kn.style.transform = `translate(${x / l * 38}px,${y / l * 38}px)`; }, end = () => { this.rig.stick = [0, 0]; kn.style.transform = ''; };
     b.onpointerdown = e => { b.setPointerCapture(e.pointerId); mv(e); }; b.onpointermove = e => { if (b.hasPointerCapture(e.pointerId)) mv(e); }; b.onpointerup = b.onpointercancel = end; $('futas').onclick = () => { this.run = !this.run; $('futas').setAttribute('aria-pressed', this.run); }; $('kutyus').onclick = () => this.callDog(); $('muveletek').onclick = e => { const b = e.target.closest('button'); if (b) this.interact(this.near?.[+b.dataset.n]); };
     window.claude?.hot?.snapshot(() => ({ sim: this.sim.save(), playing: this.playing }));
   }
+  // hívni csak a kutya mellől lehet; ha már jön, a gomb akkor látszik, amikor megállsz
+  byDog() { const { dog, f, driving, come } = this.life; return this.dogNear = !driving && Math.hypot(dog.x - f.x, dog.z - f.z) < (this.dogNear ? 1.9 : 1.4) && (!come || f.v < 0.15); }
   callDog() { const L2 = this.life; if (L2.come) L2.stay(); else L2.come = true; this.sound.play('puli'); }
   interact(n = this.near?.[0]) {
     if (!n) return; const s = this.sim, F = this.life.folk, U = L.ui, S = k => this.sound.play(k), f = this.life.f;
@@ -329,7 +332,7 @@ class Game {
     if (s.weather === 'vihar' && run && Math.random() < dt * 0.22) { this.world.flash = 1; this.rig.shake = 0.6; this.sound.play('thunder'); }
     const u = this.post.u, m = this.rig.mode; u.uFocus.value = this.rig.focus; u.uAper.value += ((this.photo.on ? this.photo.aper : { szabad: 1.55, gep: 1.1, seta: 0.75, film: 1.5 }[m]) - u.uAper.value) * Math.min(1, dt * 3); u.uNight.value = this.world.night; u.uDusk.value = this.world.dusk || 0; u.uBars.value += ((m === 'film' || this.rig.event ? 1 : 0) - u.uBars.value) * Math.min(1, dt * 4); u.uFade.value = this.rig.fade || 0;
     if (this.sized) this.resize();
-    { const b = $('kutyus'), on = this.playing && this.rig.mode === 'seta' && !this.photo?.on && !(touch && this.ui.panel); b.hidden = !on; if (on && b.dataset.c !== `${this.life.come}`) { b.dataset.c = this.life.come; b.innerHTML = (this.life.come ? L.ui.dogStay : L.ui.dogCome) + (touch ? '' : '<kbd>C</kbd>'); } }
+    { const b = $('kutyus'), on = this.playing && this.rig.mode === 'seta' && !this.photo?.on && !(touch && this.ui.panel) && this.byDog(); b.hidden = !on; if (on && b.dataset.c !== `${this.life.come}`) { b.dataset.c = this.life.come; b.innerHTML = (this.life.come ? L.ui.dogStay : L.ui.dogCome) + (touch ? '' : '<kbd>C</kbd>'); } }
     document.body.classList.toggle('tel', U3.uSnow.value > 0.5); if (document.body.dataset.ev !== `${this.sim.season}`) document.body.dataset.ev = this.sim.season;
     this.fno = (this.fno || 0) + 1; if (this.fno % this.q.sh === 0 || this.fno < 4) this.r.shadowMap.needsUpdate = true;
     this.post.render(this.scene, this.cam);

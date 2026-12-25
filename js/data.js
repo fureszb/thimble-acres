@@ -55,7 +55,7 @@ export const BUILDINGS = {
   orlo:    { w: 3, d: 2, cost: 52000,  days: 6, ronk: 25, ko: 20, upkeep: 90,  ch: 3, proc: { liszt: { in: { buza: 6 }, out: 5 }, orolt: { in: { paprika: 4 }, out: 14 } } },
   kemence: { w: 3, d: 2, cost: 85000,  days: 7, ronk: 20, ko: 35, upkeep: 150, ch: 3, proc: { kenyer: { in: { liszt: 4 }, out: 42 } } },
   sajt:    { w: 3, d: 2, cost: 95000,  days: 8, ronk: 25, ko: 30, upkeep: 160, ch: 3, proc: { sajt: { in: { tej: 17 }, out: 2 } } },
-  banya:   { w: 2, d: 2, cost: 60000,  days: 6, ronk: 30, ko: 0,  upkeep: 120, ch: 2, out: { ko: 3.5 } },
+  banya:   { w: 2, d: 2, cost: 20000,  days: 4, ronk: 40, ko: 0,  upkeep: 120, out: { ko: 3.5 } },
   fa:      { w: 1, d: 1, cost: 1500,   days: 10, upkeep: 0,   deco: true },
   szikla:  { w: 1, d: 1, cost: 0,      upkeep: 0,   wild: true },
   golya:   { w: 1, d: 1, cost: 9000,   days: 1, ronk: 4, ko: 0, upkeep: 0,   deco: true },
