@@ -148,7 +148,7 @@ const T = {
   hands: ['Marci', 'Zsófi', 'Gergő', 'Kata', 'Dani'],      // munkások
 
   // gépalkatrészek
-  partName: (k, type) => ({ motor: 'Motor', kerek: 'Kerekek', eszkoz: type === 'kombajn' ? 'Vágóasztal' : 'Eke', tank: 'Üzemanyagtank', alvaz: 'Alváz', fulke: 'Fülke' })[k],
+  partName: (k, type) => ({ motor: 'Motor', kerek: 'Kerekek', eszkoz: type === 'kombajn' ? 'Vágóasztal' : 'Eke', tank: 'Tank', alvaz: 'Alváz', fulke: 'Fülke' })[k],
   partInfo: { motor: 'Gyorsabb, és kevesebbet fogyaszt.', kerek: 'Jobban halad a füvön.', eszkoz: 'Gyorsabban dolgozik, és több termést ad.', tank: 'Ritkábban áll meg tankolni.', alvaz: 'Lassabban kopik, ritkábban robban le.', fulke: 'Esőben, hóban is tempós, és kézzel vezetve több a termés.' },
 
   // a szimuláció üzenetei
@@ -246,7 +246,7 @@ const T = {
     cutTree: cost => `Kivágatás, ${cost}`, breakRock: cost => `Szétveretés, ${cost}`, gives: what => `Ennyit ad: ${what}`, byHand: 'Séta közben kézzel is megteheted: ingyen van, és több anyagot ad.', sapling: n => `Még csemete, ${num(n)} nap múlva nő fel.`, chop: (n, m) => `Favágás, ${n} / ${m}`, mine: (n, m) => `Sziklafejtés, ${n} / ${m}`,
     landForSale: 'Eladó föld', landOwned: 'Saját föld', landInfo: 'Erdős, sziklás telek 14×9 csempén. Megveszed, kiirtod, és szánthatsz vagy építhetsz rajta.', landBuy: cost => `Megveszem, ${cost}`, landFar: 'Előbb egy szomszédos telket vegyél meg.', landWild: (trees, rocks) => `${trees} fa és ${rocks} szikla áll rajta.`, landClear: cost => `Az egész kiirtása, ${cost}`, landClean: 'A telek tiszta, szánthatsz és építhetsz rajta.', landTax: tax => `Telkenként napi ${tax} adó.`, landShow: 'Eladó földek megtekintése',
     materials: 'Építőanyag vásárlása', buyMat: (q, k, cost) => `${amount(q, k)}: ${cost}`,
-    fuel: 'Üzemanyag', partUp: (cost, days) => `${cost}, ${num(days)} nap`, partTop: 'Kész', partHint: 'Az alkatrészeket parkoló gépen lehet cserélni.', partCap: n => `A gépszín mostani szintjén az alkatrészek ${n}. szintig fejleszthetők.`,
+    fuel: 'Üzemanyag', partUp: (cost, days) => `${cost}<br>${num(days)} nap`, partTop: 'Kész', partShed: n => `Gépszín ${n}. szint kell`, partWhat: 'Melyik alkatrész mire jó?', partHint: 'Az alkatrészeket parkoló gépen lehet cserélni.', partCap: n => `A gépszín mostani szintjén az alkatrészek ${n}. szintig fejleszthetők.`,
     seasonCard: [
       ['Tavasz', 'Olvad a hó, éled a föld.', ['Vethetsz: búza, kukorica, krumpli, napraforgó', 'Metszd meg a szőlőt', 'Újra szaporodnak az állatok']],
       ['Nyár', 'Hosszú, forró napok.', ['Öntözd a táblákat', 'A méhek most hordják a mézet', 'Hőségben romlik az állatok kedve']],

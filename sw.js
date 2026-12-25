@@ -1,6 +1,6 @@
 // Offline működés: telepítéskor a teljes játék a gyorsítótárba kerül, utána onnan indul.
 // A következő két sort az `npm run pwa` írja (tools/pwa.mjs), kézzel ne módosítsd.
-const VERSION = 'b69517c8b2dc';
+const VERSION = '7e7aef5d6d24';
 const FILES = ["css/style.css","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","js/audio.js","js/camera.js","js/commands.js","js/crew.js","js/data.js","js/feast.js","js/fleet.js","js/folk.js","js/fx.js","js/guide.js","js/i18n.js","js/kit.js","js/lang/en.js","js/lang/hu.js","js/life.js","js/lobby.js","js/main.js","js/map.js","js/minimap.js","js/models.js","js/music.js","js/net.js","js/notify.js","js/peers.js","js/photo.js","js/plots.js","js/post.js","js/pwa.js","js/rules.js","js/share.js","js/sim.js","js/sync.js","js/thumbs.js","js/ui.js","js/wild.js","js/world.js","manifest.webmanifest","vendor/fonts/fonts.css","vendor/fonts/nunito-sans-latin-ext-opsz-normal.woff2","vendor/fonts/nunito-sans-latin-opsz-normal.woff2","vendor/fonts/paytone-one-latin-400-normal.woff2","vendor/fonts/paytone-one-latin-ext-400-normal.woff2","vendor/three/addons/environments/RoomEnvironment.js","vendor/three/addons/geometries/RoundedBoxGeometry.js","vendor/three/addons/utils/BufferGeometryUtils.js","vendor/three/three.module.min.js"];
 
 const PREFIX = 'tanya-', CACHE = PREFIX + VERSION, ROOT = new URL('./', self.location).pathname;
