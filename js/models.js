@@ -262,14 +262,14 @@ export const animalGeo = {
   }),
 };
 
-export function farmer() {
+export function farmer(ruha = C.kek) {
   const g = new THREE.Group(), mk = fn => { const k = new Kit(); fn(k); return mesh(k.build()); };
-  const body = mk(k => { k.box(0.2, 0.2, 0.13, C.kek, 0, 0.24, 0, { bev: 0.04 }); k.box(0.21, 0.13, 0.135, '#f2ede2', 0, 0.38, 0, { bev: 0.04 }); for (const s of [-1, 1]) k.box(0.03, 0.15, 0.145, C.kek, s * 0.055, 0.37, 0); });
+  const body = mk(k => { k.box(0.2, 0.2, 0.13, ruha, 0, 0.24, 0, { bev: 0.04 }); k.box(0.21, 0.13, 0.135, '#f2ede2', 0, 0.38, 0, { bev: 0.04 }); for (const s of [-1, 1]) k.box(0.03, 0.15, 0.145, ruha, s * 0.055, 0.37, 0); });
   const head = mk(k => { k.ball(0.075, '#e9b48a', 0, 0.07, 0); k.box(0.075, 0.018, 0.02, '#6b4a2e', 0, 0.045, 0.068); for (const s of [-1, 1]) k.ball(0.009, '#2a211c', s * 0.027, 0.085, 0.068, { seg: 6, seg2: 4 }); k.ball(0.013, '#dc9f78', 0, 0.066, 0.077, { seg: 6, seg2: 4 }); k.cyl(0.07, 0.078, 0.07, C.szalma, 0, 0.115, 0); k.cyl(0.145, 0.15, 0.014, C.szalma, 0, 0.11, 0, { seg: 18 }); k.cyl(0.08, 0.08, 0.02, C.piros, 0, 0.122, 0); });
   head.position.y = 0.51;
   const limb = (x, y, fn) => { const m = mk(fn); m.position.set(x, y, 0); return m; };
   const arm = k => { k.box(0.055, 0.15, 0.06, '#f2ede2', 0, -0.15, 0, { bev: 0.02 }); k.ball(0.032, '#e9b48a', 0, -0.17, 0); };
-  const leg = k => { k.box(0.075, 0.2, 0.08, C.kek, 0, -0.2, 0, { bev: 0.02 }); k.box(0.08, 0.06, 0.12, '#5a3d28', 0, -0.25, 0.018, { bev: 0.02 }); };
+  const leg = k => { k.box(0.075, 0.2, 0.08, ruha, 0, -0.2, 0, { bev: 0.02 }); k.box(0.08, 0.06, 0.12, '#5a3d28', 0, -0.25, 0.018, { bev: 0.02 }); };
   const la = limb(-0.13, 0.49, arm), ra = limb(0.13, 0.49, arm), ll = limb(-0.052, 0.25, leg), rl = limb(0.052, 0.25, leg);
   g.add(body, head, la, ra, ll, rl); g.userData = { body, head, la, ra, ll, rl };
   return g;

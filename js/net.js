@@ -3,11 +3,11 @@
 import { run, note } from './commands.js';
 import { revive, patch, step, digest, RATE } from './sync.js';
 
-const FATAL = new Set(['regi', 'nincs', 'tele', 'masik', 'nev']), turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+const FATAL = new Set(['regi', 'nincs', 'tele', 'masik', 'nev', 'jelszo', 'rossz', 'rovid']), turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
 export class Net {
   // on: enter(sim, fleet, első-e), people(), did(ki, parancs, paraméterek, napló, eredmény), speed(v, ki), state(él-e), error(kód)
-  constructor(url, on, WS = globalThis.WebSocket) { Object.assign(this, { url, on, WS, queue: [], pending: new Map(), people: [], log: [], seq: 0, n: 0, acc: 0, tries: 0, speed: 1, live: false, over: false, mute: false }); }
+  constructor(url, on, WS = globalThis.WebSocket) { Object.assign(this, { url, on, WS, queue: [], pending: new Map(), people: [], spots: new Map(), log: [], seq: 0, n: 0, acc: 0, tries: 0, speed: 1, live: false, over: false, mute: false }); }
   join(hello) { this.hello = hello; this.connect(); }
   connect() {
     clearTimeout(this.timer); const ws = this.ws = new this.WS(this.url), mine = fn => e => { if (this.ws === ws) fn(e); };
@@ -24,12 +24,14 @@ export class Net {
   take(m) {
     if (Array.isArray(m)) { this.queue.push(m); if (this.queue.length > 1200) { this.queue = []; this.stale = true; } }
     else if (m.t === 'snap') this.snap(m);
+    else if (m.t === 'hol') this.spots = new Map(m.l.map(([id, ...p]) => [id, p]));
+    else if (m.t === 'jelszo') { if (m.ok) this.safe = true; this.on.secret?.(m.ok); }
     else if (m.t === 'tagok') { this.people = m.l; this.on.people(); }
     else if (m.t === 'hiba') { if (FATAL.has(m.m) || !this.sim) { this.over = true; this.live = false; this.on.error(m.m); } }
   }
   snap(m) {
     this.real(); const first = !this.sim, back = !!m.kod; this.asked = 0; this.stale = false; this.n = m.n; this.speed = m.v; this.queue = this.queue.filter(f => f[0] > m.n); this.acc = 0;
-    if (back) { Object.assign(this, { code: m.kod, ticket: m.jegy, me: m.te, host: m.gazda, log: m.naplo, live: true, tries: 0 }); this.hello = { r: this.hello.r, nev: this.hello.nev, kod: m.kod, jegy: m.jegy }; }
+    if (back) { Object.assign(this, { code: m.kod, ticket: m.jegy, me: m.te, host: m.gazda, safe: m.vedett, sent: null, log: m.naplo, live: true, tries: 0 }); this.hello = { r: this.hello.r, nev: this.hello.nev, kod: m.kod, jegy: m.jegy }; }
     if (first || !patch(this.sim, m.d)) { const q = revive(m.d); q.sim.shared = true; Object.assign(this, q); this.on.enter(q.sim, q.fleet, first); }
     this.on.speed(m.v); if (back) this.on.state(true);
   }
@@ -37,6 +39,11 @@ export class Net {
   away(v) { this.send({ t: 'el', v }); if (!v && this.queue.length > 100) this.stale = true; }
 
   cmd(name, args, fn) { const id = ++this.seq; if (fn) this.pending.set(id, fn); this.send({ t: 'p', id, p: name, a: args }); }
+
+  // merre jár a saját figura; csak elmozduláskor, másodpercenként legfeljebb hatszor
+  here(x, z, h) { const t = Date.now(), p = [x, z, Math.atan2(Math.sin(h), Math.cos(h))].map(v => Math.round(v * 100) / 100); if (!this.live || t - (this.sentAt || 0) < 160 || (this.sent && p.every((v, i) => v === this.sent[i]))) return; this.sent = p; this.sentAt = t; this.send({ t: 'hol', p }); }
+  // kormány és gáz: változáskor, ritkítva; az elengedés sosem veszhet el, mert a különbség megmarad
+  steer(turn, gas) { const t = Date.now(), v = [turn, gas].map(q => Math.round(Math.max(-1, Math.min(1, q)) * 10) / 10); if (t - (this.steerAt || 0) < 70 || (this.wheel && v[0] === this.wheel[0] && v[1] === this.wheel[1])) return; this.wheel = v; this.steerAt = t; this.cmd('kormany', v); }
 
   // a beérkezett képkockák lejátszása egyenletes ütemben, kis tartalékkal; a gépek helye két képkocka között átmenet
   advance(dt) {
@@ -49,7 +56,7 @@ export class Net {
     for (const [who, id, name, a, host] of cmds || []) {
       const mine = who === this.me;
       if (name === 'seb') { if ([0, 1, 2, 4].includes(a[0])) { this.speed = a[0]; this.on.speed(a[0], who); } continue; }
-      this.mute = !mine; let r = null; try { r = run(s, name, a, !!host); } catch (e) { console.error(name, e); } this.mute = false;
+      this.mute = !mine; let r = null; try { r = run(s, name, a, !!host, who); } catch (e) { console.error(name, e); } this.mute = false;
       const q = note(s, name, a, r); if (q) { this.log.push([this.nameOf(who), s.day, ...q]); if (this.log.length > 40) this.log.shift(); } if (r) this.on.did(who, name, a, q, r);
       if (mine) { const fn = this.pending.get(id); this.pending.delete(id); fn?.(r); }
     }

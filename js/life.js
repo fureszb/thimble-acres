@@ -25,7 +25,7 @@ export class Life {
     }
     for (const b of sim.buildings) this.addHerd(b); sim.on('buildingNew', ({ b }) => this.addHerd(b)).on('buildingDone', b => this.addHerd(b)).on('buildingGone', b => { for (const k in this.herd) this.herd[k].list = this.herd[k].list.filter(a => a.b !== b); });
     this.dog = { x: -0.6, z: 0.2, h: 0, tx: 0, tz: 1, wait: 1, phase: 0, amp: 0, head: 0, y: 0 }; this.herd.puli.list.push(this.dog);
-    this.f = { x: -1.6, z: 0.3, y: 0, h: 0, v: 0, phase: 0, hop: 0, home: [-1.6, 0.3], mesh: farmer() }; scene.add(this.f.mesh);
+    const [hx, hz] = sim.mine?.home || [-1.6, 0.3]; this.f = { x: hx, z: hz, y: 0, h: 0, v: 0, phase: 0, hop: 0, home: [hx, hz], mesh: farmer(sim.mine?.color) }; scene.add(this.f.mesh);
     this.truck = vehicle('teher'); this.truck.visible = false; scene.add(this.truck); this.truckT = -1;
     this.bird = stork(true); this.bird.visible = false; scene.add(this.bird);
     sim.on('sale', () => { if (this.truckT < 0) this.truckT = 0; }); this.folk = new Folk(scene, sim, fx, this); this.wild = new Wild(scene, sim, fx, this);
@@ -160,7 +160,7 @@ export class Life {
     for (const k in PENS) for (const a of this.herd[k].list) tryIt(Math.hypot(a.x - f.x, a.z - f.z) * 0.6, 0.45, { kind: 'pet', a, b: a.b, species: k });
     const dog = Math.hypot(this.dog.x - f.x, this.dog.z - f.z); if (dog < 1.3) tryIt(0.95, 1, { kind: 'pet', a: this.dog, species: 'puli' });      // mindig kéznél van, de a többi teendő előbbre való
     this.folk.nearby(tryIt);
-    for (const m of this.sim.machines) tryIt(Math.hypot(m.x - f.x, m.z - f.z) * 0.8, 0.9, m.broken || m.fix ? { kind: 'gepek' } : { kind: 'vezet', m });
+    for (const m of this.sim.machines) tryIt(Math.hypot(m.x - f.x, m.z - f.z) * 0.8, 0.9, m.broken || m.fix || m.by ? { kind: 'gepek' } : { kind: 'vezet', m });
     const c = this.sim.cell(toTile(f.x), toTile(f.z)), c2 = this.sim.cell(toTile(f.x + Math.sin(f.h) * 0.7), toTile(f.z + Math.cos(f.h) * 0.7)); const fl = c?.tiles ? c : c2?.tiles ? c2 : null; if (fl) tryIt(0.8, 1, { kind: 'tabla', f: fl });
     if (Math.hypot(f.x + 1.5, f.z + 1.6) < 1.5) tryIt(0.7, 1, { kind: 'haz' });
     return Object.values(got).sort((a, b) => a.d - b.d).slice(0, 3);

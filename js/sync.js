@@ -4,18 +4,18 @@ import { Fleet, Track } from './fleet.js';
 import { setMap, idx } from './map.js';
 
 export const RATE = 20, STEP = 1 / RATE;     // képkocka másodpercenként; a sebesség a képkockánkénti lépések száma
-const SKIP = new Set(['handlers', 'flat', 'grid', 'fields', 'buildings', 'machines', 'roads', 'cmd', 'shared']);
+const SKIP = new Set(['handlers', 'flat', 'grid', 'fields', 'buildings', 'machines', 'roads', 'mine', 'shared']);
 
 // a játékmentéssel ellentétben a félbehagyott munka és a mozgó gépek helye is benne van, kerekítés nélkül
 export function dump(s) {
   const raw = {}; for (const k of Object.keys(s)) if (!SKIP.has(k)) raw[k] = s[k];
   return JSON.parse(JSON.stringify({
     raw, flat: s.flat, roads: [...s.roads], fields: s.fields.map(f => ({ ...f, tiles: Array.from(f.tiles).join('') })), buildings: s.buildings,
-    machines: s.machines.map(({ on, ...m }) => ({ ...m, field: m.field?.id ?? null })),
+    machines: s.machines.map(m => ({ ...m, field: m.field?.id ?? null, on: m.on?.id ?? null })),
   }));
 }
 const field = f => ({ ...f, tiles: Uint8Array.from(f.tiles, Number) });
-const machine = (m, fields) => { const q = { ...m, field: fields.find(f => f.id === m.field) || null }; for (const k of ['track', 'next']) if (q[k]) q[k] = Object.assign(Object.create(Track.prototype), q[k]); return q; };
+const machine = (m, fields) => { const q = { ...m, field: fields.find(f => f.id === m.field) || null, on: fields.find(f => f.id === m.on) || null }; for (const k of ['track', 'next']) if (q[k]) q[k] = Object.assign(Object.create(Track.prototype), q[k]); return q; };
 
 export function revive(d) {
   d = structuredClone(d); const s = Object.create(Sim.prototype); setMap(...d.raw.map);
@@ -42,6 +42,6 @@ export function step(s, fleet, speed, n) { for (let i = 0; i < speed; i++) { s.t
 
 // ellenőrző szám: ha két gépen eltér, a játékos friss pillanatképet kér
 export function digest(s) {
-  const r = v => Math.round((v || 0) * 1e3), t = [s.seed, s.day, r(s.time), Math.round(s.money), s.loan, s.nextId, s.done.length, s.roads.size, s.roadJobs.length, Object.entries(s.stock).map(([k, v]) => k + r(v)), s.orders.map(o => o.id), s.machines.map(m => [m.id, m.state, r(m.x), r(m.z), Math.round(m.wear || 0), !!m.broken]), s.fields.map(f => [f.id, f.stage, f.job, r(f.growth), Math.round(f.moist), f.tiles.join('')]), s.buildings.length].join('|');
+  const r = v => Math.round((v || 0) * 1e3), t = [s.seed, s.day, r(s.time), Math.round(s.money), s.loan, s.nextId, s.done.length, s.roads.size, s.roadJobs.length, Object.entries(s.stock).map(([k, v]) => k + r(v)), s.orders.map(o => o.id), s.machines.map(m => [m.id, m.state, m.by || 0, r(m.x), r(m.z), Math.round(m.wear || 0), !!m.broken]), s.fields.map(f => [f.id, f.stage, f.job, r(f.growth), Math.round(f.moist), f.tiles.join('')]), s.buildings.length].join('|');
   let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0;
 }

@@ -5,7 +5,7 @@ import { BUILDINGS, CROPS, GOODS, MACHINES, PIECES, FOLK, FIELD_MAX } from './da
 import { cleanName } from './share.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, tile = (i, j) => int(i, 0, N - 1) && int(j, 0, N - 1) && inMap(i, j);
-const field = (s, id) => s.fields.find(f => f.id === id), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id);
+const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany']), field = (s, id) => s.fields.find(f => f.id === id), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id);
 const on = (o, fn) => o ? fn(o) : null, ready = (s, id) => s.pieces[id] && !s.pieces[id].left ? s.pieces[id] : null;
 
 export const COMMANDS = {
@@ -52,6 +52,10 @@ export const COMMANDS = {
   tojas: (s, id) => on(house(s, id), b => s.collectEgg(b)),
   horgasz: s => s.hook(),
   roka: s => { const was = s.fox; s.foxDone(true, true); return !!was; },
+  // gépvezetés: az első paraméter mindig a parancsot adó játékos
+  vezet: (s, who, id) => on(machine(s, id), m => s.fleet.take(m, who)),
+  leszall: (s, who) => s.fleet.leave(who),
+  kormany: (s, who, turn, gas) => on(num(turn) && num(gas) && s.machines.find(m => m.by === who), m => { m.input = [turn, gas]; return true; }),
   // tanya
   nev: (s, v) => { s.name = cleanName(v); s.emit('name'); return true; },
   mentoov: s => { if (!s.over || s.rescued) return null; s.rescue(); return true; },
@@ -59,9 +63,9 @@ export const COMMANDS = {
 // a közös farmon ezeket csak a farm gazdája teheti: egy félrekattintás ne vigye el mások munkáját
 export const HOST = new Set(['szunt', 'bont', 'utbont', 'felvesz', 'nev', 'mentoov']);
 
-export function run(s, name, a, host = true) {
-  if (!own(COMMANDS, name) || !Array.isArray(a) || a.length > 5 || (HOST.has(name) && !host) || (s.over && name !== 'mentoov')) return null;
-  return COMMANDS[name](s, ...a) || null;
+export function run(s, name, a, host = true, who = 1) {
+  if (!own(COMMANDS, name) || !Array.isArray(a) || a.length > 5 || (HOST.has(name) && !host) || (s.over && !['mentoov', 'leszall'].includes(name))) return null;
+  return (WHO.has(name) ? COMMANDS[name](s, who, ...a) : COMMANDS[name](s, ...a)) || null;
 }
 
 // mi kerüljön az eseménynaplóba: [mit, kivel vagy mivel, összeg]
@@ -69,6 +73,6 @@ const PLAIN = new Set(['ontoz', 'ut', 'bont', 'szunt', 'utbont', 'teljesit', 'fe
 export function note(s, name, a, r) {
   if (!r) return null;
   if (name === 'vet') return [name, a[1]]; if (name === 'arat') return [name, field(s, a[0])?.crop]; if (name === 'elad') return [name, a[0], r]; if (name === 'tabla') return [name, null, a[2] * a[3]];
-  if (['epit', 'gepvesz', 'darabvesz', 'segit'].includes(name)) return [name, a[0]]; if (name === 'fejleszt') return [name, machine(s, a[0])?.type]; if (name === 'nevezes') return [name, null, r];
+  if (['epit', 'gepvesz', 'darabvesz', 'segit'].includes(name)) return [name, a[0]]; if (name === 'fejleszt' || name === 'vezet') return [name, machine(s, a[0])?.type]; if (name === 'nevezes') return [name, null, r];
   return PLAIN.has(name) ? [name] : null;
 }

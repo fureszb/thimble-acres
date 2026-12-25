@@ -122,16 +122,16 @@ function workTrack(f, from, todo) {
 }
 
 export class Fleet {
-  constructor(sim) { this.sim = sim; }
+  constructor(sim) { this.sim = sim; Object.defineProperty(sim, 'fleet', { value: this, configurable: true, writable: true }); }
   update(dt) {
     for (const m of this.sim.machines) this.step(m, dt);
   }
   step(m, dt) {
     const sim = this.sim, M = MACHINES[m.type];
-    if (m.broken || m.fix) { m.v = 0; m.work = false; return; }
+    if (m.broken || m.fix) { if (m.by) this.leave(m.by); m.v = 0; m.work = false; return; }
     if (m.state === 'kezi') return this.drive(m, dt);
     if (m.state === 'all' || m.state === 'haza') {
-      const f = sim.fields.filter(f => f.job === M.does && !f.busy && !(this.driver?.on === f && this.driver.type === m.type)).sort((a, b) => this.dist(m, a) - this.dist(m, b))[0];
+      const f = sim.fields.filter(f => f.job === M.does && !f.busy && !sim.machines.some(q => q.by && q.on === f && q.type === m.type)).sort((a, b) => this.dist(m, a) - this.dist(m, b))[0];
       if (f) {
         const w = workTrack(f, [m.x, m.z], sim.jobTiles(f));
         if (!w) { sim.jobDone(f); return; }
@@ -168,14 +168,17 @@ export class Fleet {
     }
   }
   // --- kézi vezetés: a gazda ül a gépen ---------------------------------------
-  take(m) { if (m.broken || m.fix) return false; m.on = m.field || null; if (m.field) { m.field.busy = false; m.field = null; } m.state = 'kezi'; m.track = null; m.v = 0; m.work = m.waiting = false; this.driver = m; this.input = [0, 0]; return true; }
-  leave() { const m = this.driver; this.driver = null; if (m) { m.on = null; m.work = m.waiting = false; if (m.state === 'kezi') this.home(m); } }
+  // by: ki vezeti; a közös farmon többen is ülhetnek gépen, mindenki legfeljebb egyen
+  get driver() { return this.sim.machines.find(m => m.by === 1) || null; }
+  set input(v) { const m = this.driver; if (m) m.input = v; }
+  take(m, by = 1) { if (m.broken || m.fix || m.by || this.sim.machines.some(q => q.by === by)) return false; m.on = m.field || null; if (m.field) { m.field.busy = false; m.field = null; } m.state = 'kezi'; m.track = null; m.v = 0; m.work = m.waiting = false; m.by = by; m.input = [0, 0]; return true; }
+  leave(by = 1) { const m = this.sim.machines.find(q => q.by === by); if (!m) return false; m.by = null; m.on = null; m.input = null; m.work = m.waiting = false; if (m.state === 'kezi') this.home(m); return true; }
   open(x, z) { if (Math.abs(x) > HALF - 0.35 || Math.abs(z) > HALF - 0.35) return false; const c = this.sim.cell(toTile(x), toTile(z)); return c === null || c === 'ut' || c === 'utalap' || !!c.tiles; }
   drive(m, dt) {
-    const sim = this.sim, M = MACHINES[m.type], [turn, gas] = this.input; m.pace = (m.pace ?? 1) + (sim.pace(m) - (m.pace ?? 1)) * Math.min(1, dt * 5);
+    const sim = this.sim, M = MACHINES[m.type], [turn, gas] = m.input || [0, 0]; m.pace = (m.pace ?? 1) + (sim.pace(m) - (m.pace ?? 1)) * Math.min(1, dt * 5);
     const want = gas * (gas < 0 ? 0.6 : 1) * M.speed * UPGRADE.speed ** (m.lvl - 1) * m.pace; m.v += (want - m.v) * Math.min(1, dt * 4); if (Math.abs(m.v) < 0.01) m.v = 0;
-    m.h -= turn * dt * 1.7 * clamp(Math.abs(m.v) / 0.45, 0, 1) * Math.sign(m.v); m.steer = -turn * 0.4;
-    const s = Math.sin(m.h), c = Math.cos(m.h), d = m.v * dt, e = Math.sign(d) * 0.42, x = m.x + s * d, z = m.z + c * d, stuck = !this.open(m.x, m.z);
+    m.h = q6(m.h - turn * dt * 1.7 * clamp(Math.abs(m.v) / 0.45, 0, 1) * Math.sign(m.v)); m.steer = -turn * 0.4;
+    const s = Math.sin(m.h), c = Math.cos(m.h), d = m.v * dt, e = Math.sign(d) * 0.42, x = q6(m.x + s * d), z = q6(m.z + c * d), stuck = !this.open(m.x, m.z);
     if (d && (stuck || (this.open(x, z) && this.open(x + s * e, z + c * e)))) { m.x = clamp(x, -HALF + 0.35, HALF - 0.35); m.z = clamp(z, -HALF + 0.35, HALF - 0.35); sim.drove(m, Math.abs(d)); } else if (d) m.v = 0;
     // a vetőgép hátul, az aratóasztal elöl dolgozik, három csempényi ponton
     const r = m.type === 'traktor' ? -0.5 : 0.5, wx = m.x + s * r, wz = m.z + c * r, f = sim.fieldAt(toTile(wx), toTile(wz)) || sim.fieldAt(toTile(m.x), toTile(m.z)); m.waiting = false;
