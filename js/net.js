@@ -3,6 +3,7 @@
 import { run, note } from './commands.js';
 import { revive, patch, step, digest, RATE } from './sync.js';
 
+const FIRST = 4, WAIT = 12000;      // ennyiszer próbálja újra a belépést, és ennyi ideig vár egy válaszra
 const FATAL = new Set(['regi', 'nincs', 'tele', 'masik', 'nev', 'jelszo', 'rossz', 'rovid']), turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
 export class Net {
@@ -10,15 +11,17 @@ export class Net {
   constructor(url, on, WS = globalThis.WebSocket) { Object.assign(this, { url, on, WS, queue: [], pending: new Map(), people: [], spots: new Map(), log: [], seq: 0, n: 0, acc: 0, tries: 0, speed: 1, live: false, over: false, mute: false }); }
   join(hello) { this.hello = hello; this.connect(); }
   connect() {
-    clearTimeout(this.timer); const ws = this.ws = new this.WS(this.url), mine = fn => e => { if (this.ws === ws) fn(e); };
-    ws.onopen = mine(() => ws.send(JSON.stringify({ t: 'be', ...this.hello }))); ws.onmessage = mine(e => this.take(JSON.parse(e.data))); ws.onclose = mine(() => this.lost());
+    clearTimeout(this.timer); clearTimeout(this.guard); const ws = this.ws = new this.WS(this.url), mine = fn => e => { if (this.ws === ws) fn(e); };
+    this.sentHello = false; this.guard = setTimeout(() => { if (this.ws !== ws || this.over) return; this.ws = null; ws.close(); this.lost(); }, WAIT); this.guard?.unref?.();      // ha a hálózat elnyeli a kérést, ne várjon örökké
+    ws.onopen = mine(() => { this.sentHello = true; ws.send(JSON.stringify({ t: 'be', ...this.hello })); }); ws.onmessage = mine(e => this.take(JSON.parse(e.data))); ws.onclose = mine(() => this.lost());
   }
   lost() {
-    if (this.over) return; const was = this.live; this.live = false; this.pending.clear(); this.queue = []; this.asked = 0;
-    if (!this.sim) { this.over = true; return this.on.error('szerver'); } if (was) this.on.state(false);
+    clearTimeout(this.guard); if (this.over) return; const was = this.live; this.live = false; this.pending.clear(); this.queue = []; this.asked = 0;
+    // belépéskor is újrapróbálja; de ha a kérés már kiment, csak a régi játékossal, nehogy két farm vagy két új játékos legyen belőle
+    if (!this.sim && (this.tries >= FIRST || (this.sentHello && !this.hello.jegy))) { this.over = true; return this.on.error('szerver'); } if (was) this.on.state(false);
     this.timer = setTimeout(() => this.connect(), Math.min(15000, 1000 * 2 ** this.tries++) * (0.7 + Math.random() * 0.6)); this.timer?.unref?.();
   }
-  close() { this.over = true; this.live = false; clearTimeout(this.timer); this.ws?.close(); }
+  close() { this.over = true; this.live = false; clearTimeout(this.timer); clearTimeout(this.guard); this.ws?.close(); }
   send(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
 
   take(m) {
@@ -29,10 +32,10 @@ export class Net {
     else if (m.t === 'vissza') { this.force = true; this.log.push([m.ki, m.nap, 'vissza']); this.on.other?.(m); }      // a rákövetkező pillanatkép egy korábbi állapot: az egész jelenet újraépül
     else if (m.t === 'mentesek' || m.t === 'ert' || m.t === 'falu' || m.t === 'jel') this.on.other?.(m);
     else if (m.t === 'tagok') { this.people = m.l; this.on.people(); }
-    else if (m.t === 'hiba') { if (FATAL.has(m.m) || !this.sim) { this.over = true; this.live = false; this.on.error(m.m); } }
+    else if (m.t === 'hiba') { if (FATAL.has(m.m) || !this.sim) { clearTimeout(this.guard); this.over = true; this.live = false; this.on.error(m.m); } }
   }
   snap(m) {
-    this.real(); const first = !this.sim, back = !!m.kod; this.asked = 0; this.stale = false; this.n = m.n; this.speed = m.v; this.queue = this.queue.filter(f => f[0] > m.n); this.acc = 0;
+    clearTimeout(this.guard); this.real(); const first = !this.sim, back = !!m.kod; this.asked = 0; this.stale = false; this.n = m.n; this.speed = m.v; this.queue = this.queue.filter(f => f[0] > m.n); this.acc = 0;
     if (back) { Object.assign(this, { code: m.kod, ticket: m.jegy, me: m.te, host: m.gazda, safe: m.vedett, ert: m.ert, sent: null, log: m.naplo, live: true, tries: 0 }); this.hello = { r: this.hello.r, nev: this.hello.nev, kod: m.kod, jegy: m.jegy }; }
     if (first || this.force || !patch(this.sim, m.d)) { const q = revive(m.d); q.sim.shared = true; Object.assign(this, q); this.force = false; this.on.enter(q.sim, q.fleet, first); }
     this.on.speed(m.v); if (back) this.on.state(true);

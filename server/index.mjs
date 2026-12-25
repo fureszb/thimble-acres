@@ -125,7 +125,7 @@ async function push(room, p, q) {
 async function pushTo(code, e) { const r = rooms.get(code); if (r) return r.tellAway('farm', e); const d = JSON.parse(await readFile(file(code), 'utf8')); for (const p of d.members) if (p.push?.length) await push({ name: d.name, code }, p, { be: [], farm: [e] }); }
 
 const send = (c, m) => { if (c.readyState !== 1) return; if (c.bufferedAmount > 2e6) return c.terminate(); c.send(typeof m === 'string' ? m : JSON.stringify(m)); };
-const fail = (c, m) => { send(c, { t: 'hiba', m }); c.close(1000); };
+const fail = (c, m) => { if (!c.live) console.log('belépés elutasítva:', m); send(c, { t: 'hiba', m }); c.close(1000); };
 
 async function hello(c, m) {
   if (m.r !== RULES) return fail(c, 'regi'); const nick = cleanName(m.nev).slice(0, 16); if (!nick) return fail(c, 'nev');
@@ -182,8 +182,8 @@ const EXTRA = {
 
 let conn = 0; const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: { threshold: 2048 } });
 wss.on('connection', (c, req) => {
-  Object.assign(c, { id: ++conn, ip: req.headers['x-real-ip'] || req.socket.remoteAddress, alive: true, tokens: 60, at: Date.now() }); let greeted = false; const late = setTimeout(() => greeted || c.terminate(), 10000);
-  c.on('pong', () => { c.alive = true; }); c.on('error', () => {}); c.on('close', () => { clearTimeout(late); c.room?.drop(c); });
+  Object.assign(c, { id: ++conn, ip: req.headers['x-real-ip'] || req.socket.remoteAddress, alive: true, tokens: 60, at: Date.now() }); let greeted = false; const born = Date.now(), late = setTimeout(() => greeted || c.terminate(), 10000);
+  c.on('pong', () => { c.alive = true; }); c.on('error', e => console.log('kapcsolat hibája:', e.code || e.message)); c.on('close', code => { clearTimeout(late); if (greeted && c.hello) console.log(`belépés közben megszakadt: ${code}, ${Date.now() - born} ms`); c.room?.drop(c); });
   c.on('message', async (raw, bin) => {
     const now = Date.now(); c.tokens = Math.min(60, c.tokens + (now - c.at) * 0.035) - 1; c.at = now; if (c.tokens < 0) return c.tokens < -200 ? c.terminate() : undefined;      // harmincöt üzenet másodpercenként
     let m; try { m = bin ? null : JSON.parse(raw); } catch { m = null; } if (!m || typeof m !== 'object') return c.terminate();

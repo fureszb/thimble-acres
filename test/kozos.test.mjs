@@ -27,6 +27,12 @@ try {
   const B = join_({ nev: 'Béla', kod: code }), C = join_({ nev: 'Cili', kod: code }); await until(() => B.net.live && C.net.live, 'csatlakozás'); assert.ok(!B.net.host); await until(() => A.net.people.filter(p => p.on).length === 3, 'három játékos'); await same(A, B, C);
   console.log('csatlakozás rendben');
 
+  // bizonytalan hálózat: a belépés magától újrapróbálja, de kérés közben megszakadt új játékost vagy új farmot nem küld el kétszer
+  { const flaky = (bad, early) => { let n = 0; return class { constructor() { this.n = ++n; this.readyState = 1; setTimeout(() => { if (this.n <= bad && early) return this.onclose({}); this.onopen(); if (this.n <= bad) this.onclose({}); }, 1); } static get count() { return n; } send() { this.sent = true; } close() {} }; };
+    const go = (hello, K) => { const e = [], q = new Net('ws://x', { error: k => e.push(k), state() {} }, K); q.join(hello); return { e, q, K }; }, host = { nev: 'Anna', kod: code, jegy: 'x'.repeat(32) };
+    const a = go(host, flaky(2, true)), b = go(host, flaky(2, false)), c = go({ nev: 'Új', uj: {} }, flaky(9, false)), d = go({ nev: 'Új', kod: code }, flaky(1, true)); await until(() => a.K.count === 3 && b.K.count === 3 && d.K.count === 2 && c.e.length, 'újrapróbálás', 9000); await wait(300);
+    assert.deepEqual([a.e, b.e, c.e, d.e, c.K.count], [[], [], ['szerver'], [], 1]); for (const x of [a, b, c, d]) x.q.close(); console.log('bizonytalan hálózat rendben'); }
+
   const spot = k => { for (let i = 2; i < 26; i++) for (let j = 2; j < 26; j++) if (A.net.sim.checkBuilding(k, i, j)) return [i, j]; };
   // közös munka: mindenki mindenkinél ugyanazt látja
   A.net.cmd('seb', [4]); await until(() => A.net.speed === 4 && B.net.speed === 4 && C.net.speed === 4, 'közös sebesség');
