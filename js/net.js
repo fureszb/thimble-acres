@@ -27,7 +27,7 @@ export class Net {
     else if (m.t === 'hol') this.spots = new Map(m.l.map(([id, ...p]) => [id, p]));
     else if (m.t === 'jelszo') { if (m.ok) this.safe = true; this.on.secret?.(m.ok); }
     else if (m.t === 'vissza') { this.force = true; this.log.push([m.ki, m.nap, 'vissza']); this.on.other?.(m); }      // a rákövetkező pillanatkép egy korábbi állapot: az egész jelenet újraépül
-    else if (m.t === 'mentesek' || m.t === 'ert' || m.t === 'falu') this.on.other?.(m);
+    else if (m.t === 'mentesek' || m.t === 'ert' || m.t === 'falu' || m.t === 'jel') this.on.other?.(m);
     else if (m.t === 'tagok') { this.people = m.l; this.on.people(); }
     else if (m.t === 'hiba') { if (FATAL.has(m.m) || !this.sim) { this.over = true; this.live = false; this.on.error(m.m); } }
   }
@@ -44,8 +44,8 @@ export class Net {
 
   cmd(name, args, fn) { const id = ++this.seq; if (fn) this.pending.set(id, fn); this.send({ t: 'p', id, p: name, a: args }); }
 
-  // merre jár a saját figura; csak elmozduláskor, másodpercenként legfeljebb hatszor
-  here(x, z, h) { const t = Date.now(), p = [x, z, Math.atan2(Math.sin(h), Math.cos(h))].map(v => Math.round(v * 100) / 100); if (!this.live || t - (this.sentAt || 0) < 160 || (this.sent && p.every((v, i) => v === this.sent[i]))) return; this.sent = p; this.sentAt = t; this.send({ t: 'hol', p }); }
+  // merre jár a saját figura; csak elmozduláskor, másodpercenként legfeljebb hatszor; how: 0 gyalog, 1 lóháton, 2 a házban
+  here(x, z, h, how = 0) { const t = Date.now(), p = [x, z, Math.atan2(Math.sin(h), Math.cos(h)), how].map(v => Math.round(v * 100) / 100); if (!this.live || t - (this.sentAt || 0) < 160 || (this.sent && p.every((v, i) => v === this.sent[i]))) return; this.sent = p; this.sentAt = t; this.send({ t: 'hol', p }); }
   // kormány és gáz: változáskor, ritkítva; az elengedés sosem veszhet el, mert a különbség megmarad
   steer(turn, gas) { const t = Date.now(), v = [turn, gas].map(q => Math.round(Math.max(-1, Math.min(1, q)) * 10) / 10); if (t - (this.steerAt || 0) < 70 || (this.wheel && v[0] === this.wheel[0] && v[1] === this.wheel[1])) return; this.wheel = v; this.steerAt = t; this.cmd('kormany', v); }
 

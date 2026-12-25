@@ -23,9 +23,11 @@ import { Photo } from './photo.js';
 import { Guide } from './guide.js';
 import { clean, pack, unpack, dailyOpt, isDay, today } from './share.js';
 import { offerApp } from './pwa.js';
-import { run } from './commands.js';
+import { run, run as command } from './commands.js';
 import { Lobby, invited } from './lobby.js';
 import { Peers, look } from './peers.js';
+import { Together } from './together.js';
+import { Home } from './home.js';
 
 const $ = id => document.getElementById(id), KEY = 'tenyernyi-tanya-1', KEY_DAY = 'tenyernyi-tanya-nap', KEY_READ = 'tenyernyi-tanya-levelek', KEY_OLD = 'tenyernyi-tanya-regi', KEY_BACK = 'tenyernyi-tanya-honnan', OPT = 'tenyernyi-tanya-opt';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
@@ -36,13 +38,13 @@ const breathe = () => new Promise(r => setTimeout(r, 0)), progress = p => { $('t
 
 // mp: legfeljebb ennyi millió képpont készül, akármekkora is a kijelző; sh: hány képkockánként frissül az árnyék
 const QUALITY = {
-  magas: { shadow: 3072, grass: 10, crop: 1, rain: 1200, msaa: 4, taps: 22, pr: 2, mp: 3.2, sh: 1 },
-  kozepes: { shadow: 2048, grass: 6, crop: 1, rain: 800, msaa: 2, taps: 16, pr: 1.5, mp: 1.5, sh: 2 },
-  alacsony: { shadow: 1024, grass: 3, crop: 0.5, rain: 400, msaa: 0, taps: 10, pr: 1.15, mp: 0.9, sh: 3 },
+  magas: { shadow: 3072, grass: 10, crop: 1, rain: 1200, msaa: 4, taps: 22, pr: 2, mp: 3.2, sh: 1, lod: 32 },
+  kozepes: { shadow: 2048, grass: 6, crop: 1, rain: 800, msaa: 2, taps: 16, pr: 1.5, mp: 1.5, sh: 2, lod: 24 },
+  alacsony: { shadow: 1024, grass: 3, crop: 0.5, rain: 400, msaa: 0, taps: 10, pr: 1.15, mp: 0.9, sh: 3, lod: 15 },
 };
 
 // automatikus módban ezeken a lépcsőkön halad lefelé, ha a gép nem bírja (más programok miatt sem)
-const STEPS = [{ mp: 1.5, msaa: 2, sh: 2, cap: 60, dof: 1, ao: 1 }, { mp: 1.0, msaa: 2, sh: 3, cap: 60, dof: 1, ao: 1 }, { mp: 0.75, msaa: 0, sh: 4, cap: 30, dof: 1, ao: 0 }, { mp: 0.55, msaa: 0, sh: 6, cap: 30, dof: 0, ao: 0 }];
+const STEPS = [{ mp: 1.5, msaa: 2, sh: 2, cap: 60, dof: 1, ao: 1, lod: 24 }, { mp: 1.0, msaa: 2, sh: 3, cap: 60, dof: 1, ao: 1, lod: 18 }, { mp: 0.75, msaa: 0, sh: 4, cap: 30, dof: 1, ao: 0, lod: 13 }, { mp: 0.55, msaa: 0, sh: 6, cap: 30, dof: 0, ao: 0, lod: 9 }];
 
 class Game {
   constructor() {
@@ -61,7 +63,7 @@ class Game {
     this.thumbs = await makeThumbs(r, p => progress(0.1 + p * 0.4));
     try { await Promise.race([document.fonts.load('74px "Paytone One"', 'Tenyérnyi Thimble'), new Promise(f => setTimeout(f, 1500))]); } catch {}
     const q = new URLSearchParams(location.search), link = location.hash.startsWith('#t=') && location.hash.slice(3); this.nap = isDay(q.get('nap')) ? q.get('nap') : null;
-    this.photo = new Photo(this); this.guide = new Guide(this); this.lobby = new Lobby(this);
+    this.photo = new Photo(this); this.guide = new Guide(this); this.lobby = new Lobby(this); this.together = new Together(this); this.home = new Home(this); this.acted = 0;
     const save = hot?.sim || store.get(KEY); this.hasSave = !!save && !save.over; if (save && (save.v || 1) < 3 && !store.get(KEY_OLD)) store.set(KEY_OLD, save); let guest = null; if (link) try { guest = await unpack(link); } catch (e) { console.warn('A meghívó nem olvasható.', e); this.badLink = true; }
     let farm = null; if (location.hash.startsWith('#l=')) try { farm = await this.guestFarm(location.hash.slice(3)); } catch (e) { console.warn('A farm nem nézhető meg.', e); this.shutFarm = true; }
     this.visit = !!(guest || farm); this.build(guest || (this.hasSave ? save : null), null, farm); progress(0.9); await breathe();
@@ -97,21 +99,23 @@ class Game {
   // minden játékosi művelet itt megy át; közös farmon a szerver sorolja be, és az eredmény a visszaérkezésekor derül ki
   cmd(name, args = [], fn) { if (!this.net) { const r = run(this.sim, name, args); fn?.(r); return r; } if (this.lobby.allowed(name)) this.net.cmd(name, args, fn); return null; }
   enter(net, sim, fleet, first) {
-    const G = first ? null : { ...this.rig.goal }; this.net = net; sim.mine = look(net.me, net.mine?.fig); this.day = null; if (first) this.guide.pause(); else if (this.photo.on) this.photo.close();
+    const G = first ? null : { ...this.rig.goal }; this.net = net; sim.me = net.me; sim.mine = look(net.me, net.mine?.fig); this.day = null; if (first) this.guide.pause(); else if (this.photo.on) this.photo.close();
     this.build(null, null, { sim, fleet }); if (first) this.start(); else { this.rig.intro = null; Object.assign(this.rig.goal, G); this.rig.snap(); }
-    net.letter ??= store.get(KEY_READ)?.[net.code] ?? sim.chapter; if (sim.over) this.broke();
+    net.letter ??= store.get(KEY_READ)?.[net.code] ?? sim.chapter; if (sim.over) this.broke(); else if (first && net.fresh) this.welcome();
   }
+  // a linkkel meghívott új játékos fogadása
+  welcome() { const T = L.ui.team; this.net.fresh = false; this.ui.ask(T.welcomeTitle(String(this.sim.name || T.someFarm).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)), T.welcome, T.welcomeYes, () => this.guide.start(0, true), T.welcomeNo); }
   speedIs(v) { this.speed = v; if (v) this.lastSpeed = v; this.ui.speed(v); }
   read(n) { if (!this.net) { this.sim.letter = n; return; } this.net.letter = n; store.set(KEY_READ, { ...store.get(KEY_READ), [this.net.code]: n }); }
 
   // új vagy betöltött tanya felépítése
   build(save, opt, ready) {
     if (ready) this.sim = ready.sim; else try { this.sim = new Sim(save || undefined, opt); } catch (e) { console.warn('A mentés nem olvasható, új játék indul.', e); this.sim = new Sim(); }
-    const s = this.sim; this.fleet = ready?.fleet || new Fleet(s); if (this.ghost) this.ghost = null; this.tool = null; this.sel = null;
+    const s = this.sim; if (this.home.on) this.home.close(); if (!this.net && !this.visit) s.me = 1; this.fleet = ready?.fleet || new Fleet(s); if (this.ghost) this.ghost = null; this.tool = null; this.sel = null;
     this.scene?.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); this.scene = new THREE.Scene();
     if (!this.env) { const p = new THREE.PMREMGenerator(this.r); this.env = p.fromScene(new RoomEnvironment(), 0.04).texture; p.dispose(); } this.scene.environment = this.env;
     this.cam ||= new THREE.PerspectiveCamera(26, innerWidth / innerHeight, 1, 400); this.fx = new Fx(this.scene); this.world = new World(this.scene, s, this.q); this.world.todMode = this.opt.napszak;
-    this.life = new Life(this.scene, s, this.fx, this.q); this.peers = this.net ? new Peers(this.scene, this.net, s) : null; this.life.trees = () => this.world.treeAt; this.cursor(); this.life.folk.send = (n, a, fn) => this.cmd(n, a, fn); this.life.folk.onBite = () => this.sound.play('csobban'); this.life.folk.onMiss = () => this.ui.toast({ text: L.ui.missed, kind: 'hir' });
+    this.life = new Life(this.scene, s, this.fx, this.q); this.peers = this.net ? new Peers(this.scene, this.net, s, this.life) : null; this.together.build(this.scene); this.life.trees = () => this.world.treeAt; this.cursor(); this.life.folk.send = (n, a, fn) => this.cmd(n, a, fn); this.life.folk.onBite = () => this.sound.play('csobban'); this.life.folk.onMiss = () => this.ui.toast({ text: L.ui.missed, kind: 'hir' });
     this.post ||= new Post(this.r, this.q);
     if (!this.rig) this.rig = new Rig(this.cam, $('c'), this.hooks()); this.rig.intro = { t: 0, yaw: 0.35 }; this.rig.mode = 'szabad';
     $('jelek').innerHTML = ''; this.ui = new UI(this); this.resize(); this.rig.update(0.001, {}); this.rig.snap();
@@ -141,6 +145,7 @@ class Game {
       .on('weather', w => { if (w === 'vihar') this.cut({ x: 0, y: 1, z: 1, pitch: 0.3, dist: 30, yaw: this.rig.goal.yaw + 0.5, fov: 30 }); })
       .on('season', k => { if (this.playing) this.ui.season(k); if (k === 3 || k === 0) this.cut({ x: -0.8, y: 0.6, z: -1, pitch: 0.24, dist: 11, yaw: 0.5, fov: 30 }); })
       .on('day', () => this.save())
+      .on('room', () => this.home.changed())
       .on('fest', () => { if (s.fest) this.sound.play('vasar'); })
       .on('gift', () => { this.sound.play('vasar'); for (const k of ['sziv', 'erme']) this.fx.burst(k, 0, 1.2, 0, 26, 2); })
       .on('egg', c => { this.sound.play('tojas'); this.ui.float(L.ui.eggFound((s.fest?.n || 0) + 1, FEST.husvet.need), tileX(c % N), 0.8, tileX(c / N | 0)); })
@@ -156,9 +161,9 @@ class Game {
   showPiece(id) { this.sound.play('build'); this.ui.open(null); if (this.rig.mode !== 'szabad') this.rig.setMode('szabad'); const q = PLOT[id]; Object.assign(this.rig.goal, { x: q.side * 12, z: (q.z0 + q.z1) / 2, dist: Math.min(this.rig.far, 52), pitch: 0.62, yaw: q.side * 0.35 }); this.rig.stiff = 1.8; }
   selectPiece(id) { this.sound.play('click'); this.ui.open('darab', id); const q = PLOT[id]; if (this.rig.mode === 'szabad' && !this.sim.pieces[id].left) this.rig.focusOn((q.x0 + q.x1) / 2 + (wide() ? 1.6 : 0), (q.z0 + q.z1) / 2 + (wide() ? 0 : 4), 30); }
   // Nagyapa levele akkor jön, amikor épp nem csinálsz mást
-  post_() { const s = this.sim; if (s.chapter > (this.net ? this.net.letter : s.letter) && !this.tool && !this.ui.panel && this.rig.mode !== 'film' && !$('ablak').open) { if ((this.mail = (this.mail ?? 1) - 0.5) <= 0) { this.sound.play('letter'); this.ui.letter(s.chapter, () => this.ui.goal()); } } }
+  post_() { const s = this.sim; if (s.chapter > (this.net ? this.net.letter : s.letter) && !this.tool && !this.ui.panel && !this.home.on && !this.sim.team.race && this.rig.mode !== 'film' && !$('ablak').open) { if ((this.mail = (this.mail ?? 1) - 0.5) <= 0) { this.sound.play('letter'); this.ui.letter(s.chapter, () => this.ui.goal()); } } }
   // az újdonságok egyszer jelennek meg maguktól: kezdőnek pár nap után, másnak az első nyugodt pillanatban
-  news_() { if (this.opt.hirek >= 1 || this.sim.day < 4 || this.sim.daily || this.guide.step || this.tool || this.ui.panel || this.rig.mode === 'film' || $('ablak').open || this.sim.over) { this.calmFor = 0; return; } if ((this.calmFor = (this.calmFor || 0) + 0.5) < 3) return; this.setOpt('hirek', 1); this.ui.news(); }
+  news_() { if (this.opt.hirek >= 2 || this.sim.day < 4 || this.sim.daily || this.guide.step || this.tool || this.ui.panel || this.home.on || this.sim.team.race || this.rig.mode === 'film' || $('ablak').open || this.sim.over) { this.calmFor = 0; return; } if ((this.calmFor = (this.calmFor || 0) + 0.5) < 3) return; this.setOpt('hirek', 2); this.ui.news(); }
   broke() {
     const s = this.sim, U = L.ui;
     if (this.net) { if (s.rescued) this.ui.ask(U.overQ, U.overText(s.year, s.seasonName, s.stats.harvests), U.kozos.leave, () => this.goHome(), this.net.host ? U.kozos.mentTitle : '', () => this.lobby.backups(), true); else if (this.net.host) this.ui.ask(U.brokeQ, U.brokeText, U.accept, () => this.cmd('mentoov'), '', null, true); else this.ui.ask(U.brokeQ, U.kozos.waitHost, U.done, () => {}, ''); return; }
@@ -175,7 +180,7 @@ class Game {
   setOpt(k, v) {
     this.opt[k] = v; store.set(OPT, this.opt);
     if (k === 'zene') this.sound.music = v; if (k === 'dof') this.post.setDof(v && (!this.auto || !!STEPS[this.step].dof)); if (k === 'napszak') this.world.todMode = v;
-    if (k === 'grafika') { this.auto = v === 'auto'; const n = QUALITY[this.auto ? (touch ? 'alacsony' : 'kozepes') : v]; Object.assign(this.q, { msaa: n.msaa, pr: n.pr, mp: n.mp, sh: n.sh, cap: 60 }); if (this.auto) this.step = touch ? 1 : 0; const on = this.opt.dof; if (on !== this.q.dof) this.post.setDof(on); this.world.sun.shadow.mapSize.setScalar(n.shadow); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null; if (this.auto) this.applyStep(); else this.resize(); }
+    if (k === 'grafika') { this.auto = v === 'auto'; const n = QUALITY[this.auto ? (touch ? 'alacsony' : 'kozepes') : v]; Object.assign(this.q, { msaa: n.msaa, pr: n.pr, mp: n.mp, sh: n.sh, lod: n.lod, cap: 60 }); if (this.auto) this.step = touch ? 1 : 0; const on = this.opt.dof; if (on !== this.q.dof) this.post.setDof(on); this.world.sun.shadow.mapSize.setScalar(n.shadow); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null; if (this.auto) this.applyStep(); else this.resize(); }
   }
   toggleSound() { this.sound.start(); this.opt.hang = !this.sound.on; this.sound.setOn(this.opt.hang); store.set(OPT, this.opt); }
   setSpeed(v) { this.sound.play('click'); if (this.net) this.cmd('seb', [v]); else this.speedIs(v); }
@@ -189,11 +194,11 @@ class Game {
     else { this.setTool(null); this.ui.open(this.ui.panel?.k === k ? null : k); }
   }
   setTool(t) {
-    if (this.ghost) { this.scene.remove(this.ghost); this.ghost = null; } this.tool = t; this.tiles.count = 0; $('cimke').hidden = true; if (t) { if (this.rig.mode !== 'szabad') this.camera('szabad'); this.sel = null; this.ui.open(null); } else this.ui.open(this.ui.panel?.k || null, this.ui.panel?.o);
+    if (this.ghost) { this.scene.remove(this.ghost); this.ghost = null; } this.tool = t; this.tiles.count = 0; $('cimke').hidden = true; if (t) { if (this.rig.mode !== 'szabad' && t.kind !== 'mutat') this.camera('szabad'); this.sel = null; this.ui.open(null); } else this.ui.open(this.ui.panel?.k || null, this.ui.panel?.o);
     if (t?.kind === 'build' || (t?.kind === 'mozgat' && t.o && !t.o.tiles)) { const k = t.type || t.o.type; this.ghost = building(k === 'fa' ? 'viragos' : k); this.ghost.traverse(o => { if (o.isMesh) { o.castShadow = false; o.material = matGhostOk; } }); this.ghost.visible = false; this.scene.add(this.ghost); }
     const s = $('segito'); s.hidden = !t; if (!t) return;
-    const U = L.ui, put = t.kind === 'build' || !!t.o, text = t.kind === 'mozgat' ? (t.o ? U[touch ? 'placeTouch' : 'placeMouse'](t.o.tiles ? U.field : BUILDINGS[t.o.type].name) : U.movePick) : t.kind === 'field' ? U.fieldHelp(ft(this.sim.fieldTile)) : t.kind === 'ut' ? U.roadHelp(ft(COST.roadTile)) : t.kind === 'bont' ? U.removeHelp(ft(COST.clearTree)) : U[touch ? 'placeTouch' : 'placeMouse'](BUILDINGS[t.type].name);
-    s.innerHTML = `<span>${text}</span>${put && touch ? `<button class="gomb" id="letesz">${U.place}</button>` : ''}<button class="gomb m" id="megse">${put ? U.cancel : U.done}</button>`; $('megse').onclick = () => this.setTool(null); if ($('letesz')) $('letesz').onclick = () => this.placeGhost(); this.ui.tools(t.kind === 'field' ? 'szant' : t.kind === 'bont' ? 'bont' : 'epit');
+    const U = L.ui, put = t.kind === 'build' || !!t.o, text = t.kind === 'mutat' ? U.team.pointHelp : t.kind === 'mozgat' ? (t.o ? U[touch ? 'placeTouch' : 'placeMouse'](t.o.tiles ? U.field : BUILDINGS[t.o.type].name) : U.movePick) : t.kind === 'field' ? U.fieldHelp(ft(this.sim.fieldTile)) : t.kind === 'ut' ? U.roadHelp(ft(COST.roadTile)) : t.kind === 'bont' ? U.removeHelp(ft(COST.clearTree)) : U[touch ? 'placeTouch' : 'placeMouse'](BUILDINGS[t.type].name);
+    s.innerHTML = `<span>${text}</span>${put && touch ? `<button class="gomb" id="letesz">${U.place}</button>` : ''}<button class="gomb m" id="megse">${put || t.kind === 'mutat' ? U.cancel : U.done}</button>`; $('megse').onclick = () => this.setTool(null); if ($('letesz')) $('letesz').onclick = () => this.placeGhost(); this.ui.tools(t.kind === 'mutat' ? null : t.kind === 'field' ? 'szant' : t.kind === 'bont' ? 'bont' : 'epit');
     if (put && touch) this.moveGhost(innerWidth / 2, innerHeight / 2);
   }
   cursor() {
@@ -249,7 +254,7 @@ class Game {
     if (F.fox && !F.fox.flee && at(F.fox, 0.2, 0.45)) return { kind: 'uz' }; if (F.guest && !F.guest.away && at(F.guest, 0.35, 0.35)) return { kind: 'beszel', id: F.guest.id }; return null;
   }
   click(x, y) {
-    if (this.rig.intro || this.rig.mode === 'film' || this.photo.on) return; if (this.visit) { const pet = this.pickAnimal(x, y); if (pet) this.interact(pet); return; } const who = !this.tool && this.pickFolk(x, y); if (who) return this.interact(who); const pet = !this.tool && this.pickAnimal(x, y); if (pet) return this.interact(pet); const egg = !this.tool && this.pickEgg(x, y); if (egg) return this.interact({ kind: 'himes', c: egg }); const h = this.pick(x, y);
+    if (this.rig.intro || this.rig.mode === 'film' || this.photo.on) return; if (this.tool?.kind === 'mutat') { const p = this.ground(x, y); if (p) { this.together.send('ide', [p.x, p.z]); this.setTool(null); } return; } if (this.visit) { const pet = this.pickAnimal(x, y); if (pet) this.interact(pet); return; } const who = !this.tool && this.pickFolk(x, y); if (who) return this.interact(who); const pet = !this.tool && this.pickAnimal(x, y); if (pet) return this.interact(pet); const egg = !this.tool && this.pickEgg(x, y); if (egg) return this.interact({ kind: 'himes', c: egg }); const h = this.pick(x, y);
     if (this.tool?.kind === 'mozgat') { const o = h.f || h.b; if (o?.fixed) this.ui.toast({ text: L.ui.moveFixed, kind: 'hir' }); else if (o?.job || o?.busy) this.ui.toast({ text: L.msg.busy, kind: 'hir' }); else if (o) { this.sound.play('click'); this.setTool({ kind: 'mozgat', o, more: true }); } return; }
     if (this.tool?.kind === 'bont') { if (NATURE[h.b?.type]) this.cmd('fa', [h.b.id], r => { if (r) { this.sound.play('build'); this.fx.burst('por', tileX(h.b.i), 0.3, tileX(h.b.j), 10); } }); else if (h.f || (h.b && !h.b.fixed)) { this.setTool(null); this.select(h.f || h.b); } else if (h.b) this.ui.toast({ text: L.ui.fixedThing, kind: 'hir' }); else { const p = this.ground(x, y); if (p && ['ut', 'utalap'].includes(this.sim.cell(toTile(p.x), toTile(p.z)))) this.cmd('utbont', [toTile(p.x), toTile(p.z)], r => r && this.sound.play('build')); } return; }
     if (h.m) this.ui.card = h.m.id; if (this.rig.mode === 'seta') return; if (h.m) return this.follow(h.m); if (h.pc) return this.selectPiece(h.pc); if (h.land !== undefined && !this.sim.daily) return this.selectLand(h.land); if (NATURE[h.b?.type]) { this.sound.play('click'); this.ui.open('termeszet', h.b); } else if (h.f || h.b) this.select(h.f || h.b); else if (this.ui.panel) this.ui.open(null);
@@ -263,7 +268,7 @@ class Game {
   camera(m) { if (this.rig.intro || this.photo.on) return; this.sound.play('click'); if (m !== 'szabad' && this.tool) this.setTool(null); if (m === 'gep') { const list = this.sim.machines; if (this.rig.mode === 'gep') this.target = list[(list.indexOf(this.target) + 1) % list.length]; else this.target = list.find(q => q.state !== 'all') || list[0]; } if (m === 'seta' || m === 'film') this.ui.open(null); this.rig.setMode(m); if (m === 'gep') this.ui.toast({ text: L.ui.followHint(MACHINES[this.target.type].name), kind: 'hir' }); }
   follow(m) { if (!m) return; if (this.tool) this.setTool(null); this.ui.open(null); this.target = m; this.rig.setMode('gep'); }
   onMode(m) {
-    if (m !== 'seta' && this.life?.driving) this.getOff();
+    if (m !== 'seta' && this.life?.driving) this.getOff(); if (m !== 'seta') this.life?.unride();
     this.ui?.mode(m); document.body.classList.toggle('filmes', m === 'film'); document.body.classList.toggle('setal', m === 'seta'); $('film').hidden = m !== 'film'; $('bot').hidden = $('futas').hidden = !(m === 'seta' && touch); this.life.walking = m === 'seta'; $('muveletek').hidden = true;
     if (m === 'seta') { this.rig.goal.yaw = this.life.f.h + Math.PI; this.ui.toast({ text: touch ? L.ui.walkTouch : L.ui.walkHint, kind: 'hir' }); }
   }
@@ -283,7 +288,7 @@ class Game {
     new ResizeObserver(() => { this.sized = true; }).observe($('c'));      // telefon elforgatásakor az innerWidth még a régi lehet, a vászon mérete viszont mindig a valódi
     addEventListener('hashchange', () => { if (location.hash.startsWith('#t=') || location.hash.startsWith('#f=') || location.hash.startsWith('#l=')) location.reload(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); this.last = 0; this.sound.pause(document.hidden); }); addEventListener('pagehide', () => this.save()); for (const n of ['pointermove', 'pointerdown', 'wheel']) addEventListener(n, () => this.seen = performance.now(), { passive: true, capture: true });
     addEventListener('keydown', e => {
-      if (e.target.closest?.('input,textarea,select') || $('ablak').open || !this.playing || e.metaKey || e.ctrlKey) return; const k = e.code; if (k === 'KeyP') { this.photo.on ? this.photo.close() : this.photo.open(); return; } if (this.photo.on) { if (k === 'Escape') this.photo.close(); return; } if (this.rig.mode === 'film' && k !== 'KeyH') { this.camera('szabad'); return; }
+      if (e.target.closest?.('input,textarea,select') || $('ablak').open || this.home.on || !this.playing || e.metaKey || e.ctrlKey) return; const k = e.code; if (k === 'KeyP') { this.photo.on ? this.photo.close() : this.photo.open(); return; } if (this.photo.on) { if (k === 'Escape') this.photo.close(); return; } if (this.rig.mode === 'film' && k !== 'KeyH') { this.camera('szabad'); return; }
       if (k === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.setSpeed(this.speed ? 0 : this.lastSpeed || 1); } else if (k === 'Escape') { if (this.tool) this.setTool(null); else if (this.ui.panel) this.ui.open(null); else if (this.rig.mode !== 'szabad') this.camera('szabad'); }
       else if (k === 'KeyH') document.body.classList.toggle('rejt'); else if (k === 'KeyC' && !$('kutyus').hidden) this.callDog(); else if (['KeyF', 'KeyG', 'KeyR'].includes(k) && this.near) this.interact(this.near[['KeyF', 'KeyG', 'KeyR'].indexOf(k)]); else if (/^Digit[1-4]$/.test(k)) this.camera(MODES[+k[5] - 1]); if (k.startsWith('Arrow')) e.preventDefault();
     });
@@ -292,16 +297,16 @@ class Game {
     window.claude?.hot?.snapshot(() => ({ sim: this.sim.save(), playing: this.playing }));
   }
   // hívni csak a kutya mellől lehet; ha már jön, a gomb akkor látszik, amikor megállsz
-  byDog() { const { dog, f, driving, come } = this.life; return this.dogNear = !driving && Math.hypot(dog.x - f.x, dog.z - f.z) < (this.dogNear ? 1.9 : 1.4) && (!come || f.v < 0.15); }
+  byDog() { const { dog, f, driving, come } = this.life; return this.dogNear = !driving && !this.life.horse && Math.hypot(dog.x - f.x, dog.z - f.z) < (this.dogNear ? 1.9 : 1.4) && (!come || f.v < 0.15); }
   callDog() { const L2 = this.life; if (L2.come) L2.stay(); else L2.come = true; this.sound.play('puli'); }
   interact(n = this.near?.[0]) {
-    if (!n) return; const s = this.sim, F = this.life.folk, U = L.ui, S = k => this.sound.play(k), f = this.life.f;
+    if (!n) return; this.acted++; const s = this.sim, F = this.life.folk, U = L.ui, S = k => this.sound.play(k), f = this.life.f;
     ({
-      pet: () => { this.life.doPet(n); this.cmd('simogat', [n.b?.id ?? null]); S(n.species); }, tabla: () => this.ui.open('tabla', n.f), haz: () => this.ui.open('bank'), gepek: () => this.ui.open('gep'), beszel: () => { S('beszel'); this.ui.open('szomszed', n.id); }, uz: () => this.cmd('roka'),
+      pet: () => { this.life.doPet(n); this.cmd('simogat', [n.b?.id ?? null]); S(n.species); }, tabla: () => this.ui.open('tabla', n.f), haz: () => this.ui.open('bank'), otthon: () => this.home.open(), lovagol: () => { if (this.life.ride(n.a)) { S('lo'); Object.assign(this.rig.goal, { dist: Math.max(this.rig.goal.dist, 3.8), pitch: 0.34 }); } }, leszallo: () => this.life.unride(), gepek: () => this.ui.open('gep'), beszel: () => { S('beszel'); this.ui.open('szomszed', n.id); }, uz: () => this.cmd('roka'),
       vezet: () => this.cmd('vezet', [n.m.id], r => r && !this.net && this.getOn(n.m)), leszall: () => this.getOff(), vag: () => this.cmd('vag', [n.b.id]), etet: () => this.cmd('etet', [n.b.id], r => r && S(n.b.type)), arat: () => this.cmd('arat', [n.f.id], r => r && S('ripe')),
       tojas: () => this.cmd('tojas', [n.b.id], r => { if (r) { S('tojas'); this.ui.float(`+${L.qty(2, 'tojas')}`, n.x, 0.4, n.z); } }), kanna: () => { F.can = 10; S('csobban'); }, locsol: () => { F.water(n.f); S('locsol'); },
       himes: () => this.cmd('himestojas', [n.c]),
-      horgasz: () => { const r = F.fish(kg => { if (!(kg > 0)) return; this.ui.float(`+${L.qty(kg, 'hal')}`, f.x, 1, f.z); S('ripe'); if (s.bites <= 0) this.ui.toast({ text: U.noBite, kind: 'hir' }); }); S(r === null || r === 'be' ? 'click' : 'csobban'); },
+      horgasz: () => { const r = F.fish(kg => { if (!(kg > 0)) return; this.ui.float(`+${L.qty(kg, 'hal')}`, f.x, 1, f.z); S('ripe'); if (!F.bites) this.ui.toast({ text: U.noBite, kind: 'hir' }); }); S(r === null || r === 'be' ? 'click' : 'csobban'); },
     })[n.kind]?.();
   }
   getOn(m) { this.life.mount(m); this.sound.play('motor'); Object.assign(this.rig.goal, { dist: 4.8, pitch: 0.42 }); if (!this.drove) this.ui.toast({ text: touch ? L.ui.driveTouch : L.ui.driveHint, kind: 'hir' }); this.drove = true; }
@@ -311,17 +316,17 @@ class Game {
   seat() {
     const n = this.net, m = n.live && this.sim.machines.find(q => q.by === n.me) || null, at = this.life.driving; if (at && at !== m) { n.wheel = null; this.offSeat(); }
     if (m && this.rig.mode !== 'seta') { if (!this.leaving) { this.leaving = true; this.getOff(); } } else { this.leaving = false; if (m && at !== m) { n.wheel = null; this.getOn(m); } }
-    const f = this.life.f; n.here(f.x, f.z, f.h);
+    const f = this.life.f; n.here(f.x, f.z, f.h, this.home.on ? 2 : this.life.horse ? 1 : 0);
   }
   actionName(n, U) {
-    return { pet: () => U.pet[n.species], tabla: () => U.manageField, haz: () => U.books, gepek: () => U.openMachines, beszel: () => U.talk(L.folk[n.id].name), uz: () => U.chase, himes: () => U.marks.tojas, vezet: () => U.drive(MACHINES[n.m.type].name), leszall: () => U.getOff, vag: () => U[n.b.type === 'fa' ? 'chop' : 'mine'](n.b.hit || 0, NATURE[n.b.type].hits), etet: () => U.handFeed, arat: () => U.reapHere, tojas: () => U.pickEggs, kanna: () => U.fillCan, locsol: () => U.waterField(this.life.folk.can), horgasz: () => n.up ? U.pull : n.on ? U.waitBite : U.goFish }[n.kind]();
+    return { pet: () => U.pet[n.species], tabla: () => U.manageField, haz: () => U.books, otthon: () => U.team.enter, lovagol: () => U.team.ride, leszallo: () => U.team.unride, gepek: () => U.openMachines, beszel: () => U.talk(L.folk[n.id].name), uz: () => U.chase, himes: () => U.marks.tojas, vezet: () => U.drive(MACHINES[n.m.type].name), leszall: () => U.getOff, vag: () => U[n.b.type === 'fa' ? 'chop' : 'mine'](n.b.hit || 0, NATURE[n.b.type].hits), etet: () => U.handFeed, arat: () => U.reapHere, tojas: () => U.pickEggs, kanna: () => U.fillCan, locsol: () => U.waterField(this.life.folk.can), horgasz: () => n.up ? U.pull : n.on ? U.waitBite : U.goFish }[n.kind]();
   }
   walkInput() {
     const K = this.rig.keys, [sx, sy] = this.rig.stick, x = (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0) + sx, z = (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0) - (K.has('KeyW') || K.has('ArrowUp') ? 1 : 0) + sy; this.life.input = [x, z, this.rig.goal.yaw, this.run || K.has('ShiftLeft') || K.has('ShiftRight')];
     const drv = this.life.driving; if (drv) { const v = [clamp(x, -1, 1), clamp(-z, -1, 1)]; if (this.net) this.net.steer(...v); else this.fleet.input = v; this.life.input = null; }
     const f = this.life.f; if (this.rig.idle > 1 && f.v > (drv ? 0.12 : 0.4) && z < 0.5) { const d = Math.atan2(Math.sin(f.h + Math.PI - this.rig.goal.yaw), Math.cos(f.h + Math.PI - this.rig.goal.yaw)); this.rig.goal.yaw += d * 0.016 * (drv ? 2 : x ? 0.6 : 1.2); }
     if (touch) { $('bot').hidden = !!this.ui.panel; $('futas').hidden = !!this.ui.panel || !!drv; }      // a botkormány ne takarja a megnyitott ablakot
-    this.near = drv ? this.life.folk.driving() : this.life.nearby(); if (this.visit) this.near = this.near.filter(n => n.kind === 'pet'); const U = L.ui, box = $('muveletek'), h = this.ui.panel ? '' : this.near.map((n, i) => `<button data-n="${i}" ${i ? '' : 'id="muvelet"'}>${this.actionName(n, U)}${touch ? '' : `<kbd>${'FGR'[i]}</kbd>`}</button>`).join(''); box.hidden = !h; if (h !== this.nearH) box.innerHTML = this.nearH = h;
+    this.near = drv ? this.life.folk.driving() : this.life.nearby(); if (this.visit) this.near = this.near.filter(n => n.kind === 'pet' || n.kind === 'otthon'); const U = L.ui, box = $('muveletek'), h = this.ui.panel || this.tool?.kind === 'mutat' ? '' : this.near.map((n, i) => `<button data-n="${i}" ${i ? '' : 'id="muvelet"'}>${this.actionName(n, U)}${touch ? '' : `<kbd>${'FGR'[i]}</kbd>`}</button>`).join(''); box.hidden = !h; if (h !== this.nearH) box.innerHTML = this.nearH = h;
   }
 
   // --- képkockák ----------------------------------------------------------
@@ -336,7 +341,9 @@ class Game {
   frame(t) {
     const dt = Math.min(0.15, this.last ? (t - this.last) / 1000 : 0.016); this.last = t; if (this.net) { this.net.advance(dt); if (this.playing) this.seat(); } const s = this.sim, run = this.net ? (this.net.live && !s.over ? this.speed : 0) : this.playing && !$('ablak').open && !document.hidden ? this.speed : this.playing ? 0 : 0.6;
     let left = this.net ? 0 : dt * run; while (left > 1e-5) { const d = Math.min(0.05, left); if (this.playing && !this.visit) s.tick(this.rig.mode === 'seta' ? d * WALK_TIME : d); if (!this.visit) this.fleet.update(d); left -= d; }
-    if (this.playing && !this.visit && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = 0.5; if (!this.net) s.checkGoal(); this.post_(); this.news_(); }
+    if (!this.net && this.playing && !this.visit && run) s.raceTick(dt);
+    if (this.playing && !this.visit && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = 0.5; if (!this.net) { s.checkGoal(); const d = Math.round(Date.parse(today()) / 864e5); if (s.team.nap !== d && !s.daily) { command(s, 'ujnap', [d], true, 0); } } this.post_(); this.news_(); this.together.bar(); }
+    if (this.home.on) { if (this.sized) this.resize(); this.life.inside = true; this.home.render(dt); this.guide.tick(dt); this.ui.tick(dt); this.together.update(dt, false); this.sound.update({ wind: 0, rain: this.world.rainAmt * 0.3, engine: 0, thresh: 0, water: 0, night: this.world.night, season: s.season, herd: [], close: 0 }); return; }
     if (this.rig.mode === 'seta') this.walkInput(); else this.near = null;
     if (this.rig.mode === 'gep' && !s.machines.includes(this.target)) this.target = s.machines[0];
     this.life.night = this.world.night; this.life.update(dt, dt * run, this.cam); if (this.life.step) { this.life.step = false; const f = this.life.f; this.sound.step(U3.uSnow.value > 0.5 ? 'ho' : bridgeHeight(f.x, f.z) !== null ? 'fa' : s.grid[idx(clamp(toTile(f.x), 0, N - 1), clamp(toTile(f.z), 0, ROWS - 1))] === 'ut' ? 'ut' : 'fu'); } if (this.life.flew) { this.life.flew = false; this.sound.play('szarnyak', 0.7); } this.rig.update(dt, { machine: this.target, farmer: { x: this.life.f.x, y: this.life.f.y, z: this.life.f.z } }); this.cam.updateMatrixWorld();
@@ -350,7 +357,7 @@ class Game {
     document.body.classList.toggle('tel', U3.uSnow.value > 0.5); if (document.body.dataset.ev !== `${this.sim.season}`) document.body.dataset.ev = this.sim.season;
     this.fno = (this.fno || 0) + 1; if (this.fno % this.q.sh === 0 || this.fno < 4) this.r.shadowMap.needsUpdate = true;
     this.post.render(this.scene, this.cam);
-    this.guide.tick(dt); this.ui.tick(dt); this.ui.marks((x, y, z) => this.project(x, y, z), dt); this.peers?.update(dt, (x, y, z) => this.project(x, y, z), this.rig.mode !== 'film' && !this.photo.on); const near = s.machines.reduce((a, q) => q.state === 'all' ? a : Math.max(a, 1 / (1 + (Math.hypot(q.x - this.cam.position.x, q.z - this.cam.position.z, this.cam.position.y) / 6) ** 2)), 0); this.sound.update({ wind: this.world.cloudy, rain: this.world.rainAmt, engine: run ? near : 0, thresh: run && s.machines.some(q => q.type === 'kombajn' && q.work) ? near : 0, water: this.brook(dt), night: this.world.night, season: s.season, herd: s.buildings, close: clamp(1.3 - this.rig.goal.dist / 34, 0, 1) });
+    this.guide.tick(dt); this.ui.tick(dt); this.ui.marks((x, y, z) => this.project(x, y, z), dt); { const show = this.rig.mode !== 'film' && !this.photo.on; this.peers?.update(dt, (x, y, z) => this.project(x, y, z), show); this.together.update(dt, show); } const near = s.machines.reduce((a, q) => q.state === 'all' ? a : Math.max(a, 1 / (1 + (Math.hypot(q.x - this.cam.position.x, q.z - this.cam.position.z, this.cam.position.y) / 6) ** 2)), 0); this.sound.update({ wind: this.world.cloudy, rain: this.world.rainAmt, engine: run ? near : 0, thresh: run && s.machines.some(q => q.type === 'kombajn' && q.work) ? near : 0, water: this.brook(dt), night: this.world.night, season: s.season, herd: s.buildings, close: clamp(1.3 - this.rig.goal.dist / 34, 0, 1) });
   }
   // a patak csobogása attól függ, milyen közel járunk a vízhez
   brook(dt) { if ((this.bt = (this.bt || 0) - dt) < 0) { this.bt = 0.4; const g = this.rig.goal, w = waterField(clamp(g.x, -HALF, HALF), clamp(g.z, -HALF, SOUTH)).w; this.bw = clamp(1 - w / 6, 0, 1) * clamp(1.2 - g.dist / 26, 0, 1) * (1 - U3.uSnow.value); } return this.bw; }

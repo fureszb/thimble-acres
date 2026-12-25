@@ -6,13 +6,14 @@ import { NATURE } from './data.js';
 import { Plots } from './plots.js';
 import { T_RAW, T_SOWN, T_CUT } from './sim.js';
 import { Kit, U, mesh, patch, std, matProp, matTree, matCrop, matGrass, matGlow, depthTree, depthCrop, reseed, rnd } from './kit.js';
-import { building, treeGeo, rockGeo, cropGeo, CROP_GRID } from './models.js';
+import { building, treeGeo, farTree, rockGeo, cropGeo, CROP_GRID } from './models.js';
 
 const col = h => new THREE.Color(h);
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const WHITE = new THREE.Color('#8cc4f0');      // a vízben tükröződő ég
 const MID = (SOUTH - HALF) / 2;                // a makett közepe észak-déli irányban
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const FR = new THREE.Frustum(), BALL = new THREE.Sphere(new THREE.Vector3(), 3.4);
 const compose = (x, y, z, ry, sx, sy = sx) => M4.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, ry), S.set(sx, sy, sx)), TILT = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0.6).normalize();
 
 // évszakok hangulata
@@ -266,8 +267,8 @@ export class World {
   trees() {
     this.treeM = {};
     for (const k in treeGeo) {
-      reseed(k.length * 101); const m = new THREE.InstancedMesh(treeGeo[k](), matTree, 700);
-      m.customDepthMaterial = depthTree; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; this.treeM[k] = m; this.scene.add(m);
+      const make = geo => { reseed(k.length * 101); const m = new THREE.InstancedMesh(geo(k), matTree, 700); m.customDepthMaterial = depthTree; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; this.scene.add(m); return m; };
+      this.treeM[k] = { near: make(q => treeGeo[q]()), far: make(farTree), all: new Float32Array(700 * 16), n: 0, setMatrixAt(i, M) { M.toArray(this.all, i * 16); } };
     }
     const r = this.rocks = new THREE.InstancedMesh(rockGeo(), matProp, 260); r.castShadow = r.receiveShadow = true; r.frustumCulled = false; r.count = 0; this.scene.add(r);
     this.refreshTrees();
@@ -284,7 +285,17 @@ export class World {
       const s = (0.82 + h2 * 0.45) * (b.left ? 0.75 - 0.05 * Math.min(10, b.left) : 1); put(kind, x, z, s, h * 6.28, b); this.treeAt.push([x, z]);
       if (h2 > 0.45 && !b.left) put('bokor', x + (h - 0.5) * 0.9, z + 0.32, 0.6 + h * 0.6, h2 * 6);
     }
-    for (const k in this.treeM) { this.treeM[k].count = n[k]; this.treeM[k].instanceMatrix.needsUpdate = true; }
+    for (const k in this.treeM) this.treeM[k].n = n[k]; this.treeKey = '';
+  }
+  // csak a képen (vagy annak szélén, az árnyékuk miatt) lévő fák rajzolódnak, a távoliak egyszerűbb alakkal
+  cullTrees(cam) {
+    const e = cam.matrixWorld.elements, key = `${e[12].toFixed(2)},${e[13].toFixed(2)},${e[14].toFixed(2)},${e[8].toFixed(3)},${e[9].toFixed(3)},${cam.fov.toFixed(1)},${cam.aspect.toFixed(3)},${this.q.lod}`; if (key === this.treeKey) return; this.treeKey = key;
+    FR.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lim = (this.q.lod * 26 / cam.fov) ** 2;
+    for (const k in this.treeM) {
+      const T = this.treeM[k], a = T.all, near = T.near.instanceMatrix.array, far = T.far.instanceMatrix.array; let n = 0, f = 0;
+      for (let i = 0; i < T.n; i++) { const o = i * 16; BALL.center.set(a[o + 12], a[o + 13] + 0.7, a[o + 14]); if (!FR.intersectsSphere(BALL)) continue; const close = BALL.center.distanceToSquared(cam.position) < lim, to = close ? near : far, at = (close ? n++ : f++) * 16; for (let j = 0; j < 16; j++) to[at + j] = a[o + j]; }
+      for (const [m, c] of [[T.near, n], [T.far, f]]) { m.count = c; m.instanceMatrix.clearUpdateRanges(); if (c) { m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true; } }
+    }
   }
 
   // eladó telkek táblája, a megvett földek sarkain karók
@@ -490,8 +501,8 @@ export class World {
     // növekvő táblák ritkított frissítése
     this.fieldT -= dt; if (this.fieldT <= 0) { this.fieldT = 0.3; for (const f of this.sim.fields) if (f.stage === 'no') this.syncField(f); this.dirtySoil = true; }
     if (this.dirtySoil) { this.syncSoil(); this.dirtySoil = false; }
-    const sh = this.shaken; if (sh && sh.t > 0) { sh.t = Math.max(0, sh.t - dt); compose(sh.x, height(sh.x, sh.z), sh.z, sh.r, sh.s); M4.compose(V, Q.premultiply(TILT.setFromAxisAngle(AX, Math.sin(sh.t * 34) * sh.t * 0.16)), S); sh.m.setMatrixAt(sh.i, M4); sh.m.instanceMatrix.needsUpdate = true; }
-    if (this.dirtyTrees) { this.refreshTrees(); this.dirtyTrees = false; }
+    const sh = this.shaken; if (sh && sh.t > 0) { sh.t = Math.max(0, sh.t - dt); compose(sh.x, height(sh.x, sh.z), sh.z, sh.r, sh.s); M4.compose(V, Q.premultiply(TILT.setFromAxisAngle(AX, Math.sin(sh.t * 34) * sh.t * 0.16)), S); sh.m.setMatrixAt(sh.i, M4); if (sh.m.all) this.treeKey = ''; else sh.m.instanceMatrix.needsUpdate = true; }
+    if (this.dirtyTrees) { this.refreshTrees(); this.dirtyTrees = false; } this.cullTrees(cam);
     if (this.dirtyRoad) { this.paintRoads(); this.dirtyRoad = false; }
     if (this.dirtyGrass) { this.refreshGrass(); this.dirtyGrass = false; }
     if (this.sim.season !== 3 && simDt > 0) for (const f of this.sim.fields) if (f.irrig && f.pumpOn && f.moist < 73) for (const h of this.fv.get(f)?.heads || []) if (Math.random() < dt * 26) { const a = U.uTime.value * 2.4 + h[0], v = 0.7 + Math.random() * 0.7; fx.spawn('viz', h[0], h[1], h[2], Math.cos(a) * v, 1.5, Math.sin(a) * v); }

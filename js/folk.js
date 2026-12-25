@@ -72,14 +72,15 @@ export class Folk {
     if (Math.abs(f.x) > HALF || waterField(f.x, f.z).w < 1.5) for (const r of [1.5, 1.1, 0.8]) for (let i = 0; i < 12 && !at; i++) { const a = f.h + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5, x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r; if (plotAt(x, z) === 'to' ? ground(x, z) < WATER_Y - 0.12 : Math.abs(x) < HALF - 0.3 && z > -HALF + 0.3 && z < SOUTH - 0.3 && waterField(x, z).w < -0.22) at = [x, z]; }
     this.sh = { x: f.x, z: f.z, at }; return at;
   }
+  get bites() { const s = this.sim; return s.bites > 0 || s.raceFish(s.me ?? 1); }      // horgászversenyen nem fogy a napi kapás
   fish(caught) {
     const f = this.life.f, c = this.cast; if (!c) { const at = this.shore(f); if (!at) return null; f.h = Math.atan2(at[0] - f.x, at[1] - f.z); this.cast = { at, t: 0, bite: 1.6 + Math.random() * 3.6, up: false }; this.splash(at, 5); return 'dob'; }
     if (!c.up) { this.cast = null; return 'be'; }
-    this.splash(c.at, 14); Object.assign(c, { t: 0, bite: 1.8 + Math.random() * 3.6, up: false }); this.send('horgasz', [], kg => { if (this.sim.bites <= 0) this.cast = null; caught?.(kg); }); return 'huz';
+    this.splash(c.at, 14); Object.assign(c, { t: 0, bite: 1.8 + Math.random() * 3.6, up: false }); this.send('horgasz', [], kg => { if (!this.bites) this.cast = null; caught?.(kg); }); return 'huz';
   }
   splash([x, z], n) { for (let i = 0; i < n; i++) this.fx.spawn('viz', x, WATER_Y + 0.05, z, (Math.random() - 0.5) * 0.9, 1 + Math.random() * 0.9, (Math.random() - 0.5) * 0.9, 1.2); }
   moveLine(dt, run) {
-    const c = this.cast, f = this.life.f, on = !!c; this.rod.visible = this.bob.visible = this.line.visible = on; if (!on) return; if (!this.life.walking || f.v > 0.25 || this.life.driving) { this.cast = null; return; }
+    const c = this.cast, f = this.life.f, on = !!c; this.rod.visible = this.bob.visible = this.line.visible = on; if (!on) return; if (!this.life.walking || f.v > 0.25 || this.life.driving || this.life.horse) { this.cast = null; return; }
     c.t += dt * run; if (!c.up && c.t > c.bite) { c.up = true; c.t = 0; this.splash(c.at, 6); this.onBite?.(); } else if (c.up && c.t > 1.5) { Object.assign(c, { up: false, t: 0, bite: 1.5 + Math.random() * 3 }); this.onMiss?.(); }
     const s = Math.sin(f.h), k = Math.cos(f.h), x = f.x - k * 0.13 + s * 0.14, z = f.z + s * 0.13 + k * 0.14, y = f.y + 0.36, tip = [x + s * 0.52, y + 0.42 - (c.up ? 0.07 + Math.sin(this.t * 40) * 0.02 : 0), z + k * 0.52], by = WATER_Y + (c.up ? -0.02 + Math.sin(this.t * 26) * 0.035 : 0.03 + Math.sin(this.t * 2.4) * 0.012);
     this.rod.position.set(x, y, z); this.rod.rotation.set(c.up ? 0.12 : 0, f.h, 0, 'YXZ'); this.bob.position.set(c.at[0], by, c.at[1]); const p = this.line.geometry.attributes.position; for (let i = 0; i < 9; i++) { const t = i / 8; p.setXYZ(i, tip[0] + (c.at[0] - tip[0]) * t, tip[1] + (by + 0.07 - tip[1]) * t - (c.up ? 0 : Math.sin(t * Math.PI) * 0.1), tip[2] + (c.at[1] - tip[2]) * t); } p.needsUpdate = true;
@@ -95,7 +96,7 @@ export class Folk {
     if (this.fox && !this.fox.flee) tryIt(dist(this.fox.x, this.fox.z) * 0.1, 0.4, { kind: 'uz' });
     for (const b of s.buildings) if (b.type === 'tyuk') for (let i = 0; i < (s.nests[b.id] || 0); i++) { const [x, z] = this.nestAt(b, i); tryIt(dist(x, z) * 0.7, 0.5, { kind: 'tojas', b, x, z }); }
     const well = s.buildings.find(b => b.type === 'gemes'), wet = this.shore(f); if (this.can < HAND.can && ((well && dist(well.i - HALF + 0.5, well.j - HALF + 0.5) < 1.3) || (wet && s.season !== 3))) tryIt(0.75, 1, { kind: 'kanna' });
-    if (wet && s.season !== 3 && s.bites > 0) tryIt(0.6, 1, { kind: 'horgasz' });
+    if (wet && s.season !== 3 && this.bites) tryIt(0.6, 1, { kind: 'horgasz' });
     const q = this.can > 0 && this.fieldNear(); if (q && q.stage === 'no' && q.moist < 88) tryIt(0.5, 1, { kind: 'locsol', f: q });
   }
   driving() {                              // vezetés közbeni teendők
@@ -109,6 +110,6 @@ export class Folk {
     for (const b of s.buildings) if (b.type === 'tyuk') for (let i = 0; i < (s.nests[b.id] || 0) && n < 60; i++) { const [x, z] = this.nestAt(b, i); this.nests.setMatrixAt(n++, M.makeRotationY(i * 1.7).setPosition(x, 0.03, z)); }
     this.nests.count = n; this.nests.instanceMatrix.needsUpdate = true;
     this.moveGuest(dt * run, clamp(simDt / dt * 0.6, 1, 2.5)); this.moveFox(dt, run); this.moveLine(dt, run); this.flags.visible = !!s.fair || s.fest?.id === 'aratobal';
-    this.pour = Math.max(0, this.pour - dt); this.canMesh.visible = this.life.walking && (this.can > 0 || this.pour > 0); if (this.canMesh.visible && this.pour > 0) { u.la.rotation.x = -1.25; this.canMesh.rotation.x = 0.7; } else this.canMesh.rotation.x = this.pour ? 0.7 : -u.la.rotation.x;
+    this.pour = Math.max(0, this.pour - dt); this.canMesh.visible = this.life.walking && !this.life.horse && (this.can > 0 || this.pour > 0); if (this.canMesh.visible && this.pour > 0) { u.la.rotation.x = -1.25; this.canMesh.rotation.x = 0.7; } else this.canMesh.rotation.x = this.pour ? 0.7 : -u.la.rotation.x;
   }
 }

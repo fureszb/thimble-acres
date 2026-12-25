@@ -3,6 +3,7 @@
 import { N, ROWS, PLOTS, LAND, mix } from './map.js';
 import { CROPS, GOODS, BUILDINGS, FIXED, MACHINES, PIECES, PIECE_START, GOALS, DIFF, WEATHER, FOLK, FIELD_MAX, WORK, FEST } from './data.js';
 import { LANGS } from './i18n.js';
+import { TRADES, PETS, FURN, FURN_MAX, RACES, WALLS, FLOORS, newTeam } from './team.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = (v, a, b, d = 0) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d, int = (v, a, b, d = 0) => Math.round(num(v, a, b, d));
 const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, arr = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
@@ -12,6 +13,15 @@ const STAGES = ['ures', 'vetes', 'no', 'erett', 'aratas', 'tarlo'], JOBS = ['sow
 
 // a tanya neve: csak ártalmatlan betűk, legfeljebb 24
 export const cleanName = v => typeof v === 'string' ? v.replace(/[^\p{L}\p{N} .,'’!?&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+
+// a játékosok lapja, a feladatok és a berendezés
+const KINDS = ['arat', 'vet', 'termes', 'elad', 'locsol', 'horgasz', 'hajt', 'rendel', 'simogat', 'etet', 'tojas', 'favag', 'kofejt'];
+function team(v) {
+  v = obj(v); const cnt = q => int(q, 0, 1e7), task = q => { q = obj(q); return KINDS.includes(q.k) && (q.k !== 'termes' || own(CROPS, q.c)) ? { k: q.k, ...(q.k === 'termes' ? { c: q.c } : {}), n: int(q.n, 1, 1e7, 1), q: num(q.q, 0, 1e7), by: pick(q.by, number, n => num(n, 0, 1e7)), pay: int(q.pay, 0, 1e6), done: q.done === true } : null; };
+  return { ...newTeam(), nap: cnt(v.nap), het: cnt(v.het), day: arr(v.day, 3).map(task).filter(Boolean), week: task(v.week), wall: int(v.wall, 0, WALLS - 1), floor: int(v.floor, 0, FLOORS - 1), races: cnt(v.races), prize: pick(v.prize, k => own(RACES, k), cnt), best: pick(v.best, k => own(RACES, k), q => ({ who: cnt(obj(q).who), v: num(q?.v, 0, 1e5) })),
+    p: pick(v.p, number, q => { q = obj(q); const pets = arr(q.pets, 9).filter(k => own(PETS, k)); return { tr: own(TRADES, q.tr) ? q.tr : null, trd: cnt(q.trd), xp: pick(q.xp, k => own(TRADES, k), n => num(n, 0, 1e7)), t: cnt(q.t), w: cnt(q.w), v: cnt(q.v), kupa: cnt(q.kupa), fest: pick(q.fest, k => own(FEST, k), () => 1), pets, pet: pets.includes(q.pet) ? q.pet : null, at: cnt(q.at) }; }),
+    room: arr(v.room, FURN_MAX).filter(q => own(FURN, obj(q).k)).map(q => ({ id: cnt(q.id), k: q.k, i: int(q.i, 0, 20), j: int(q.j, 0, 20), r: int(q.r, 0, 3) })) };
+}
 
 // ismeretlen forrásból jövő mentés: csak az ismert mezők, csak ismert értékekkel maradnak meg
 export function clean(o) {
@@ -31,6 +41,7 @@ export function clean(o) {
   set('fest', v => v && own(FEST, v.id) ? { id: v.id, left: int(v.left, 0, 9), n: int(v.n, 0, 1e9), done: v.done === true, ...(FEST[v.id].eggs ? { eggs: [...new Set(arr(v.eggs, FEST[v.id].eggs).map(cell))] } : {}) } : null); set('gifts', v => pick(v, k => own(BUILDINGS, k) && BUILDINGS[k].gift, n => int(n, 0, 99)));
   set('visit', v => v && own(FOLK, v.who) ? { who: v.who, left: int(v.left, 0, 99) } : null); set('fox', v => v ? { b: int(v.b, 0, 1e7), left: int(v.left, 0, 99) } : null);
   set('fair', v => v ? { left: int(v.left, 0, 9), rank: v.rank ? int(v.rank, 1, 4) : null, ...(v.table ? { table: arr(v.table, 4).map(q => ({ who: int(obj(q).who, -1, 2), p: int(q?.p, 0, 999) })) } : {}) } : null);
+  set('team', team);
   set('roads', v => [...new Set(arr(v, N * ROWS).map(cell))]); set('roadJobs', v => arr(v, N * ROWS).map(cell));
   r.fields = arr(o.fields, 120).map(f => {
     f = obj(f); const i = int(f.i, 0, N - 1), j = int(f.j, 0, ROWS - 1), w = int(f.w, 1, Math.min(FIELD_MAX, N - i), 1), d = int(f.d, 1, Math.min(FIELD_MAX, ROWS - j), 1), crop = own(CROPS, f.crop) ? f.crop : null, q = {};
@@ -45,7 +56,7 @@ export function clean(o) {
 // --- link: tömörítés és kibontás -------------------------------------------
 const pump = async (bytes, T, max = 4e5) => { const s = new Blob([bytes]).stream().pipeThrough(T).getReader(), out = []; let n = 0; for (;;) { const { done, value } = await s.read(); if (done) break; n += value.length; if (n > max) throw new Error('túl nagy'); out.push(value); } const r = new Uint8Array(n); let p = 0; for (const c of out) { r.set(c, p); p += c.length; } return r; };
 export async function pack(save) {
-  const o = structuredClone(save); for (const k in o.prices) o.prices[k] = { f: Math.round(o.prices[k].f * 100) / 100, hist: [], s: 0 }; for (const k of ['ledger', 'lastLedger']) o[k] = {}; o.orders = [];
+  const o = structuredClone(save); for (const k in o.prices) o.prices[k] = { f: Math.round(o.prices[k].f * 100) / 100, hist: [], s: 0 }; for (const k of ['ledger', 'lastLedger']) o[k] = {}; o.orders = []; if (o.team) o.team = { room: o.team.room, wall: o.team.wall, floor: o.team.floor };      // a vendég csak a berendezést látja
   for (const f of o.fields) for (const k in f) if (typeof f[k] === 'number') f[k] = Math.round(f[k] * 100) / 100;
   const z = await pump(new TextEncoder().encode(JSON.stringify(o)), new CompressionStream('deflate-raw')); let s = ''; for (const b of z) s += String.fromCharCode(b); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }

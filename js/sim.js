@@ -5,9 +5,10 @@ import {
   DAY_SEC, SEASON_DAYS, CROPS, GOODS, BULK, BUILDINGS, MACHINES, COST, GROUND, RUN, BREAK, ROAD_PACE, FIELD_MIN, FIELD_MAX,
   BASE_STORAGE, LOAN, CRAFTS, PIECES, PIECE_START, UPGRADE, CHAPTERS, MANURE, SOIL, SAT, DIFF, WEATHER, WEATHER_ODDS, EVAP, GOALS, FIXED, LEVEL, HURRY, REPAIR_SHED, NATURE, WINTER, MATERIAL, BUY, HERD, CUB, MOOD, LANDS, PARTS, FOLK, FRIEND, HAND, FAIR, RAINY, WORK, FEST, WEEKLY, ORDER,
 } from './data.js';
+import { teamwork, newTeam, tradeLevel, PERK } from './team.js';
 
 // a szomszédok, a vadak és a vásár állapota
-const VILLAGE = () => ({ nests: {}, scare: {}, bites: HAND.bites, folk: {}, visit: null, nextVisit: 4, fox: null, nextFox: 14, fair: null, hands: [], fest: null, gifts: {} });
+const VILLAGE = () => ({ nests: {}, scare: {}, bites: HAND.bites, folk: {}, visit: null, nextVisit: 4, fox: null, nextFox: 14, fair: null, hands: [], fest: null, gifts: {}, team: newTeam() });
 export const T_RAW = 0, T_SOWN = 1, T_CUT = 2;   // csempeállapotok egy táblán belül
 
 const KEYS = Object.keys(PARTS), parts = n => Object.fromEntries(KEYS.map(k => [k, n]));
@@ -343,7 +344,7 @@ export class Sim {
   basePrice(k) { return GOODS[k].price * this.prices[k].f * this.k.price * (this.fair ? FAIR.price : 1) * this.festive(k); }
   festive(k) { const F = this.fest && FEST[this.fest.id]; return F?.goods?.includes(k) ? F.price : 1; }
   price(k) { return Math.round(this.basePrice(k) * this.glut(k)); }
-  quote(k, q) { const D = GOODS[k].depth, s = D + (this.prices[k].s || 0); return { total: Math.round(this.basePrice(k) * D * Math.log((s + q) / s)), drop: 1 - s / (s + q) }; }
+  quote(k, q) { const D = GOODS[k].depth, s = D + (this.prices[k].s || 0); return { total: Math.round(this.basePrice(k) * D * Math.log((s + q) / s) * (1 + PERK.sell * this.perk('keresk'))), drop: 1 - s / (s + q) }; }
   sell(k, q) {
     q = Math.min(q, this.stock[k] || 0);
     if (q <= 0) return 0;
@@ -352,7 +353,7 @@ export class Sim {
     this.prices[k].s = (this.prices[k].s || 0) + q;
     this.prices[k].hist[this.prices[k].hist.length - 1] = this.price(k);
     this.stats.sales += total; if (this.festive(k) > 1) this.festDo(total);
-    this.earn(total, 'Eladás');
+    this.earn(total, 'Eladás'); this.credit('elad', total);
     this.emit('sale', { good: k, qty: q, total });
     return total;
   }
@@ -391,15 +392,16 @@ export class Sim {
       this.emit('orders');
     }
   }
+  orderPay(o) { return Math.round(o.pay * (1 + PERK.order * this.perk('keresk')) / 10) * 10; }
   fulfil(id) {
     const o = this.orders.find(x => x.id === id);
     if (!o || (this.stock[o.good] || 0) < o.qty) return false;
     this.stock[o.good] = Math.round((this.stock[o.good] - o.qty) * 10) / 10;
-    this.orders.splice(this.orders.indexOf(o), 1);
-    this.stats.orders++; this.stats.sales += o.pay;
+    this.orders.splice(this.orders.indexOf(o), 1); const pay = this.orderPay(o);
+    this.stats.orders++; this.stats.sales += pay;
     this.reputation = Math.min(5, this.reputation + 0.25);
-    this.earn(o.pay, 'Megrendelés');
-    this.emit('sale', { good: o.good, qty: o.qty, total: o.pay, order: true });
+    this.earn(pay, 'Megrendelés'); this.credit('rendel'); this.credit('elad', pay);
+    this.emit('sale', { good: o.good, qty: o.qty, total: pay, order: true });
     this.emit('orders');
     return true;
   }
@@ -492,7 +494,7 @@ export class Sim {
   harvestAll() { let n = 0; for (const f of this.fields) if (f.stage === 'erett' && this.orderHarvest(f)) n++; return n; }
   queue(f, kind) {
     if (f.job) return;
-    f.job = kind;
+    f.job = kind; if (this.who) f.who = this.who; else delete f.who;
     if (kind === 'harvest') { f.stage = 'aratas'; f.reaped = 0; }
     this.emit('field', f);
   }
@@ -504,9 +506,9 @@ export class Sim {
 
   // a gép átment egy csempén; false = várnia kell (tele a magtár)
   workTile(f, t, hand, m) {                // hand: a gazda maga vezeti a gépet
-    const tool = m ? PARTS.eszkoz.yield[m.parts.eszkoz - 1] : 0, cab = hand && m ? PARTS.fulke.hand[m.parts.fulke - 1] : 0;
+    const by = hand ? m?.by : f.who, crew = this.team.p[by]; const tool = m ? PARTS.eszkoz.yield[m.parts.eszkoz - 1] : 0, cab = hand && m ? PARTS.fulke.hand[m.parts.fulke - 1] + (crew?.tr === 'gepesz' ? PERK.hand * tradeLevel(crew.xp.gepesz) : 0) : 0;
     if (f.job === 'sow') {
-      if (hand && f.tiles[t] === T_RAW) { f.byHand = (f.byHand || 0) + 1; this.hand('hajt'); }
+      if (f.tiles[t] === T_RAW) this.credit('vet', 1, by); if (hand && f.tiles[t] === T_RAW) { f.byHand = (f.byHand || 0) + 1; this.hand('hajt', by); }
       f.tiles[t] = T_SOWN; f.plow = Math.round((tool + cab) * 100) / 100;
     } else {
       if (f.tiles[t] !== T_SOWN) return true;
@@ -516,7 +518,7 @@ export class Sim {
         return false;
       }
       f.full = false;
-      if (hand) this.hand('hajt'); this.addStock(f.crop, q); f.reaped += q; if (this.fest?.id === 'aratobal') this.festDo(1);
+      if (hand) this.hand('hajt', by); this.addStock(f.crop, q); f.reaped += q; this.credit('arat', 1, by); this.credit('termes', q, by, f.crop); if (this.fest?.id === 'aratobal') this.festDo(1, by);
       f.tiles[t] = T_CUT;
     }
     this.emit('tile', { f, t });
@@ -536,7 +538,7 @@ export class Sim {
       if (c.regrow && f.cuts < c.cuts) { f.stage = 'no'; f.growth = c.regrow; f.health = Math.max(70, f.health); f.tiles.fill(T_SOWN); }
       else { f.stage = 'tarlo'; f.lastCrop = f.crop; }
     }
-    f.job = null; f.busy = false; delete f.hold; delete f.man;
+    f.job = null; f.busy = false; delete f.hold; delete f.man; delete f.who;
     this.emit('field', f);
   }
   bees(cx, cz, r) { return this.buildings.some(b => b.type === 'mehes' && !b.left && Math.hypot(b.i + 1 - cx, b.j + 0.5 - cz) <= BUILDINGS.mehes.range + (b.lvl || 1) - 1 + r); }
@@ -625,7 +627,7 @@ export class Sim {
     b.mood = Math.round(clamp(b.mood + (MOOD.rest - b.mood) * 0.12 - cold, 5, 100)); if (b.cub) b.cub--;
     if (this.rnd() < H.born && b.mood >= MOOD.breed && b.n < this.room(b) && this.season !== 3 && !this.scare[b.id]) { b.n++; b.cub = CUB; this.stats.born++; this.emit('herd', b); this.toast(L.msg.born[b.type], 'jo', b); }
   }
-  feedHerd(b, worker) { if (!b.n || b.left || b.fed) return false; b.fed = true; this.feed(this.feedOf(b) / 2); b.mood = Math.min(100, b.mood + MOOD.feed); if (!worker) { this.hand('etet'); this.emit('fed', b); } return true; }
+  feedHerd(b, worker) { if (!b.n || b.left || b.fed) return false; b.fed = true; this.feed(this.feedOf(b) / 2); b.mood = Math.min(100, b.mood + Math.round(MOOD.feed * (worker ? 1 : 1 + PERK.mood * this.perk('allat')))); if (!worker) { this.hand('etet'); this.emit('fed', b); } return true; }
   // lovagoltatás: a jókedvű lovakra többen ülnek fel, rossz időben alig jön valaki; több lóra nem jut ugyanannyival több vendég
   rideOf(b) { const n = this.herdK(b); return Math.round(BUILDINGS[b.type].ride * BUILDINGS[b.type].count * (n + Math.sqrt(n)) / 2 * this.k.price * (['eso', 'vihar', 'ho', 'jeg'].includes(this.weather) ? RAINY : 1)); }
 
@@ -665,8 +667,8 @@ export class Sim {
       if (t >= 0) { h.at = t; if (!this.workTile(f, t)) { h.t = 1; return; } } if (!f.tiles.includes(T_SOWN)) { this.jobDone(f); this.letGo(h); return; }
     }
   }
-  herdPrice(b, buy) { return Math.round(HERD[b.type].price * this.k.price * (buy ? 1.5 : 1) / 100) * 100; }
-  buyAnimal(b) { if (b.left || !b.n || b.n >= this.room(b) || !this.afford(this.herdPrice(b, true))) return false; this.spend(this.herdPrice(b, true), 'Állatok'); b.n++; this.emit('herd', b); return true; }
+  herdPrice(b, buy) { return Math.round(HERD[b.type].price * this.k.price * (buy ? 1.5 * (1 - PERK.herd * this.perk('allat')) : 1) / 100) * 100; }
+  buyAnimal(b) { if (b.left || !b.n || b.n >= this.room(b) || !this.afford(this.herdPrice(b, true))) return false; this.spend(this.herdPrice(b, true), 'Állatok'); b.n++; this.credit('allat'); this.emit('herd', b); return true; }
   sellAnimal(b) { if (b.left || !(b.n > 2)) return 0; const p = this.herdPrice(b); this.earn(p, 'Állatok'); b.n--; b.cub = 0; this.emit('herd', b); return p; }
 
   // --- utak ---------------------------------------------------------------
@@ -710,23 +712,23 @@ export class Sim {
     const [a, b] = BREAK.cost; m.broken = Math.round(MACHINES[m.type].cost * (a + this.rnd() * (b - a)) * this.k.cost / 100) * 100; m.fix = 0; m.wear = Math.max(m.wear, 45);
     this.toast(L.msg.broke(MACHINES[m.type].name), 'baj', m); this.emit('broken', m);
   }
-  repairCost(m, fast) { return Math.round(m.broken * (fast ? BREAK.fast : 1) * (this.friend('pista') ? 0.6 : 1) / 100) * 100; }
+  repairCost(m, fast) { return Math.round(m.broken * (fast ? BREAK.fast : 1) * (this.friend('pista') ? 0.6 : 1) * (1 - PERK.fix * this.perk('gepesz')) / 100) * 100; }
   repair(m, fast) {                        // hitelre is megcsinálják, különben a gép örökre ott maradna
     if (!m.broken || m.fix) return false;
-    this.spend(this.repairCost(m, fast), 'Javítás'); m.fix = fast ? 1 : BREAK.days; this.emit('machine', m); return true;
+    this.spend(this.repairCost(m, fast), 'Javítás'); this.credit('javit'); m.fix = fast ? 1 : BREAK.days; this.emit('machine', m); return true;
   }
-  serviceCost(m) { return Math.round(MACHINES[m.type].service * this.k.cost / 100) * 100; }
+  serviceCost(m) { return Math.round(MACHINES[m.type].service * this.k.cost * (1 - PERK.fix * this.perk('gepesz')) / 100) * 100; }
   service(m) {
     const c = this.serviceCost(m); if (m.broken || m.fix || m.state !== 'all' || !this.afford(c)) return false;
-    this.spend(c, 'Javítás'); m.fix = 0.5; this.emit('machine', m); return true;
+    this.spend(c, 'Javítás'); this.credit('szerviz'); m.fix = 0.5; this.emit('machine', m); return true;
   }
 
   get partCap() { return Math.min(UPGRADE.top, this.level('gepszin') + 1); }      // a gépszín szintje szabja meg, meddig fejleszthetők az alkatrészek
-  upgradeCost(m, k) { return m.parts[k] >= UPGRADE.top ? 0 : Math.round(MACHINES[m.type].cost * UPGRADE.cost[m.parts[k] - 1] * (this.season === 3 ? WINTER.parts : 1) / 500) * 500; }
+  upgradeCost(m, k) { return m.parts[k] >= UPGRADE.top ? 0 : Math.round(MACHINES[m.type].cost * UPGRADE.cost[m.parts[k] - 1] * (this.season === 3 ? WINTER.parts : 1) * (1 - PERK.fix * this.perk('gepesz')) / 500) * 500; }
   upgradeDays(m, k) { return Math.round(UPGRADE.days[m.parts[k] - 1] / (1 + (this.level('gepszin') - 1) * REPAIR_SHED) * 10) / 10; }
   upgrade(m, k) {
     const c = this.upgradeCost(m, k); if (!c || m.broken || m.fix || m.state !== 'all') return false; if (m.parts[k] >= this.partCap) { this.toast(L.msg.shedFirst(m.parts[k]), 'baj'); return false; }
-    if (!this.afford(c)) return false; m.fix = this.upgradeDays(m, k); m.up = k; this.spend(c, 'Beruházás'); this.emit('machine', m); return true;
+    if (!this.afford(c)) return false; m.fix = this.upgradeDays(m, k); m.up = k; this.spend(c, 'Beruházás'); this.credit('fejleszt'); this.emit('machine', m); return true;
   }
 
   buildingAt(i, j) { const c = this.cell(i, j); return c && c.type ? c : null; }
@@ -744,13 +746,13 @@ export class Sim {
     this.machines.push(m); this.emit('machineNew', m);
     return m;
   }
-  pet(b) { if (b) { if ('mood' in b) b.mood = Math.min(100, b.mood + MOOD.pet); } else this.dogHappy = 3; this.stats.pets++; this.hand('simogat'); }
+  pet(b) { if (b) { if ('mood' in b) b.mood = Math.min(100, b.mood + Math.round(MOOD.pet * (1 + PERK.mood * this.perk('allat')))); } else this.dogHappy = 3; this.stats.pets++; this.hand('simogat'); }
 
   // --- kézi munka séta közben -------------------------------------------------
-  hand(k) { this.stats.hand[k] = (this.stats.hand[k] || 0) + 1; for (const id in this.folk) { const q = this.folk[id], a = this.ask(id); if (q.on && a?.act === k && this.stats.hand[k] - q.base === a.n) this.toast(L.msg.askReady(L.folk[id].name), 'jo'); } }
-  collectEgg(b) { if (!(this.nests[b.id] > 0)) return 0; this.nests[b.id]--; const got = this.addStock('tojas', HAND.egg); this.hand('tojas'); return got; }
+  hand(k, who = this.who) { this.credit(k, 1, who); this.stats.hand[k] = (this.stats.hand[k] || 0) + 1; for (const id in this.folk) { const q = this.folk[id], a = this.ask(id); if (q.on && a?.act === k && this.stats.hand[k] - q.base === a.n) this.toast(L.msg.askReady(L.folk[id].name), 'jo'); } }
+  collectEgg(b) { if (!(this.nests[b.id] > 0)) return 0; this.nests[b.id]--; const got = this.addStock('tojas', HAND.egg + (this.perk('allat') >= 3 ? 1 : 0)); this.hand('tojas'); return got; }
   water(f) { f.moist = Math.min(92, f.moist + HAND.water / (f.w * f.d)); this.hand('locsol'); this.emit('field', f); }
-  hook() { if (this.bites <= 0) return 0; this.bites--; this.hand('horgasz'); return this.make('hal', Math.round((0.3 + this.rnd() * 0.5) * 10) / 10); }
+  hook() { if (this.raceFish(this.who)) { const q = Math.round((0.3 + this.rnd() * 1.4) * 10) / 10; this.team.race.l[this.who] = Math.round((this.team.race.l[this.who] + q) * 10) / 10; return q; } if (this.bites <= 0) return 0; this.bites--; this.hand('horgasz'); return this.make('hal', Math.round((0.3 + this.rnd() * 0.5) * 10) / 10); }
 
   // --- falu: tojás a fészekben, róka, szomszédok, vásár -----------------------
   village() {
@@ -774,8 +776,8 @@ export class Sim {
     if (F.eggs) { const l = this.fest.eggs = []; for (let t = 0; t < 600 && l.length < F.eggs; t++) { const i = 2 + Math.floor(this.rnd() * (N - 4)), j = 7 + Math.floor(this.rnd() * (N - 9)), c = idx(i, j); if (this.isFree(i, j) && !l.includes(c)) l.push(c); } }
     this.emit('fest'); this.toast(L.msg.fest[id], 'jo');
   }
-  festDo(n) {                              // haladás az ajándékért
-    const q = this.fest, F = FEST[q.id]; q.n = Math.round(q.n + n); if (q.done || q.n < F.need) return; q.done = true;
+  festDo(n, who = this.who) {              // haladás az ajándékért; aki segített, annak ünnepi ruha is jár
+    const q = this.fest, F = FEST[q.id]; q.n = Math.round(q.n + n); if (who) (q.by ||= {})[who] = 1; if (q.done && who) this.person(who).fest[q.id] = 1; if (q.done || q.n < F.need) return; q.done = true; for (const id in q.by) this.person(id).fest[q.id] = 1;
     this.gifts[F.gift] = (this.gifts[F.gift] || 0) + 1; this.stats.gifts++; this.earn(F.reward, 'Jutalom'); this.toast(L.msg.gift(BUILDINGS[F.gift].name), 'jo'); this.emit('gift', F.gift);
   }
   findEgg(c) { const l = this.fest?.eggs, i = l ? l.indexOf(c) : -1; if (i < 0) return false; l.splice(i, 1); this.emit('egg', c); this.festDo(1); return true; }
@@ -783,7 +785,7 @@ export class Sim {
   // --- más farmok: ezeket csak a közös farmok szervere futtatja ----------------
   toMarket(k, q) { if ((this.stock[k] || 0) < q) return false; this.stock[k] = Math.round((this.stock[k] - q) * 10) / 10; return true; }
   fromMarket(k, q, cost) { if (this.money < cost || Math.floor((this.capacity - this.used) / (BULK[k] || 1) * 10) / 10 < q) return false; if (cost) this.spend(cost, 'Farmok között'); this.addStock(k, q); return true; }
-  prize(rank) { const n = WEEKLY[rank - 1]; if (!n) return false; this.earn(n, 'Jutalom'); this.gifts.kupa = (this.gifts.kupa || 0) + 1; this.stats.gifts++; this.toast(L.msg.weekly(rank, L.ft(n)), 'jo'); this.emit('gift', 'kupa'); return true; }
+  prize(rank) { const n = WEEKLY[rank - 1]; if (!n) return false; this.earn(n, 'Jutalom'); this.gifts.kupa = (this.gifts.kupa || 0) + 1; for (const p of Object.values(this.team.p)) if (this.team.nap - p.at < 8) p.kupa++; this.stats.gifts++; this.toast(L.msg.weekly(rank, L.ft(n)), 'jo'); this.emit('gift', 'kupa'); return true; }
 
   foxArrives() { this.foxDone(this.rnd() < (this.dogHappy > 0 ? 0.85 : 0.5)); }      // ha senki sem kergeti el, a puli megpróbálja
   foxDone(saved, mine) {                   // mine: a gazda maga kergette el
@@ -829,3 +831,5 @@ export class Sim {
     return g;
   }
 }
+
+Object.assign(Sim.prototype, teamwork);

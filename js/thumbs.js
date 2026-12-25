@@ -33,7 +33,8 @@ const plots = {
   to: g => { const k = new Kit(); reseed(3); k.box(2.4, 0.16, 1.7, '#7fae48', 0, 0, 0); k.cyl(0.95, 0.95, 0.02, '#c3b48a', 0, 0.155, 0, { seg: 30, s: [1.08, 1, 0.76] }); k.cyl(0.88, 0.88, 0.02, '#4d9fae', 0, 0.165, 0, { seg: 30, s: [1.08, 1, 0.76] }); k.box(0.3, 0.1, 0.7, '#2b4a9b', 0.15, 0.17, 0, { r: [0, 0.7, 0] }); k.box(0.2, 0.05, 0.56, '#a9835a', 0.15, 0.24, 0, { r: [0, 0.7, 0] }); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28 + rnd() * 0.2, x = Math.cos(a) * 1.0, z = Math.sin(a) * 0.72; if (i % 5 < 3) { k.rod([x, 0.16, z], [x + 0.03, 0.5 + rnd() * 0.2, z], 0.012, '#7d9a4a', { seg: 4 }); k.rod([x + 0.03, 0.5, z], [x + 0.03, 0.66, z], 0.022, '#6e4a2c', { seg: 5 }); } else k.blob(0.07, '#b0a797', x, 0.18, z, { det: 1 }); } g.add(mesh(k.build())); },
 };
 
-export async function makeThumbs(r, tick) {
+// list: csak ezekről a modellekről készüljön kép (azonosító → modellt adó függvény)
+export async function makeThumbs(r, tick, list) {
   const S = 192, out = {}, T = THREE.HalfFloatType, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1.5, 0.1, 60);
   const sun = new THREE.DirectionalLight('#fff0da', 3); sun.position.set(3, 5, 4); sc.add(sun, new THREE.HemisphereLight('#eef4ff', '#c9ae8c', 1.7));
   const W = Math.round(S * 1.5), a = new THREE.WebGLRenderTarget(W, S, { type: T, samples: 4 }), b = new THREE.WebGLRenderTarget(W, S);
@@ -51,7 +52,7 @@ export async function makeThumbs(r, tick) {
     g.setAttribute('aState', new THREE.InstancedBufferAttribute(st, 3)); const sp = 1 / CROP_GRID[id]; for (let i = 0; i < n * n; i++) m.setMatrixAt(i, M.makeRotationY(i * 2.1).setPosition((i % n - (n - 1) / 2) * sp, 0, ((i / n | 0) - (n - 1) / 2) * sp));
     const k = new Kit(); k.box(n * sp + 0.12, 0.08, n * sp + 0.12, '#6b4a31', 0, -0.08, 0); grp.add(m, mesh(k.build())); return grp;
   };
-  const jobs = [];
+  const jobs = []; if (list) { for (const id in list) shot(id, list[id](), 0.55, 0.4, 0.9); quad.geometry.dispose(); quad.material.dispose(); r.setClearColor(old, oa); a.dispose(); b.dispose(); return out; }
   for (const id in CROPS) jobs.push(() => shot(id, crop(id), 0.5, 0.36, id === 'tok' || id === 'krumpli' ? 0.95 : 0.9));
   for (const id in goods) jobs.push(() => { reseed(5); const k = new Kit(); goods[id](k); shot(id, mesh(k.build()), 0.35, 0.4); });
   for (const id in BUILDINGS) jobs.push(() => { if (id === 'fa') { reseed(400); shot(id, new THREE.Mesh(treeGeo.akac(), matTree), 0.5, 0.2); } else shot('b_' + id, building(id), 0.55, 0.42, 0.86); });

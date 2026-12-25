@@ -408,6 +408,38 @@ export const animalGeo = {
   }),
 };
 
+// háziállatok, amik a gazdájukkal járnak
+export const petGeo = {
+  macska: () => beast((k, p) => {
+    const h = { head: [0.17, 0.1, 1] }, a = '#e08a3c', d = '#b8652a', w = '#fff4e2';
+    k.ball(0.07, a, 0, 0.135, 0, p(0, { s: [0.85, 0.9, 1.65], seg: 12, seg2: 9 })); for (const z of [-0.05, 0, 0.05]) k.box(0.1, 0.03, 0.014, d, 0, 0.175, z, p(0, { bev: 0.006 })); k.ball(0.06, a, 0, 0.215, 0.13, p(0, { ...h, seg: 12, seg2: 9 })); k.ball(0.028, w, 0, 0.198, 0.18, p(0, { ...h, s: [1.2, 0.8, 0.7], seg: 8, seg2: 6 })); k.ball(0.008, '#d9707c', 0, 0.212, 0.2, p(0, { ...h, seg: 6, seg2: 4 }));
+    for (const s of [-1, 1]) { k.add(new THREE.ConeGeometry(0.022, 0.05, 4), a, p(0, { ...h, p: [s * 0.035, 0.275, 0.125] })); k.ball(0.0095, '#24361f', s * 0.024, 0.228, 0.182, p(0, { ...h, seg: 6, seg2: 4 })); for (const z of [0.075, -0.075]) k.box(0.028, 0.1, 0.03, z > 0 ? w : a, s * 0.036, 0, z, p(0, { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.1, 1], bev: 0.008 })); }
+    k.rod([0, 0.16, -0.1], [0, 0.27, -0.17], 0.016, a, p(0)); k.rod([0, 0.265, -0.168], [0.01, 0.33, -0.14], 0.016, d, p(0, { r2: 0.011 }));
+  }),
+  nyuszi: () => beast((k, p) => {
+    const h = { head: [0.13, 0.07, 1] }, a = '#cfc4b4', w = '#ffffff';
+    k.ball(0.072, a, 0, 0.085, -0.02, p(0, { s: [0.9, 0.98, 1.25], seg: 12, seg2: 9 })); k.ball(0.05, a, 0, 0.155, 0.075, p(0, { ...h, seg: 12, seg2: 9 })); k.ball(0.028, w, 0, 0.09, -0.115, p(0, { seg: 8, seg2: 6 })); k.ball(0.007, '#d9707c', 0, 0.152, 0.126, p(0, { ...h, seg: 6, seg2: 4 }));
+    for (const s of [-1, 1]) { k.ball(0.02, a, s * 0.022, 0.245, 0.055, p(0, { ...h, s: [0.7, 2.6, 0.45], r: [-0.12, 0, s * -0.12], seg: 8, seg2: 7 })); k.ball(0.013, '#f3b3bd', s * 0.022, 0.245, 0.063, p(0, { ...h, s: [0.6, 2.5, 0.4], r: [-0.12, 0, s * -0.12], seg: 7, seg2: 6 })); k.ball(0.009, '#241a18', s * 0.032, 0.168, 0.112, p(0, { ...h, seg: 6, seg2: 4 })); k.box(0.028, 0.026, 0.07, a, s * 0.042, 0, -0.03, p(0, { leg: [0, 0.05, 0.7], bev: 0.01 })); k.box(0.022, 0.045, 0.026, w, s * 0.026, 0, 0.06, p(0, { leg: [PI, 0.05, 0.7], bev: 0.008 })); }
+  }),
+  kacsa: () => beast((k, p) => {
+    const h = { head: [0.17, 0.06, 1] }, a = '#fdf6df', y = '#f0952a';
+    k.ball(0.08, a, 0, 0.115, 0, p(0, { s: [0.88, 0.82, 1.35], seg: 12, seg2: 9 })); k.add(new THREE.ConeGeometry(0.04, 0.09, 6), a, p(0, { p: [0, 0.16, -0.115], r: [-0.95, 0, 0] })); k.rod([0, 0.13, 0.07], [0, 0.23, 0.09], 0.028, a, p(0, { ...h, r2: 0.022, seg: 8 })); k.ball(0.042, a, 0, 0.245, 0.095, p(0, { ...h, seg: 10, seg2: 8 })); k.box(0.042, 0.014, 0.06, y, 0, 0.23, 0.145, p(0, { ...h, bev: 0.005 })); k.cyl(0.031, 0.031, 0.014, '#3f7fc0', 0, 0.175, 0.081, p(0, { ...h, r: [0.2, 0, 0], seg: 10 }));
+    for (const s of [-1, 1]) { k.ball(0.008, '#1d1a18', s * 0.03, 0.257, 0.12, p(0, { ...h, seg: 6, seg2: 4 })); k.ball(0.055, '#f1e6c6', s * 0.06, 0.125, -0.01, p(0, { s: [0.35, 0.7, 1.3], seg: 9, seg2: 7 })); k.rod([s * 0.03, 0.06, 0], [s * 0.03, 0.01, 0.005], 0.008, y, p(0, { leg: [s > 0 ? 0 : PI, 0.07, 0.8] })); k.box(0.036, 0.01, 0.05, y, s * 0.03, 0, 0.015, p(0, { leg: [s > 0 ? 0 : PI, 0.07, 0.8] })); }
+  }),
+  malac: () => beast((k, p) => {
+    const h = { head: [0.13, 0.1, 1] }, a = '#f4b9ac', d = '#e2968a';
+    k.ball(0.09, a, 0, 0.13, 0, p(0, { s: [0.88, 0.86, 1.35], seg: 14, seg2: 10 })); k.ball(0.07, a, 0, 0.16, 0.12, p(0, { ...h, seg: 12, seg2: 9 })); k.cyl(0.027, 0.029, 0.035, d, 0, 0.138, 0.185, p(0, { ...h, r: [PI / 2, 0, 0], seg: 10 })); k.cyl(0.063, 0.063, 0.016, '#d3382b', 0, 0.142, 0.072, p(0, { r: [PI / 2, 0, 0], seg: 14 }));
+    for (const s of [-1, 1]) { k.box(0.04, 0.045, 0.012, d, s * 0.043, 0.2, 0.13, p(0, { ...h, r: [0.6, 0, s * -0.35], bev: 0.005 })); k.ball(0.0085, '#241a18', s * 0.03, 0.182, 0.178, p(0, { ...h, seg: 6, seg2: 4 })); for (const z of [0.065, -0.07]) k.box(0.034, 0.07, 0.036, a, s * 0.043, 0, z, p(0, { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.08, 1], bev: 0.01 })); }
+    k.rod([0, 0.17, -0.11], [0.02, 0.19, -0.14], 0.007, d, p(0)); k.rod([0.02, 0.19, -0.14], [0, 0.2, -0.155], 0.007, d, p(0));
+  }),
+  kiskutya: () => beast((k, p) => {
+    const h = { head: [0.17, 0.08, 1] }, a = '#f0dcb8', d = '#8a5a34';
+    k.ball(0.07, a, 0, 0.13, 0, p(0, { s: [0.9, 0.92, 1.45], seg: 12, seg2: 9 })); k.ball(0.055, d, 0.012, 0.15, -0.03, p(0, { s: [1.05, 0.9, 1], seg: 10, seg2: 7 })); k.ball(0.066, a, 0, 0.215, 0.105, p(0, { ...h, seg: 12, seg2: 9 })); k.ball(0.032, '#fff7ea', 0, 0.195, 0.162, p(0, { ...h, s: [1.05, 0.8, 1], seg: 9, seg2: 7 })); k.ball(0.012, '#1d1a18', 0, 0.208, 0.192, p(0, { ...h, seg: 7, seg2: 5 })); k.box(0.02, 0.006, 0.026, '#ef6a7a', 0, 0.17, 0.175, p(0, { ...h, r: [0.5, 0, 0] })); k.cyl(0.052, 0.052, 0.016, '#2b4a9b', 0, 0.165, 0.07, p(0, { r: [1.1, 0, 0], seg: 12 }));
+    for (const s of [-1, 1]) { k.ball(0.028, d, s * 0.062, 0.215, 0.095, p(0, { ...h, s: [0.45, 1.45, 0.85], r: [0, 0, s * 0.25], seg: 8, seg2: 6 })); k.ball(0.0095, '#1d1a18', s * 0.026, 0.232, 0.16, p(0, { ...h, seg: 6, seg2: 4 })); for (const z of [0.065, -0.065]) k.box(0.032, 0.085, 0.034, z > 0 ? '#fff7ea' : a, s * 0.038, 0, z, p(0, { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.09, 1], bev: 0.01 })); }
+    k.rod([0, 0.16, -0.09], [0, 0.23, -0.14], 0.014, d, p(0, { r2: 0.008 }));
+  }),
+};
+
 export function farmer(ruha = C.kek) {
   const g = new THREE.Group(), mk = fn => { const k = new Kit(); fn(k); return mesh(k.build()); };
   const body = mk(k => { k.box(0.2, 0.2, 0.13, ruha, 0, 0.24, 0, { bev: 0.04 }); k.box(0.21, 0.13, 0.135, '#f2ede2', 0, 0.38, 0, { bev: 0.04 }); for (const s of [-1, 1]) k.box(0.03, 0.15, 0.145, ruha, s * 0.055, 0.37, 0); });
@@ -441,7 +473,8 @@ export function person(id, bust) {
 
 // --- fák ------------------------------------------------------------------
 const treeKit = fn => { const k = new Kit(); fn(k, (leaf, piv, o = {}) => ({ ...o, x: { aLeaf: leaf, aPiv: piv || [0, 0, 0] } })); return k.geo(); };
-const crown = (k, p, list) => { for (const [x, y, z, r] of list) k.blob(r, '#ffffff', x, y, z, p(1, [x, y - r * 0.5, z], { det: 2, rough: 0.3, grad: [y - r, y + r, 0.62, 1.18], vary: 0.06 })); };
+let rough = false;      // távoli fákhoz negyedannyi háromszög
+const crown = (k, p, list) => { for (const [x, y, z, r] of list) k.blob(r, '#ffffff', x, y, z, p(1, [x, y - r * 0.5, z], { det: rough ? 1 : 2, rough: 0.3, grad: [y - r, y + r, 0.62, 1.18], vary: 0.06 })); };
 export const treeGeo = {
   akac: () => treeKit((k, p) => {
     k.rod([0, -0.1, 0], [0.02, 0.62, 0], 0.055, '#7a5a40', p(0, null, { r2: 0.035 }));
@@ -457,7 +490,7 @@ export const treeGeo = {
     k.rod([0, -0.1, 0], [0.03, 0.4, 0], 0.045, '#6b4d38', p(0, null, { r2: 0.035 }));
     for (const [x, y, z] of [[0.2, 0.68, 0.05], [-0.2, 0.66, 0.05], [0, 0.72, -0.18], [0.02, 0.8, 0.05]]) k.rod([0.03, 0.38, 0], [x, y, z], 0.022, '#6b4d38', p(0, null, { r2: 0.008, seg: 5 }));
     crown(k, p, [[0, 0.76, 0, 0.26], [0.2, 0.64, 0.06, 0.19], [-0.2, 0.64, 0.06, 0.2], [0, 0.66, -0.2, 0.18]]);
-    for (let i = 0; i < 46; i++) { const a = rnd() * PI * 2, e = rnd() * 1.3 - 0.25, r = 0.31 + rnd() * 0.05, x = Math.cos(a) * Math.cos(e) * r * 1.12, z = Math.sin(a) * Math.cos(e) * r, y = 0.71 + Math.sin(e) * r * 0.95; k.ball(0.032, i % 4 ? '#ffe9f1' : '#ffc3d8', x, y, z, p(2, [x, y, z], { seg: 5, seg2: 4 })); }
+    for (let i = 0; i < 46; i++) { const a = rnd() * PI * 2, e = rnd() * 1.3 - 0.25, r = 0.31 + rnd() * 0.05, x = Math.cos(a) * Math.cos(e) * r * 1.12, z = Math.sin(a) * Math.cos(e) * r, y = 0.71 + Math.sin(e) * r * 0.95; k.ball(0.032, i % 4 ? '#ffe9f1' : '#ffc3d8', x, y, z, p(2, [x, y, z], rough ? { seg: 3, seg2: 2 } : { seg: 5, seg2: 4 })); }
   }),
   fenyo: () => treeKit((k, p) => {
     k.rod([0, -0.1, 0], [0, 0.35, 0], 0.05, '#6b4d38', p(0));
@@ -465,6 +498,8 @@ export const treeGeo = {
   }),
   bokor: () => treeKit((k, p) => { k.rod([0, -0.05, 0], [0, 0.15, 0], 0.03, '#6b4d38', p(0)); crown(k, p, [[0, 0.17, 0, 0.2], [0.16, 0.12, 0.05, 0.14], [-0.14, 0.12, 0.08, 0.15]]); }),
 };
+
+export const farTree = k => { rough = true; const g = treeGeo[k](); rough = false; return g; };
 
 // szőlőtőke karóval és drótra kötött hajtásokkal; a sor iránya z
 export const vineGeo = () => treeKit((k, p) => {

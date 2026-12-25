@@ -1,6 +1,6 @@
 // Egy közös farm saját szálon: a térkép modulszintű állapot, ezért egy szálon csak egy tanya futhat.
 import { parentPort as port, workerData as W } from 'node:worker_threads';
-const [{ Sim }, { Fleet }, { run, note }, { dump, revive, step, digest, RATE }] = await Promise.all(['sim', 'fleet', 'commands', 'sync'].map(f => import(new URL(`${f}.js`, W.js))));
+const [{ Sim }, { Fleet }, { run, note }, { dump, revive, step, digest, RATE }, { wearable }] = await Promise.all(['sim', 'fleet', 'commands', 'sync', 'looks'].map(f => import(new URL(`${f}.js`, W.js))));
 
 let sim, fleet, n = W.n || 0, speed = W.speed ?? 1, queue = [], active = false, next = 0;
 if (W.dump) ({ sim, fleet } = revive(W.dump)); else { sim = new Sim(null, W.opt); fleet = new Fleet(sim); }
@@ -12,6 +12,7 @@ const state = () => ({ n, speed, dump: dump(sim) });
 
 port.on('message', m => {
   if (m.t === 'cmd') { if (queue.length < 400) queue.push(m.c); }
+  else if (m.t === 'ruha') port.postMessage({ t: 'ruha', id: m.id, v: wearable(m.v, sim.team.p[m.who]) });
   else if (m.t === 'active') { if (m.on && !active) next = performance.now(); active = m.on; }
   else if (m.t === 'snap') port.postMessage({ t: 'snap', to: m.to, ...state() });
   else if (m.t === 'dump') port.postMessage({ t: 'dump', name: sim.name, day: sim.day, sales: sim.stats.sales, ...state() });

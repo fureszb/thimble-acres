@@ -3,9 +3,10 @@
 import { N, ROWS, inMap, PLOTS } from './map.js';
 import { BUILDINGS, CROPS, GOODS, MACHINES, PIECES, FOLK, FIELD_MAX, NATURE, MATERIAL, PARTS, WORK } from './data.js';
 import { cleanName } from './share.js';
+import { FURN, FLOORS, WALLS, RACES } from './team.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, tile = (i, j) => int(i, 0, N - 1) && int(j, 0, ROWS - 1) && inMap(i, j);
-const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany']), field = (s, id) => s.fields.find(f => f.id === id), any = (s, id) => s.buildings.find(b => b.id === id), herd = (s, id) => s.buildings.find(b => b.id === id && b.n && !b.left), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id), hand = (s, id) => s.hands.find(h => h.id === id);
+const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany', 'mesterseg', 'kedvenc', 'verseny', 'versenyki', 'rajt', 'keve']), field = (s, id) => s.fields.find(f => f.id === id), any = (s, id) => s.buildings.find(b => b.id === id), herd = (s, id) => s.buildings.find(b => b.id === id && b.n && !b.left), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id), hand = (s, id) => s.hands.find(h => h.id === id);
 const on = (o, fn) => o ? fn(o) : null, ready = (s, id) => s.pieces[id] && !s.pieces[id].left ? s.pieces[id] : null;
 
 export const COMMANDS = {
@@ -75,6 +76,20 @@ export const COMMANDS = {
   vezet: (s, who, id) => on(machine(s, id), m => s.fleet.take(m, who)),
   leszall: (s, who) => s.fleet.leave(who),
   kormany: (s, who, turn, gas) => on(num(turn) && num(gas) && s.machines.find(m => m.by === who), m => { m.input = [turn, gas]; return true; }),
+  // mesterség, kedvenc, versenyek: ezeknél is a játékos az első paraméter
+  mesterseg: (s, who, k) => s.chooseTrade(who, k),
+  kedvenc: (s, who, k) => s.choosePet(who, k),
+  verseny: (s, who, k) => own(RACES, k) ? s.joinRace(who, k) : null,
+  versenyki: (s, who) => s.leaveRace(who),
+  rajt: (s, who) => s.startRace(who),
+  keve: (s, who, c) => s.pickSheaf(who, c),
+  // a ház berendezése
+  butor: (s, k, i, j, r) => own(FURN, k) && int(i, 0, 20) && int(j, 0, 20) && int(r, 0, 3) ? s.furnish(k, i, j, r) : null,
+  butormozgat: (s, id, i, j, r) => int(i, 0, 20) && int(j, 0, 20) && int(r, 0, 3) ? s.shift(id, i, j, r) : null,
+  butorelad: (s, id) => s.unfurnish(id),
+  szoba: (s, wall, floor) => int(wall, 0, WALLS - 1) && int(floor, 0, FLOORS - 1) ? s.paint(wall, floor) : null,
+  // új nap a naptár szerint: a szerver, egyjátékos módban maga a játék adja ki
+  ujnap: (s, day) => int(day, 1, 1e6) ? s.newTasks(day) : null,
   // más farmokkal: csak a szerver adhatja ki
   piacra: (s, k, q) => s.toMarket(k, q),
   piacvesz: (s, k, q, cost) => s.fromMarket(k, q, cost),
@@ -87,11 +102,11 @@ export const COMMANDS = {
 };
 // a közös farmon ezeket csak a farm gazdája teheti: egy félrekattintás ne vigye el mások munkáját
 export const HOST = new Set(['szunt', 'bont', 'utbont', 'felvesz', 'nev', 'mentoov']);
-export const SERVER = new Set(['piacra', 'piacvesz', 'piacvissza', 'piacpenz', 'dij']);
+export const SERVER = new Set(['piacra', 'piacvesz', 'piacvissza', 'piacpenz', 'dij', 'ujnap']);
 
 export function run(s, name, a, host = true, who = 1) {
   if (!own(COMMANDS, name) || !Array.isArray(a) || a.length > 5 || (HOST.has(name) && !host) || (SERVER.has(name) && who !== 0) || (s.over && !['mentoov', 'leszall'].includes(name))) return null;
-  return (WHO.has(name) ? COMMANDS[name](s, who, ...a) : COMMANDS[name](s, ...a)) || null;
+  s.who = who; try { return (WHO.has(name) ? COMMANDS[name](s, who, ...a) : COMMANDS[name](s, ...a)) || null; } finally { delete s.who; }      // amíg a parancs fut, tudni, kié az érdem
 }
 
 // mi kerüljön az eseménynaplóba: [mit, kivel vagy mivel, összeg]
@@ -100,6 +115,6 @@ export function note(s, name, a, r) {
   if (!r) return null;
   if (name === 'aratmind') return [name, null, r]; if (name === 'felfogad') return [name, a[0]]; if (name === 'munka') return [name, a[1]]; if (['piacra', 'piacvesz', 'piacvissza', 'piacpenz'].includes(name)) return [name, a[0], a[1]];
   if (name === 'vet') return [name, a[1]]; if (name === 'arat') return [name, field(s, a[0])?.crop]; if (name === 'elad') return [name, a[0], r]; if (name === 'tabla') return [name, null, a[2] * a[3]];
-  if (['epit', 'gepvesz', 'darabvesz', 'segit'].includes(name)) return [name, a[0]]; if (['szint', 'siet', 'allatvesz', 'allatelad'].includes(name)) return [name, any(s, a[0])?.type]; if (name === 'vesz') return [name, a[0], r]; if (name === 'fejleszt' || name === 'vezet') return [name, machine(s, a[0])?.type]; if (name === 'nevezes') return [name, null, r];
+  if (['epit', 'gepvesz', 'darabvesz', 'segit', 'butor', 'mesterseg', 'verseny'].includes(name) || (name === 'kedvenc' && a[0])) return [name, a[0]]; if (['szint', 'siet', 'allatvesz', 'allatelad'].includes(name)) return [name, any(s, a[0])?.type]; if (name === 'vesz') return [name, a[0], r]; if (name === 'fejleszt' || name === 'vezet') return [name, machine(s, a[0])?.type]; if (name === 'nevezes') return [name, null, r];
   return PLAIN.has(name) ? [name] : null;
 }

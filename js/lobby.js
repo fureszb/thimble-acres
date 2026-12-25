@@ -17,7 +17,7 @@ const load = () => { let o; try { o = JSON.parse(localStorage.getItem(KEY)); } c
 export const tidy = v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), kept = c => load().farms[c]?.ticket, invited = () => location.hash.startsWith('#f=') ? tidy(location.hash.slice(3)) : '';
 
 const HOUSES = { ...BUILDINGS, ...FIXED };
-const JOBS = () => Object.fromEntries(Object.entries(L.ui.jobs).map(([k, [name]]) => [k, { name }]));
+const names = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { name: Array.isArray(v) ? v[0] : v }])), JOBS = () => names(L.ui.jobs);
 export class Lobby {
   constructor(g) {
     this.g = g; this.mode = null; $('egy').onclick = () => { this.mode = 'egy'; g.title(); $(g.hasSave ? 'folytat' : 'ujjatek').focus(); }; $('vissza').onclick = () => { this.mode = null; g.nap = null; g.title(); $('egy').focus(); };
@@ -56,11 +56,11 @@ export class Lobby {
       },
     });
     d.onclose = () => { if (!d.open) net.close(); };      // az előző ablak bezárása késve is megérkezhet
-    $('nem').onclick = () => d.close(); d.showModal(); net.join({ r: RULES, ...hello, ...(cleanLook(load().fig) ? { fig: load().fig } : {}) });
+    $('nem').onclick = () => d.close(); d.showModal(); net.fresh = !!hello.kod && !hello.jegy; net.join({ r: RULES, ...hello, ...(cleanLook(load().fig) ? { fig: load().fig } : {}) });
   }
   // a saját figura: a szerver jegyzi meg, és mindenkinek kiküldi
   dress() { const g = this.g, n = g.net, s = g.sim; if (!n?.sim || n.sim !== s || !s.mine || !n.mine || !g.life) return; const { fig } = look(n.me, n.mine.fig); if (fig.join() !== s.mine.fig.join()) { s.mine.fig = fig; g.life.dress(fig); } }
-  figure() { const n = this.g.net; wardrobe(look(n.me, n.mine?.fig).fig, v => { if (!this.allowed('figura')) return; keep({ ...load(), fig: v }); n.extra({ t: 'fig', v }); }); }
+  figure() { const n = this.g.net; wardrobe(look(n.me, n.mine?.fig).fig, v => { if (!this.allowed('figura')) return; keep({ ...load(), fig: v }); n.extra({ t: 'fig', v }); }, null, this.g.sim.team.p[n.me]); }
   secret() {
     const d = $('ablak'), K = L.ui.kozos; d.innerHTML = `<div class="fej"><h2>${K.password}</h2></div><form class="test" id="jform"><p>${K.passwordWhy}</p><input type="text" autocomplete="username" value="${esc(load().nick)}" hidden><label for="ujjelszo">${K.passwordNew}<input id="ujjelszo" type="password" minlength="6" maxlength="64" required autocomplete="new-password"></label><div class="ket"><button type="button" class="gomb m" id="nem">${L.ui.cancel}</button><button class="gomb">${K.save}</button></div></form>`;
     $('nem').onclick = () => d.close(); $('jform').onsubmit = e => { e.preventDefault(); this.g.net.send({ t: 'jelszo', v: $('ujjelszo').value }); d.close(); }; d.onclose = null; d.showModal(); $('ujjelszo').focus();
@@ -71,7 +71,7 @@ export class Lobby {
   // visszatérés vendégségből: ha ez az eszköz már tagja a farmnak, kérdés nélkül belép
   resume(code) { const jegy = kept(code), nev = load().nick; if (jegy && nev) this.connect({ nev, kod: code, jegy }); else this.open(code); }
   // mit csinált valaki: a napló egy sora
-  said([k, x, v]) { const K = L.ui.kozos, T = { vet: CROPS, arat: CROPS, elad: GOODS, epit: BUILDINGS, gepvesz: MACHINES, fejleszt: MACHINES, vezet: MACHINES, darabvesz: PIECES, vesz: GOODS, szint: HOUSES, siet: HOUSES, allatvesz: HOUSES, allatelad: HOUSES, felfogad: JOBS(), munka: JOBS() }[k], f = K.did[k]; const name = k === 'segit' ? L.folk[x]?.name : T && Object.hasOwn(T, x) ? T[x].name : ''; return typeof f === 'function' ? f(name || '', k === 'elad' ? ft(v) : k.startsWith('piac') && Object.hasOwn(GOODS, x) ? L.qty(v, x) : v) : f || ''; }
+  said([k, x, v]) { const K = L.ui.kozos, T = { vet: CROPS, arat: CROPS, elad: GOODS, epit: BUILDINGS, gepvesz: MACHINES, fejleszt: MACHINES, vezet: MACHINES, darabvesz: PIECES, vesz: GOODS, szint: HOUSES, siet: HOUSES, allatvesz: HOUSES, allatelad: HOUSES, felfogad: JOBS(), munka: JOBS(), butor: names(L.ui.team.furn), kedvenc: names(L.ui.team.pets), mesterseg: names(L.ui.team.trades), verseny: names(L.ui.team.races) }[k], f = K.did[k]; const name = k === 'segit' ? L.folk[x]?.name : T && Object.hasOwn(T, x) ? T[x].name : ''; return typeof f === 'function' ? f(name || '', k === 'elad' ? ft(v) : k.startsWith('piac') && Object.hasOwn(GOODS, x) ? L.qty(v, x) : v) : f || ''; }
   allowed(name) { const n = this.g.net, K = L.ui.kozos; if (!n.live) this.g.ui.toast({ text: K.waiting, kind: 'baj' }); else if (HOST.has(name) && !n.host) this.g.ui.toast({ text: K.hostOnly, kind: 'baj' }); else return true; return false; }
   panel() {
     const n = this.g.net, K = L.ui.kozos; if (!n) return null;
@@ -83,7 +83,7 @@ export class Lobby {
 
   // válasz egy nem parancs jellegű kérésre
   got(m) {
-    const g = this.g, n = g.net, K = L.ui.kozos, say = (text, kind) => g.ui.toast({ text, kind }), d = $('ablak'); if (!n) return;
+    const g = this.g, n = g.net, K = L.ui.kozos, say = (text, kind) => g.ui.toast({ text, kind }), d = $('ablak'); if (!n) return; if (m.t === 'jel') return g.together.got(m);
     if (m.t === 'falu') { const { hiba, t, ...v } = m; if (v.rang) this.falu = { ...v, at: Date.now() }; if (hiba) say(K.faluErr[hiba] || K.faluErr.szerver, 'baj'); else if (this.sent) this.form = null; this.sent = false; }
     else if (m.t === 'ert') { if (m.kulcs) { this.key?.(m.kulcs); this.key = null; } else if (m.hiba) say(K.ertFail, 'baj'); else { if (m.be && !n.ert) say(K.ertDone, 'jo'); n.ert = m.be; } }
     else if (m.t === 'mentesek') { if (m.l) this.saves?.(m.l); else say(K.mentFail, 'baj'); }

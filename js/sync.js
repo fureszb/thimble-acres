@@ -2,9 +2,10 @@
 import { Sim } from './sim.js';
 import { Fleet, Track } from './fleet.js';
 import { setMap, baseGrid, idx } from './map.js';
+import { newTeam } from './team.js';
 
 export const RATE = 20, STEP = 1 / RATE;     // képkocka másodpercenként; a sebesség a képkockánkénti lépések száma
-const SKIP = new Set(['handlers', 'flat', 'grid', 'fields', 'buildings', 'machines', 'roads', 'mine', 'shared']);
+const SKIP = new Set(['handlers', 'flat', 'grid', 'fields', 'buildings', 'machines', 'roads', 'mine', 'shared', 'who', 'me']);
 
 // a játékmentéssel ellentétben a félbehagyott munka és a mozgó gépek helye is benne van, kerekítés nélkül
 export function dump(s) {
@@ -24,7 +25,7 @@ export function revive(d) {
   for (const k of d.roads) s.grid[k] = 'ut'; for (const k of s.roadJobs) s.grid[k] = 'utalap';
   for (const b of s.buildings) for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) s.grid[idx(b.i + x, b.j + y)] = b;
   for (const f of s.fields) s.markField(f);
-  s.machines = d.machines.map(m => machine(m, s.fields)); const late = !d.raw.hands; if (late) s.extend(); if (old) s.modernize(); return { sim: s, fleet: new Fleet(s) };
+  s.machines = d.machines.map(m => machine(m, s.fields)); const late = !d.raw.hands; if (late) s.extend(); s.team ||= newTeam(); if (old) s.modernize(); return { sim: s, fleet: new Fleet(s) };
 }
 
 // ha a táblák, épületek, utak és gépek ugyanazok, elég a számokat helyben átírni; különben hamis, és újra kell építeni a jelenetet
@@ -40,10 +41,10 @@ export function patch(s, d) {
 }
 
 // egy képkocka: a szerver és minden játékos ugyanezt futtatja
-export function step(s, fleet, speed, n) { for (let i = 0; i < speed; i++) { s.tick(STEP); fleet.update(STEP); } if (speed && n % 10 === 0) s.checkGoal(); }
+export function step(s, fleet, speed, n) { for (let i = 0; i < speed; i++) { s.tick(STEP); fleet.update(STEP); } if (speed) s.raceTick(STEP); if (speed && n % 10 === 0) s.checkGoal(); }
 
 // ellenőrző szám: ha két gépen eltér, a játékos friss pillanatképet kér
 export function digest(s) {
-  const r = v => Math.round((v || 0) * 1e3), t = [s.seed, s.day, r(s.time), Math.round(s.money), s.loan, s.nextId, s.done.length, s.roads.size, s.roadJobs.length, Object.entries(s.stock).map(([k, v]) => k + r(v)), s.orders.map(o => o.id), s.machines.map(m => [m.id, m.state, m.by || 0, r(m.x), r(m.z), Math.round(m.wear || 0), !!m.broken, Object.values(m.parts).join(''), m.up || '', r(m.tank)]), s.hands.map(h => [h.id, h.job, h.f, r(h.t)]), s.fest ? [s.fest.id, s.fest.n, s.fest.left] : '', s.fields.map(f => [f.id, f.stage, f.job, !!f.hold, r(f.growth), Math.round(f.moist), f.tiles.join('')]), s.lands, s.buildings.length, s.buildings.map(b => b.lvl || b.n || b.up || b.left ? [b.id, b.lvl || 1, b.mood || 0, b.n || 0, r(b.up), r(b.left)] : '')].join('|');
+  const r = v => Math.round((v || 0) * 1e3), t = [s.seed, s.day, r(s.time), Math.round(s.money), s.loan, s.nextId, s.done.length, s.roads.size, s.roadJobs.length, Object.entries(s.stock).map(([k, v]) => k + r(v)), s.orders.map(o => o.id), s.machines.map(m => [m.id, m.state, m.by || 0, r(m.x), r(m.z), Math.round(m.wear || 0), !!m.broken, Object.values(m.parts).join(''), m.up || '', r(m.tank)]), s.hands.map(h => [h.id, h.job, h.f, r(h.t)]), s.fest ? [s.fest.id, s.fest.n, s.fest.left] : '', s.fields.map(f => [f.id, f.stage, f.job, !!f.hold, r(f.growth), Math.round(f.moist), f.tiles.join('')]), s.lands, s.buildings.length, s.buildings.map(b => b.lvl || b.n || b.up || b.left ? [b.id, b.lvl || 1, b.mood || 0, b.n || 0, r(b.up), r(b.left)] : ''), JSON.stringify(s.team)].join('|');
   let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0;
 }

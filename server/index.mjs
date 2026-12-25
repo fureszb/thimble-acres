@@ -16,7 +16,7 @@ import { Village } from './falu.mjs';
 const E = process.env, DEV = process.argv.includes('dev') || !!E.KOZOS_STATIKUS, PORT = +(E.KOZOS_PORT || 8130), DATA = resolve(E.KOZOS_ADAT || 'adat'), APP = resolve(E.KOZOS_APP || join(import.meta.dirname, '..')), JS = pathToFileURL(join(APP, 'js') + sep).href;
 const MAX = { farms: 2000, rooms: 25, online: 8, members: 40, log: 40 }, IDLE = +(E.KOZOS_VAR || 60000), SAVE = 30000;
 const RULES_FILE = join(APP, 'js', 'rules.js'), rulesNow = () => readFileSync(RULES_FILE, 'utf8').match(/RULES = '(\w+)'/)[1], RULES = rulesNow();
-const { cleanName } = await import(new URL('share.js', JS)), { LAND } = await import(new URL('map.js', JS)), { DIFF, GOODS } = await import(new URL('data.js', JS)), { LANGS } = await import(new URL('i18n.js', JS)), { cleanLook } = await import(new URL('looks.js', JS)), { COMMANDS, HOST, SERVER } = await import(new URL('commands.js', JS));
+const { cleanName } = await import(new URL('share.js', JS)), { LAND } = await import(new URL('map.js', JS)), { DIFF, GOODS } = await import(new URL('data.js', JS)), { LANGS } = await import(new URL('i18n.js', JS)), { cleanLook, wearable } = await import(new URL('looks.js', JS)), { COMMANDS, HOST, SERVER } = await import(new URL('commands.js', JS));
 mkdirSync(DATA, { recursive: true });
 
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', isCode = c => typeof c === 'string' && c.length === 6 && [...c].every(x => ABC.includes(x)), file = c => join(DATA, c + '.json');
@@ -47,11 +47,16 @@ class Room {
       for (const [who, day, ...q] of m.log) { this.log.push([this.members.find(p => p.id === who)?.name || '', day, ...q]); if (this.log.length > MAX.log) this.log.shift(); }
       for (const e of m.ev) this.tellAway('farm', e);
     } else if (m.t === 'valasz') { const f = this.asks.get(m.id); this.asks.delete(m.id); f?.(m.r); }
-    else if (m.t === 'vissza') { this.dirty = true; for (const c of this.conns) { c.live = false; this.snap(c); } this.back?.(m.ok); } else if (m.t === 'snap') { const c = this.waiting.get(m.to); this.waiting.delete(m.to); if (c && this.conns.has(c)) { c.live = true; this.moved = true; send(c, { t: 'snap', n: m.n, v: m.speed, d: m.dump, ...(c.hello || {}) }); c.hello = null; } }
+    else if (m.t === 'ruha') { const f = this.asks.get(m.id); this.asks.delete(m.id); f?.(m.v); }
+    else if (m.t === 'vissza') { this.dirty = true; this.today = 0; this.calendar(); for (const c of this.conns) { c.live = false; this.snap(c); } this.back?.(m.ok); } else if (m.t === 'snap') { const c = this.waiting.get(m.to); this.waiting.delete(m.to); if (c && this.conns.has(c)) { c.live = true; this.moved = true; send(c, { t: 'snap', n: m.n, v: m.speed, d: m.dump, ...(c.hello || {}) }); c.hello = null; } }
     else if (m.t === 'dump') { this.name = m.name; falu.score(this, m); for (const f of this.dumps.splice(0)) f(m); }
   }
   // a szerver saját parancsa (piac, díj): ugyanúgy a képkockákkal megy ki, mint a játékosoké; azt adja vissza, sikerült-e
   ask(name, a) { if (this.dead) return Promise.resolve(false); const id = this.askId = (this.askId || 0) + 1; return new Promise(ok => { this.asks.set(id, ok); this.worker.postMessage({ t: 'cmd', c: [0, id, name, a, 1] }); }); }
+  // új nap a naptárban: új közös feladatok, de csak ha épp játszik valaki
+  calendar() { const d = Math.round(Date.parse(dayOf()) / 864e5); if (d === this.today || !this.awake) return; this.today = d; this.ask('ujnap', [d]); }
+  // amit a játékos még nem érdemelt ki, azt a farm állapota alapján levesszük róla
+  wear(v, who) { if (this.dead) return Promise.resolve(null); const id = this.askId = (this.askId || 0) + 1; return new Promise(ok => { this.asks.set(id, ok); this.worker.postMessage({ t: 'ruha', id, v, who }); }); }
   get awake() { return [...this.conns].some(c => !c.away); }
   // ami a farmra várt, amíg aludt: a hét díja, az eladott áru ára
   deliver() {
@@ -82,7 +87,7 @@ class Room {
   rest() { if (!this.conns.size) { clearTimeout(this.idle); this.idle = setTimeout(() => this.close(), IDLE); } }
   tell() { const s = JSON.stringify({ t: 'tagok', l: this.people() }); for (const c of this.conns) send(c, s); }
   wake() { this.worker.postMessage({ t: 'active', on: [...this.conns].some(c => !c.away) }); }      // csak akkor telik az idő, ha valaki nézi
-  add(c) { clearTimeout(this.idle); this.conns.add(c); this.wake(); this.tell(); this.dirty = true; this.mail?.delete(c.me.id); this.deliver(); }
+  add(c) { clearTimeout(this.idle); this.conns.add(c); this.wake(); this.tell(); this.dirty = true; this.mail?.delete(c.me.id); this.deliver(); this.calendar(); }
   drop(c) { if (!this.conns.delete(c)) return; this.waiting.delete(c.id); if (this.dead) return; c.me.left = Date.now(); this.off(c.me.id); this.wake(); this.tell(); if (!this.conns.size) { this.save(); this.rest(); } }
   save() { this.saving = (this.saving || Promise.resolve()).then(() => this.write()).catch(e => console.error('mentés', this.code, e)); return this.saving; }
   async write() {
@@ -138,12 +143,19 @@ async function hello(c, m) {
     ticket = randomBytes(16).toString('hex'); me = { id: room.nextId++, keys: [sha(ticket)], name: nick, host: !!m.uj, pass }; room.members.push(me);
     if (room.members.length > MAX.members) { const on = new Set([...room.conns].map(q => q.me)), free = p => !p.host && p !== me && !on.has(p); let i = room.members.findIndex(p => free(p) && !p.pass); if (i < 0) i = room.members.findIndex(free); if (i >= 0) room.members.splice(i, 1); }
   }
-  if (!taken) me.name = nick; me.fig ||= cleanLook(m.fig) || undefined; const home = !me.left || Date.now() - me.left > REST; me.seen = Date.now(); Object.assign(c, { room, me, key: sha(ticket), away: false, live: false }); c.hello = { kod: room.code, jegy: ticket, te: me.id, gazda: !!me.host, vedett: !!me.pass, ert: me.push?.find(s => s.key === c.key)?.k || null, naplo: room.log }; room.add(c); room.snap(c); if (home && !m.uj) room.tellAway('be', me.name, me.id); if (m.uj) room.save();
+  if (!taken) me.name = nick; if (!me.fig) { const v = cleanLook(m.fig); if (v) me.fig = wearable(v, null); } const home = !me.left || Date.now() - me.left > REST; me.seen = Date.now(); Object.assign(c, { room, me, key: sha(ticket), away: false, live: false }); c.hello = { kod: room.code, jegy: ticket, te: me.id, gazda: !!me.host, vedett: !!me.pass, ert: me.push?.find(s => s.key === c.key)?.k || null, naplo: room.log }; room.add(c); room.snap(c); if (home && !m.uj) room.tellAway('be', me.name, me.id); if (m.uj) room.save();
+}
+
+// integetés, kész mondatok, rámutatás: nem változtat a tanyán, ezért csak továbbadjuk
+const SIGNS = new Set(['integet', 'tanc', 'sziv', 'aratok', 'fa', 'ko', 'gyere', 'segits', 'koszi', 'szunet', 'ide']);
+function sign(r, c, m, now) {
+  if (!SIGNS.has(m.k) || now - (c.signed || 0) < 900) return; c.signed = now; const p = m.k === 'ide' && Array.isArray(m.p) && m.p.length === 2 && m.p.every(v => typeof v === 'number' && Math.abs(v) < 99) ? m.p.map(v => Math.round(v * 100) / 100) : null; if (m.k === 'ide' && !p) return;
+  const s = JSON.stringify({ t: 'jel', ki: c.me.id, k: m.k, ...(p ? { p } : {}) }); for (const q of r.conns) if (q.live) send(q, s);
 }
 
 // ami nem parancs a tanyának: mentések, értesítések, a többi farm
 const EXTRA = {
-  fig: (r, c, m) => { const v = cleanLook(m.v); if (!v) return; c.me.fig = v; r.dirty = true; r.tell(); },      // új figura: mindenki azonnal látja
+  fig: async (r, c, m) => { const f = cleanLook(m.v), v = f && await r.wear(f, c.me.id); if (!v) return; c.me.fig = v; r.dirty = true; r.tell(); },      // új figura: mindenki azonnal látja
   mentesek: async (r, c, m) => {
     if (!c.me.host) return; if (m.v === undefined) return send(c, { t: 'mentesek', l: await backups.list(r.code) }); if (!isId(m.v) || !(await backups.ids(r.code)).includes(m.v)) return send(c, { t: 'mentesek', hiba: 'nincs' });
     if (!await r.restore(m.v, c.me)) send(c, { t: 'mentesek', hiba: 'szerver' });
@@ -178,8 +190,9 @@ wss.on('connection', (c, req) => {
     if (!greeted) { if (m.t !== 'be') return c.terminate(); greeted = true; try { await hello(c, m); } catch (e) { if (typeof e !== 'string') console.error('belépés', e); fail(c, typeof e === 'string' ? e : 'szerver'); } return; }
     const r = c.room; if (!r || r.dead) return;
     if (m.t === 'p' && Number.isInteger(m.id) && Array.isArray(m.a) && m.a.length <= 5 && typeof m.p === 'string' && (m.p === 'seb' || (Object.hasOwn(COMMANDS, m.p) && !SERVER.has(m.p))) && (!HOST.has(m.p) || c.me.host)) r.worker.postMessage({ t: 'cmd', c: [c.me.id, m.id, m.p, m.a, c.me.host ? 1 : 0] });
-    else if (m.t === 'snap') { if (now - (c.snapped || 0) > 1500) { c.snapped = now; r.snap(c); } } else if (m.t === 'el') { c.away = !!m.v; if (c.away) r.off(c.me.id); r.wake(); if (!c.away) r.deliver(); }
-    else if (m.t === 'hol') { const p = m.p; if (Array.isArray(p) && p.length === 3 && p.every(v => typeof v === 'number' && Math.abs(v) < 99)) { c.pos = p.map(v => Math.round(v * 100) / 100); r.moved = true; } }
+    else if (m.t === 'snap') { if (now - (c.snapped || 0) > 1500) { c.snapped = now; r.snap(c); } } else if (m.t === 'el') { c.away = !!m.v; if (c.away) r.off(c.me.id); r.wake(); if (!c.away) { r.deliver(); r.calendar(); } }
+    else if (m.t === 'hol') { const p = m.p; if (Array.isArray(p) && (p.length === 3 || (p.length === 4 && [0, 1, 2].includes(p[3]))) && p.every(v => typeof v === 'number' && Math.abs(v) < 99)) { c.pos = p.map(v => Math.round(v * 100) / 100); r.moved = true; } }      // a negyedik szám: gyalog, lóháton vagy a házban
+    else if (m.t === 'jel') sign(r, c, m, now);
     else if (m.t === 'jelszo') {
       const me = c.me; if (!isPass(m.v) || now - (c.sealed || 0) < 2000 || r.members.some(p => p !== me && p.pass && same(p.name, me.name))) return send(c, { t: 'jelszo', ok: false }); c.sealed = now;
       try { me.pass = await seal(m.v); me.keys = [c.key]; if (me.push) me.push = me.push.filter(s => s.key === c.key); r.dirty = true; r.save(); send(c, { t: 'jelszo', ok: true }); } catch (e) { console.error('jelszó', e.message); send(c, { t: 'jelszo', ok: false }); }
@@ -190,6 +203,7 @@ setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate()
 setInterval(() => { for (const r of rooms.values()) r.save(); }, SAVE).unref();
 setInterval(() => { for (const r of rooms.values()) r.spots(); }, 150).unref();
 setInterval(() => { for (const r of rooms.values()) r.flush(); }, Math.min(5000, BUNDLE)).unref();
+setInterval(() => { for (const r of rooms.values()) r.calendar(); }, 60e3).unref();
 const weekly = () => { falu.expire(); falu.turn(); }; weekly(); setInterval(weekly, 60e3).unref();
 
 // fejlesztéshez a játékot is kiszolgálja, élesben ez az nginx dolga

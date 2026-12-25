@@ -36,6 +36,7 @@ const read = f => readFileSync('js/' + f, 'utf8'), src = readdirSync('js').filte
 for (const [, k] of (read('ui.js') + read('main.js') + read('world.js').replace(/\bu\.\w+/gi, '')).matchAll(/\b(?:U|L\.ui)\.(\w+)/g)) ok(k in hu.ui, `a kód nem létező szövegre hivatkozik: ui.${k}`);
 for (const [, k] of src.matchAll(/\bL\.msg\.(\w+)/g)) ok(k in hu.msg, `a kód nem létező szövegre hivatkozik: msg.${k}`);
 for (const [, k] of read('pwa.js').matchAll(/\bA\.(\w+)/g)) ok(k in hu.ui.app, `a kód nem létező szövegre hivatkozik: ui.app.${k}`);
+for (const f of ['together.js', 'home.js']) { const src = read(f); for (const [, k] of src.matchAll(/\bL\.ui\.(\w+)/g)) ok(k in hu.ui, `${f}: nem létező szöveg: ui.${k}`); for (const [, k] of src.matchAll(f === 'home.js' ? /\b(?:U|L\.ui\.team)\.(\w+)/g : /\b(?:T|T\(\)|L\.ui\.team)\.(\w+)/g)) ok(k in hu.ui.team, `${f}: nem létező szöveg: ui.team.${k}`); }
 for (const [, k] of read('lobby.js').matchAll(/\bK\.(\w+)/g)) ok(k in hu.ui.kozos, `a kód nem létező szövegre hivatkozik: ui.kozos.${k}`);
 for (const [, k] of html.matchAll(/data-ta?="(\w+)"/g)) ok(typeof hu.ui[k] === 'string', `a lap nem létező szövegre hivatkozik: ${k}`);
 for (const [, k] of src.matchAll(/(?:spend|earn)\(.*?, '([^']+)'\)/g)) ok(k in hu.ledger, `névtelen könyvelési tétel: ${k}`);
