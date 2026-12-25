@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HALF, SOUTH, bridgeHeight, footing, ground, plank, plotAt, edge, PLOT, WATER_Y, toTile, clamp, waterField, inMap } from './map.js';
 import { BUILDINGS, NATURE, ANIMALS } from './data.js';
 import { matAnimal, depthAnimal } from './kit.js';
+import { figure, drop } from './figure.js';
 import { vehicle, animalGeo, farmer, stork, inOrchard } from './models.js';
 import { Folk } from './folk.js';
 import { Wild } from './wild.js';
@@ -31,11 +32,12 @@ export class Life {
     for (const b of sim.buildings) this.addHerd(b); sim.on('buildingNew', ({ b }) => this.addHerd(b)).on('buildingDone', b => this.addHerd(b)).on('herd', b => this.addHerd(b)).on('buildingGone', b => this.dropHerd(b)).on('moved', b => { this.dropHerd(b); this.addHerd(b); });
     this.come = false; this.dogHome = [-0.25, 1.4];      // a kutya csak hívásra megy a gazdával, különben a helye körül tesz-vesz
     this.dog = { x: -0.6, z: 0.2, h: 0, tx: 0, tz: 1, wait: 1, phase: 0, amp: 0, head: 0, y: 0 }; this.herd.puli.list.push(this.dog);
-    const [hx, hz] = sim.mine?.home || [-1.6, 0.3]; this.f = { x: hx, z: hz, y: 0, h: 0, v: 0, phase: 0, hop: 0, home: [hx, hz], mesh: farmer(sim.mine?.color) }; scene.add(this.f.mesh);
+    const [hx, hz] = sim.mine?.home || [-1.6, 0.3]; this.f = { x: hx, z: hz, y: 0, h: 0, v: 0, phase: 0, hop: 0, home: [hx, hz], mesh: sim.mine ? figure(sim.mine.fig) : farmer() }; scene.add(this.f.mesh);
     this.truck = vehicle('teher'); this.truck.visible = false; scene.add(this.truck); this.truckT = -1;
     this.bird = stork(true); this.bird.visible = false; scene.add(this.bird);
     sim.on('sale', () => { if (this.truckT < 0) this.truckT = 0; }); this.folk = new Folk(scene, sim, fx, this); this.wild = new Wild(scene, sim, fx, this); this.crew = new Crew(scene, sim, fx, this); this.feast = new Feast(scene, sim, fx, this);
   }
+  dress(v) { const f = this.f, old = f.mesh; f.mesh = figure(v); f.mesh.position.copy(old.position); f.mesh.rotation.copy(old.rotation); this.scene.remove(old); drop(old); this.scene.add(f.mesh); }      // a saját figura átöltözik
   addCar(m) { const g = vehicle(m.type, m.lvl, m.parts); g.position.set(m.x, 0, m.z); g.userData.m = m; this.scene.add(g); this.cars.set(m, g); }
   regear(m) { this.scene.remove(this.cars.get(m)); this.cars.delete(m); this.addCar(m); }
   dropHerd(b) { for (const k in this.herd) this.herd[k].list = this.herd[k].list.filter(a => a.b !== b); }

@@ -16,7 +16,7 @@ import { Village } from './falu.mjs';
 const E = process.env, DEV = process.argv.includes('dev') || !!E.KOZOS_STATIKUS, PORT = +(E.KOZOS_PORT || 8130), DATA = resolve(E.KOZOS_ADAT || 'adat'), APP = resolve(E.KOZOS_APP || join(import.meta.dirname, '..')), JS = pathToFileURL(join(APP, 'js') + sep).href;
 const MAX = { farms: 2000, rooms: 25, online: 8, members: 40, log: 40 }, IDLE = +(E.KOZOS_VAR || 60000), SAVE = 30000;
 const RULES_FILE = join(APP, 'js', 'rules.js'), rulesNow = () => readFileSync(RULES_FILE, 'utf8').match(/RULES = '(\w+)'/)[1], RULES = rulesNow();
-const { cleanName } = await import(new URL('share.js', JS)), { LAND } = await import(new URL('map.js', JS)), { DIFF, GOODS } = await import(new URL('data.js', JS)), { LANGS } = await import(new URL('i18n.js', JS)), { COMMANDS, HOST, SERVER } = await import(new URL('commands.js', JS));
+const { cleanName } = await import(new URL('share.js', JS)), { LAND } = await import(new URL('map.js', JS)), { DIFF, GOODS } = await import(new URL('data.js', JS)), { LANGS } = await import(new URL('i18n.js', JS)), { cleanLook } = await import(new URL('looks.js', JS)), { COMMANDS, HOST, SERVER } = await import(new URL('commands.js', JS));
 mkdirSync(DATA, { recursive: true });
 
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', isCode = c => typeof c === 'string' && c.length === 6 && [...c].every(x => ABC.includes(x)), file = c => join(DATA, c + '.json');
@@ -75,7 +75,7 @@ class Room {
     } finally { this.restoring = false; this.back = null; }
   }
   snap(c) { if (this.waiting.has(c.id)) return; this.waiting.set(c.id, c); this.worker.postMessage({ t: 'snap', to: c.id }); }
-  people() { const on = new Set([...this.conns].map(c => c.me.id)); return this.members.filter(p => on.has(p.id) || p.host || this.members.length <= 12).map(p => ({ id: p.id, name: p.name, host: !!p.host, on: on.has(p.id) })); }
+  people() { const on = new Set([...this.conns].map(c => c.me.id)); return this.members.filter(p => on.has(p.id) || p.host || this.members.length <= 12).map(p => ({ id: p.id, name: p.name, host: !!p.host, on: on.has(p.id), ...(p.fig ? { fig: p.fig } : {}) })); }
   // ki hol jár: csak akkor megy ki, ha valaki elmozdult
   spots() { if (!this.moved) return; this.moved = false; const l = [...this.conns].filter(c => c.pos).map(c => [c.me.id, ...c.pos]); if (l.length && this.conns.size > 1) { const s = JSON.stringify({ t: 'hol', l }); for (const c of this.conns) if (c.live) send(c, s); } }
   off(id) { this.worker.postMessage({ t: 'cmd', c: [id, 0, 'leszall', [], 0] }); }      // aki elment, annak a gépe hazamegy
@@ -138,11 +138,12 @@ async function hello(c, m) {
     ticket = randomBytes(16).toString('hex'); me = { id: room.nextId++, keys: [sha(ticket)], name: nick, host: !!m.uj, pass }; room.members.push(me);
     if (room.members.length > MAX.members) { const on = new Set([...room.conns].map(q => q.me)), free = p => !p.host && p !== me && !on.has(p); let i = room.members.findIndex(p => free(p) && !p.pass); if (i < 0) i = room.members.findIndex(free); if (i >= 0) room.members.splice(i, 1); }
   }
-  if (!taken) me.name = nick; const home = !me.left || Date.now() - me.left > REST; me.seen = Date.now(); Object.assign(c, { room, me, key: sha(ticket), away: false, live: false }); c.hello = { kod: room.code, jegy: ticket, te: me.id, gazda: !!me.host, vedett: !!me.pass, ert: me.push?.find(s => s.key === c.key)?.k || null, naplo: room.log }; room.add(c); room.snap(c); if (home && !m.uj) room.tellAway('be', me.name, me.id); if (m.uj) room.save();
+  if (!taken) me.name = nick; me.fig ||= cleanLook(m.fig) || undefined; const home = !me.left || Date.now() - me.left > REST; me.seen = Date.now(); Object.assign(c, { room, me, key: sha(ticket), away: false, live: false }); c.hello = { kod: room.code, jegy: ticket, te: me.id, gazda: !!me.host, vedett: !!me.pass, ert: me.push?.find(s => s.key === c.key)?.k || null, naplo: room.log }; room.add(c); room.snap(c); if (home && !m.uj) room.tellAway('be', me.name, me.id); if (m.uj) room.save();
 }
 
 // ami nem parancs a tanyának: mentések, értesítések, a többi farm
 const EXTRA = {
+  fig: (r, c, m) => { const v = cleanLook(m.v); if (!v) return; c.me.fig = v; r.dirty = true; r.tell(); },      // új figura: mindenki azonnal látja
   mentesek: async (r, c, m) => {
     if (!c.me.host) return; if (m.v === undefined) return send(c, { t: 'mentesek', l: await backups.list(r.code) }); if (!isId(m.v) || !(await backups.ids(r.code)).includes(m.v)) return send(c, { t: 'mentesek', hiba: 'nincs' });
     if (!await r.restore(m.v, c.me)) send(c, { t: 'mentesek', hiba: 'szerver' });

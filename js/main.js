@@ -97,7 +97,7 @@ class Game {
   // minden játékosi művelet itt megy át; közös farmon a szerver sorolja be, és az eredmény a visszaérkezésekor derül ki
   cmd(name, args = [], fn) { if (!this.net) { const r = run(this.sim, name, args); fn?.(r); return r; } if (this.lobby.allowed(name)) this.net.cmd(name, args, fn); return null; }
   enter(net, sim, fleet, first) {
-    const G = first ? null : { ...this.rig.goal }; this.net = net; sim.mine = look(net.me); this.day = null; if (first) this.guide.pause(); else if (this.photo.on) this.photo.close();
+    const G = first ? null : { ...this.rig.goal }; this.net = net; sim.mine = look(net.me, net.mine?.fig); this.day = null; if (first) this.guide.pause(); else if (this.photo.on) this.photo.close();
     this.build(null, null, { sim, fleet }); if (first) this.start(); else { this.rig.intro = null; Object.assign(this.rig.goal, G); this.rig.snap(); }
     net.letter ??= store.get(KEY_READ)?.[net.code] ?? sim.chapter; if (sim.over) this.broke();
   }

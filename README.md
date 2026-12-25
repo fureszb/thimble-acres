@@ -66,6 +66,7 @@ After changing any game file, run `npm run pwa`: it refreshes the file list and 
 | `js/share.js` | Invitation links, daily challenge, and strict checking of saves that come from outside |
 | `js/world.js`, `js/plots.js`, `js/models.js`, `js/kit.js`, `js/life.js`, `js/folk.js`, `js/wild.js`, `js/fx.js` | Terrain, buildings, crops, people, animals and effects, all generated in code |
 | `js/camera.js`, `js/post.js`, `js/photo.js`, `js/thumbs.js` | Cameras, ambient occlusion, depth of field, photo mode, icons |
+| `js/looks.js`, `js/figure.js`, `js/wardrobe.js` | Custom player characters on shared farms: choices, 3D model, editor |
 | `js/crew.js`, `js/feast.js` | Farmhand figures and holiday decorations |
 | `server/`, `js/net.js`, `js/lobby.js`, `js/notify.js` | Shared farms, daily saves, ranking, farm market and phone notifications |
 | `tools/merleg.mjs` | Measures how many days each building needs to pay for itself |

@@ -183,6 +183,10 @@ const T = {
     tagline: 'A whole farm that fits on your table. Sow, reap, and get everything in before the storm.',
     single: 'Single player', multi: 'Multiplayer', back: 'Back',
     kozos: {
+      fig: 'My character', figText: 'Turn it with your finger or the mouse.', figRandom: 'Random', figSave: 'Done', figColor: (part, n) => `${part}, color ${n}`,
+      figTabs: { alak: 'Body', haj: 'Hair', ruha: 'Clothes', fej: 'Headwear', extra: 'Extras' },
+      figParts: { test: 'Body', bor: 'Skin tone', haj: 'Hairstyle', hajszin: 'Hair color', szakall: 'Facial hair', ruha: 'Outfit', szin1: 'Main color', szin2: 'Second color', fej: 'Headwear', fejszin: 'Headwear color', szem: 'Glasses', extra: 'Extra', extraszin: 'Extra color' },
+      figNames: { test: ['Man', 'Woman'], haj: ['Short', 'Curly', 'Bob', 'Long', 'Ponytail', 'Braids', 'Bun', 'Bald'], szakall: ['None', 'Moustache', 'Goatee', 'Full beard'], ruha: ['Overalls', 'Plaid shirt', 'T-shirt', 'Vest', 'Dotted dress', 'Skirt', 'Coat', 'Folk costume'], fej: ['None', 'Straw hat', 'Cap', 'Headscarf', 'Felt hat', 'Knit cap', 'Flower crown'], szem: ['None', 'Glasses', 'Sunglasses'], extra: ['None', 'Scarf', 'Backpack', 'Bow tie', 'Shoulder bag', 'Flower pin'] },
       title: 'Shared farm', intro: 'Run one farm together: you share the purse, the granary and the calendar. No sign-up needed.', nick: 'Your nickname', nickHint: 'What the others will see', mine: 'Your shared farms', youHost: 'you own it',
       join: 'Join a farm', code: 'Farm code', enter: 'Enter', create: 'New shared farm', connecting: 'Connecting to the farm…', waiting: 'Reconnecting…', lost: 'Connection lost, trying again.', back: 'You are back on the farm.',
       online: n => `${n} ${n === 1 ? 'player' : 'players'} on the farm`, invite: 'Invite friends', inviteText: 'Send the link or the farm code. Anyone who has it can come in and farm with you.', people: 'Players', you: 'you', host: 'owner', offline: 'away', log: 'What happened?', logEmpty: 'Nobody has done anything yet.', leave: 'Leave to main menu',

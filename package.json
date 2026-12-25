@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node test/i18n.test.mjs && node test/gazdasag.test.mjs && node test/bovites.test.mjs && node test/ujitasok.test.mjs && node test/megosztas.test.mjs && node test/zene.test.mjs && node test/pwa.test.mjs && node test/sim.test.mjs && node test/kozos-mag.test.mjs && node test/kozos.test.mjs && node test/falu.test.mjs",
+    "test": "node test/i18n.test.mjs && node test/gazdasag.test.mjs && node test/bovites.test.mjs && node test/ujitasok.test.mjs && node test/megosztas.test.mjs && node test/zene.test.mjs && node test/pwa.test.mjs && node test/sim.test.mjs && node test/kozos-mag.test.mjs && node test/kozos.test.mjs && node test/falu.test.mjs && node test/figura.test.mjs",
     "pwa": "node tools/pwa.mjs",
     "kozos": "npm install --prefix server && node server/index.mjs dev",
     "start": "python3 -m http.server 5180",

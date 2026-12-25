@@ -66,6 +66,7 @@ export class Net {
     }
     this.was = new Map(s.machines.map(m => [m, [m.x, m.z, m.h]])); step(s, this.fleet, this.speed, n); if (sum !== undefined && digest(s) !== sum) this.resync(); return true;
   }
+  get mine() { return this.people.find(p => p.id === this.me); }
   nameOf(id) { return this.people.find(p => p.id === id)?.name || ''; }
   blend(t) { if (!this.was) return; this.now = new Map(); for (const [m, [x, z, h]] of this.was) { this.now.set(m, [m.x, m.z, m.h]); m.x = x + (m.x - x) * t; m.z = z + (m.z - z) * t; m.h = turn(h, m.h, t); } }
   real() { if (!this.now) return; for (const [m, [x, z, h]] of this.now) { m.x = x; m.z = z; m.h = h; } this.now = null; }

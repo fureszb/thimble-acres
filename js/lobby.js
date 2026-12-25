@@ -6,7 +6,11 @@ import { HOST } from './commands.js';
 import { CROPS, GOODS, BUILDINGS, FIXED, MACHINES, PIECES, WEEKLY, SEASON_DAYS } from './data.js';
 import { cleanName, isDay } from './share.js';
 import { blocked, allow, subscribe, current } from './notify.js';
+import { ico } from './ui.js';
 import { update } from './pwa.js';
+import { look } from './peers.js';
+import { cleanLook, basic } from './looks.js';
+import { wardrobe } from './wardrobe.js';
 
 const $ = id => document.getElementById(id), KEY = 'tenyernyi-tanya-kozos', esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const load = () => { let o; try { o = JSON.parse(localStorage.getItem(KEY)); } catch {} return { nick: '', ...o, farms: o?.farms && typeof o.farms === 'object' ? o.farms : {} }; }, keep = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
@@ -26,11 +30,13 @@ export class Lobby {
     const ask = ['jelszo', 'rossz'].includes(error);
     const d = $('ablak'), K = L.ui.kozos, o = load(), mine = Object.entries(o.farms).filter(([c]) => tidy(c) === c).sort((a, b) => (b[1].last || 0) - (a[1].last || 0)).slice(0, 8); let done = false;
     d.innerHTML = `<div class="fej"><h2>${L.ui.multi}</h2></div><div class="test gorgo"><p>${K.intro}</p><p class="baj-t" id="khiba" role="alert" ${error ? '' : 'hidden'}>${K.errors[error] || ''}</p><label for="becenev">${K.nick}<input id="becenev" maxlength="16" autocomplete="nickname" value="${esc(o.nick)}" placeholder="${K.nickHint}"></label>
+      <button class="gomb m" id="figura">${ico('seta')}${K.fig}</button>
       ${ask ? `<label for="jelszo">${K.password}<input id="jelszo" type="password" maxlength="64" autocomplete="current-password"></label>` : ''}${mine.length ? `<h3>${K.mine}</h3>${mine.map(([c, f]) => `<button class="szomszed kfarm" data-kod="${c}"><b>${esc(f.name || L.ui.title)}</b><small>${c}${f.host ? `, ${K.youHost}` : ''}</small></button>`).join('')}` : ''}
       <h3>${K.join}</h3><div class="ket"><input id="farmkod" aria-label="${K.code}" placeholder="${K.code}" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(code)}"><button class="gomb ${mine.length && !code ? 'm' : ''}" id="belep">${K.enter}</button></div>
       <div class="ket ragad"><button class="gomb m" id="nem">${L.ui.cancel}</button><button class="gomb ${code ? 'm' : ''}" id="ujfarm">${K.create}</button></div></div>`;
     const say = k => { $('khiba').hidden = false; $('khiba').textContent = K.errors[k]; }, nick = () => { const n = cleanName($('becenev').value).slice(0, 16); if (!n) { say('nev'); $('becenev').focus(); return null; } keep({ ...load(), nick: n }); return n; };
     const go = c => { const nev = nick(); if (!nev) return; if (c.length !== 6) { say('kod'); $('farmkod').focus(); return; } done = true; d.close(); this.connect({ nev, kod: c, jegy: load().farms[c]?.ticket, ...(ask && $('jelszo').value ? { jelszo: $('jelszo').value } : {}) }); };
+    $('figura').onclick = () => { keep({ ...load(), nick: cleanName($('becenev').value).slice(0, 16) }); const c = tidy($('farmkod').value); wardrobe(cleanLook(load().fig) || basic(1), v => keep({ ...load(), fig: v }), () => this.open(c, error)); };
     $('belep').onclick = () => go(tidy($('farmkod').value)); $('farmkod').onkeydown = e => { if (e.key === 'Enter') $('belep').click(); }; if (ask) $('jelszo').onkeydown = $('farmkod').onkeydown; for (const b of d.querySelectorAll('.kfarm')) b.onclick = () => go(b.dataset.kod);
     $('nem').onclick = () => d.close(); $('ujfarm').onclick = () => { const nev = nick(); if (!nev) return; d.close(); this.g.ui.newGame((uj, jelszo) => this.connect({ nev, uj, jelszo }), { secret: true }); };
     d.onclose = null; d.showModal(); d.querySelector('.gorgo').scrollTop = 0; (ask ? $('jelszo') : o.nick ? code ? $('belep') : $('farmkod') : $('becenev')).focus({ preventScroll: true });
@@ -39,7 +45,7 @@ export class Lobby {
     const g = this.g, d = $('ablak'), K = L.ui.kozos; d.innerHTML = `<div class="fej"><h2>${L.ui.multi}</h2></div><div class="test"><p>${K.connecting}</p><button class="gomb m" id="nem">${L.ui.cancel}</button></div>`;
     const net = new Net(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/kozos`, {
       enter: (sim, fleet, first) => { this.falu = null; if (first) { d.onclose = null; d.close(); } g.enter(net, sim, fleet, first); },
-      people: () => this.bar(), speed: (v, who) => { g.speedIs(v); if (who && who !== net.me) g.ui.toast({ text: K.speedBy(net.nameOf(who), L.ui.speeds[{ 0: 'all', 1: 'x1', 2: 'x2', 4: 'x4' }[v]]), kind: 'hir' }); },
+      people: () => { this.dress(); this.bar(); }, speed: (v, who) => { g.speedIs(v); if (who && who !== net.me) g.ui.toast({ text: K.speedBy(net.nameOf(who), L.ui.speeds[{ 0: 'all', 1: 'x1', 2: 'x2', 4: 'x4' }[v]]), kind: 'hir' }); },
       did: (who, name, a, q) => { if (q && who !== net.me) g.ui.toast({ text: who ? `${net.nameOf(who)}: ${this.said(q)}` : this.said(q), kind: who ? 'hir' : 'jo' }); if (name === 'nev') this.remember(); }, other: m => this.got(m),
       state: live => { if (live) { this.remember(); history.replaceState(null, '', `#f=${net.code}`); if (net.dropped) g.ui.toast({ text: K.back, kind: 'jo' }); net.dropped = false; if (document.hidden) net.away(true); } else { net.dropped = true; g.ui.toast({ text: K.lost, kind: 'baj' }); } this.bar(); },
       secret: ok => g.ui.toast({ text: ok ? K.passwordSet : K.passwordBad, kind: ok ? 'jo' : 'baj' }),
@@ -50,8 +56,11 @@ export class Lobby {
       },
     });
     d.onclose = () => { if (!d.open) net.close(); };      // az előző ablak bezárása késve is megérkezhet
-    $('nem').onclick = () => d.close(); d.showModal(); net.join({ r: RULES, ...hello });
+    $('nem').onclick = () => d.close(); d.showModal(); net.join({ r: RULES, ...hello, ...(cleanLook(load().fig) ? { fig: load().fig } : {}) });
   }
+  // a saját figura: a szerver jegyzi meg, és mindenkinek kiküldi
+  dress() { const g = this.g, n = g.net, s = g.sim; if (!n?.sim || n.sim !== s || !s.mine || !n.mine || !g.life) return; const { fig } = look(n.me, n.mine.fig); if (fig.join() !== s.mine.fig.join()) { s.mine.fig = fig; g.life.dress(fig); } }
+  figure() { const n = this.g.net; wardrobe(look(n.me, n.mine?.fig).fig, v => { if (!this.allowed('figura')) return; keep({ ...load(), fig: v }); n.extra({ t: 'fig', v }); }); }
   secret() {
     const d = $('ablak'), K = L.ui.kozos; d.innerHTML = `<div class="fej"><h2>${K.password}</h2></div><form class="test" id="jform"><p>${K.passwordWhy}</p><input type="text" autocomplete="username" value="${esc(load().nick)}" hidden><label for="ujjelszo">${K.passwordNew}<input id="ujjelszo" type="password" minlength="6" maxlength="64" required autocomplete="new-password"></label><div class="ket"><button type="button" class="gomb m" id="nem">${L.ui.cancel}</button><button class="gomb">${K.save}</button></div></form>`;
     $('nem').onclick = () => d.close(); $('jform').onsubmit = e => { e.preventDefault(); this.g.net.send({ t: 'jelszo', v: $('ujjelszo').value }); d.close(); }; d.onclose = null; d.showModal(); $('ujjelszo').focus();
@@ -67,6 +76,7 @@ export class Lobby {
   panel() {
     const n = this.g.net, K = L.ui.kozos; if (!n) return null;
     return { t: K.title, h: `<div class="farmkod"><small>${K.code}</small><b>${n.code}</b></div><button class="gomb" id="khiv" data-a="khiv">${K.invite}</button><p class="halk">${K.inviteText}</p><h3>${K.people}</h3><div class="tagok">${n.people.map(p => `<div class="${p.on ? 'itt' : ''}"><b>${esc(p.name)}</b><small>${[p.id === n.me && K.you, p.host && K.host, !p.on && K.offline].filter(Boolean).join(', ')}</small></div>`).join('')}</div>
+      <button class="gomb" id="figura2" data-a="figura">${ico('seta')}${K.fig}</button>
       <button class="gomb m" id="tobbifarm" data-a="lap" data-v="farmok">${K.falu}</button>
       <h3>${K.log}</h3>${n.log.length ? `<div class="naplo">${[...n.log].reverse().slice(0, 20).map(([who, , ...q]) => `<p>${who ? `<b>${esc(who)}</b> ` : ''}${esc(this.said(q))}</p>`).join('')}</div>` : `<p class="halk">${K.logEmpty}</p>`}<h3>${K.elsewhere}</h3><p class="halk">${n.safe ? K.safeText : K.unsafeText}</p><button class="gomb m" id="jelszogomb" data-a="jelszo">${n.safe ? K.passwordChange : K.passwordNew}</button>${this.notices()}${n.host ? `<h3>${K.mentTitle}</h3><p class="halk">${K.mentText}</p><button class="gomb m" id="mentesek" data-a="mentesek">${K.mentShow}</button>` : ''}<p class="halk">${K.rules}</p><button class="gomb m" id="kilep" data-a="kilep">${K.leave}</button>` };
   }

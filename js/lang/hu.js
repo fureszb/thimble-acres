@@ -185,6 +185,10 @@ const T = {
     tagline: 'Egy egész gazdaság, amely elfér az asztalon. Vess, arass, és takaríts be mindent a vihar előtt.',
     single: 'Egyjátékos', multi: 'Többjátékos', back: 'Vissza',
     kozos: {
+      fig: 'A figurám', figText: 'Forgasd meg az ujjaddal vagy az egérrel.', figRandom: 'Véletlen', figSave: 'Kész', figColor: (part, n) => `${part}, ${n}. szín`,
+      figTabs: { alak: 'Alak', haj: 'Haj', ruha: 'Ruha', fej: 'Fejfedő', extra: 'Kiegészítő' },
+      figParts: { test: 'Alak', bor: 'Bőrszín', haj: 'Frizura', hajszin: 'Hajszín', szakall: 'Szakáll', ruha: 'Öltözet', szin1: 'Fő szín', szin2: 'Másik szín', fej: 'Fejfedő', fejszin: 'Fejfedő színe', szem: 'Szemüveg', extra: 'Kiegészítő', extraszin: 'Kiegészítő színe' },
+      figNames: { test: ['Férfi', 'Nő'], haj: ['Rövid', 'Göndör', 'Félhosszú', 'Hosszú', 'Lófarok', 'Copf', 'Konty', 'Kopasz'], szakall: ['Nincs', 'Bajusz', 'Kecskeszakáll', 'Teli szakáll'], ruha: ['Kertésznadrág', 'Kockás ing', 'Póló', 'Mellény', 'Pöttyös ruha', 'Szoknya', 'Kabát', 'Népviselet'], fej: ['Nincs', 'Szalmakalap', 'Sapka', 'Kendő', 'Kalap', 'Kötött sapka', 'Virágkoszorú'], szem: ['Nincs', 'Szemüveg', 'Napszemüveg'], extra: ['Nincs', 'Sál', 'Hátizsák', 'Csokornyakkendő', 'Oldaltáska', 'Kitűzött virág'] },
       title: 'Közös farm', intro: 'Vigyetek együtt egy tanyát: közös a kassza, a magtár és a naptár. Regisztráció nem kell.', nick: 'A beceneved', nickHint: 'Így látnak a többiek', mine: 'Közös farmjaid', youHost: 'te vagy a gazda',
       join: 'Csatlakozás', code: 'Farmkód', enter: 'Belépés', create: 'Új közös farm', connecting: 'Kapcsolódás a farmhoz…', waiting: 'Újrakapcsolódás…', lost: 'Megszakadt a kapcsolat, próbálom újra.', back: 'Újra itt vagy a farmon.',
       online: n => `${n} játékos a farmon`, invite: 'Barátok meghívása', inviteText: 'Küldd el a linket vagy a farmkódot. Akinél megvan, az beléphet, és együtt gazdálkodhat veled.', people: 'Játékosok', you: 'te', host: 'gazda', offline: 'nincs itt', log: 'Mi történt?', logEmpty: 'Még senki sem csinált semmit.', leave: 'Kilépés a főmenübe',

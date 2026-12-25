@@ -1,19 +1,21 @@
 // A társak figurái a közös farmon: merre járnak, mit vezetnek, és kik ők. Csak látvány, a gazdálkodásra nincs hatása.
-import { farmer } from './models.js';
+import { figure, drop } from './figure.js';
+import { basic, cleanLook } from './looks.js';
 import { footing } from './map.js';
 
-const COLORS = ['#2b4a9b', '#3f8f4f', '#b5482f', '#7a4a9c', '#c78a1e', '#2f8a94', '#a33d6d', '#5a5f6b'], wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-// mindenkinek saját ruhaszín és saját álldogáló hely jut
-export const look = id => ({ color: COLORS[(id - 1) % 8], home: [-1.7 + ((id - 1) % 4) * 0.55, 0.3 + Math.floor(((id - 1) % 8) / 4) * 0.7] });
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// mindenkinek saját figura és saját álldogáló hely jut
+export const look = (id, fig) => ({ fig: cleanLook(fig) || basic(id), home: [-1.7 + ((id - 1) % 4) * 0.55, 0.3 + Math.floor(((id - 1) % 8) / 4) * 0.7] });
 
 export class Peers {
   constructor(scene, net, sim) { Object.assign(this, { scene, net, sim, all: new Map() }); document.getElementById('nevek').innerHTML = ''; }
   update(dt, proj, show) {
     const { net, sim, all } = this, on = new Map(net.live ? net.people.filter(p => p.on && p.id !== net.me).map(p => [p.id, p]) : []);
-    for (const [id, q] of all) if (!on.has(id)) { this.scene.remove(q.mesh); q.tag.remove(); all.delete(id); }
+    for (const [id, q] of all) if (!on.has(id)) { this.scene.remove(q.mesh); drop(q.mesh); q.tag.remove(); all.delete(id); }
     for (const [id, p] of on) {
-      const at = net.spots.get(id), m = sim.machines.find(m => m.by === id); if (!at && !m) continue; let q = all.get(id);
-      if (!q) { const mesh = farmer(look(id).color), tag = document.createElement('span'); this.scene.add(mesh); document.getElementById('nevek').append(tag); all.set(id, q = { mesh, tag, x: at?.[0] ?? m.x, z: at?.[1] ?? m.z, h: 0, v: 0, phase: 0 }); }
+      const at = net.spots.get(id), m = sim.machines.find(m => m.by === id); if (!at && !m) continue; let q = all.get(id); const { fig } = look(id, p.fig), key = fig.join();
+      if (!q) { const mesh = figure(fig), tag = document.createElement('span'); this.scene.add(mesh); document.getElementById('nevek').append(tag); all.set(id, q = { mesh, tag, key, x: at?.[0] ?? m.x, z: at?.[1] ?? m.z, h: 0, v: 0, phase: 0 }); }
+      if (q.key !== key) { this.scene.remove(q.mesh); drop(q.mesh); q.mesh = figure(fig); q.key = key; this.scene.add(q.mesh); }      // átöltözött
       if (q.tag.textContent !== p.name) q.tag.textContent = p.name;
       if (m) Object.assign(q, { x: m.x, z: m.z, h: m.h, v: 0 });
       else {
