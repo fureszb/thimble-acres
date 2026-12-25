@@ -108,7 +108,7 @@ export class Folk {
     this.t += dt; const s = this.sim, run = simDt > 0 ? 1 : 0, u = this.life.f.mesh.userData; let n = 0;
     for (const b of s.buildings) if (b.type === 'tyuk') for (let i = 0; i < (s.nests[b.id] || 0) && n < 60; i++) { const [x, z] = this.nestAt(b, i); this.nests.setMatrixAt(n++, M.makeRotationY(i * 1.7).setPosition(x, 0.03, z)); }
     this.nests.count = n; this.nests.instanceMatrix.needsUpdate = true;
-    this.moveGuest(dt * run, clamp(simDt / dt * 0.6, 1, 2.5)); this.moveFox(dt, run); this.moveLine(dt, run); this.flags.visible = !!s.fair;
+    this.moveGuest(dt * run, clamp(simDt / dt * 0.6, 1, 2.5)); this.moveFox(dt, run); this.moveLine(dt, run); this.flags.visible = !!s.fair || s.fest?.id === 'aratobal';
     this.pour = Math.max(0, this.pour - dt); this.canMesh.visible = this.life.walking && (this.can > 0 || this.pour > 0); if (this.canMesh.visible && this.pour > 0) { u.la.rotation.x = -1.25; this.canMesh.rotation.x = 0.7; } else this.canMesh.rotation.x = this.pour ? 0.7 : -u.la.rotation.x;
   }
 }

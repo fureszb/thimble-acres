@@ -180,3 +180,11 @@ dialog{border:0;border-radius:22px;padding:0;max-width:min(440px,calc(100% - 32p
   .setal #also{justify-content:center;bottom:calc(6px + var(--b))}.setal .seb{align-self:flex-end}#bot,.vendegseg.setal #bot{left:calc(18px + var(--l));bottom:calc(16px + var(--b));width:112px;height:112px}#bot i{left:29px;top:29px}#futas,.vendegseg.setal #futas{right:calc(18px + var(--r));bottom:calc(18px + var(--b));width:70px;height:70px;font-size:14px}#kutyus{right:calc(18px + var(--r));bottom:calc(98px + var(--b));min-height:44px;padding:6px 14px;font-size:14px}
   #muveletek{bottom:calc(56px + var(--b));flex-direction:row;max-width:calc(100% - 290px)}#muveletek button,#muveletek button:first-child{min-height:44px;padding:5px 16px;font-size:14px}
 }
+/* mindent arat, munkások, többi farm, újdonságok */
+#aratmind{background:#c98a12;color:#fff;border-radius:14px;min-height:44px;padding:8px 16px 8px 12px;font-weight:800;font-size:15px;justify-self:start;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px #1b103033}#aratmind[hidden]{display:none}#aratmind svg{width:20px;height:20px}.vendegseg #aratmind,.filmes #aratmind,.foto #aratmind{display:none}
+div.szomszed{min-height:auto}
+.rejtett{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.munkas .adat span{display:flex;align-items:center;gap:8px}.munkas small{color:#3d4880}.munkas .ket{align-items:end}.munkas select{margin-top:0}
+.farmok li{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;align-items:center}.farmok li::before{display:none}.farmok .gomb{width:auto;min-height:44px;padding:6px 14px}.piaci{grid-template-columns:46px minmax(0,1fr) auto}.piaci .gomb{width:auto;padding:6px 14px}
+.hirek{display:grid;gap:12px}.hirek>div{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:center}.hirek svg{color:var(--pap)}.hirek b{display:block}.hirek small{display:block;font-size:14px;line-height:1.35;color:#3d4880}.hirek .gomb{width:auto;min-height:44px;padding:6px 14px}
+@media(max-width:480px){.hirek>div{grid-template-columns:28px minmax(0,1fr)}.hirek .gomb{grid-column:2;justify-self:start}}
+@media(max-height:480px) and (min-width:560px){#aratmind{min-height:40px;padding:4px 12px 4px 10px;font-size:13px}}

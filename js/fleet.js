@@ -132,7 +132,7 @@ export class Fleet {
     if (m.refill) { if ((m.refill -= dt / DAY_SEC) > 0) { m.v = 0; m.work = false; return; } m.refill = 0; m.tank = sim.tankOf(m); }      // kihozzák neki az üzemanyagot
     if (m.state === 'kezi') return this.drive(m, dt);
     if (m.state === 'all' || m.state === 'haza') {
-      const f = sim.fields.filter(f => f.job === M.does && !f.busy && !f.hold && !sim.machines.some(q => q.by && q.on === f && q.type === m.type)).sort((a, b) => this.dist(m, a) - this.dist(m, b))[0];
+      const f = sim.fields.filter(f => f.job === M.does && !f.busy && !f.hold && !f.man && !sim.machines.some(q => q.by && q.on === f && q.type === m.type)).sort((a, b) => this.dist(m, a) - this.dist(m, b))[0];
       if (f) {
         const w = workTrack(f, [m.x, m.z], sim.jobTiles(f));
         if (!w) { sim.jobDone(f); return; }

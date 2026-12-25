@@ -6,7 +6,7 @@ import { Sim } from '../js/sim.js';
 
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
 const { hu, en } = LANGS, goods = Object.keys(D.GOODS);
-const arg = { q: 45, n: 1, k: 'buza', name: 'X', who: 'X', w: 6, d: 4, p: 12, max: 3, used: 10.5, cap: 300, days: 12, year: 2, day: 3, season: 'X', seasons: ['X', 'Y'], up: true, bees: true, text: 'Xy', mode: 'X', perk: 'Xy', list: [['ko', 4]], type: 'traktor' };
+const arg = { q: 45, n: 1, k: 'buza', name: 'X', who: 'X', w: 6, d: 4, p: 12, max: 3, used: 10.5, cap: 300, days: 12, year: 2, day: 3, season: 'X', seasons: ['X', 'Y'], up: true, bees: true, text: 'Xy', mode: 'X', perk: 'Xy', list: [['ko', 4]], type: 'traktor', names: ['X', 'Y'], events: [['erett', 'buza'], ['kesz', 'silo'], ['szint', 'haz', 2], ['rossz', 'traktor'], ['elkelt', 'tej', 20]] };
 const call = f => f(...(f === hu.partName || f === en.partName ? ['motor', 'traktor'] : 0) || f.toString().match(/^\(?([^)=]*)\)?\s*=>/)[1].split(',').map(a => a.trim()).filter(Boolean).map(a => arg[a] ?? '1'));
 
 (function same(a, b, path) {

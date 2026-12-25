@@ -1,5 +1,6 @@
 // Minden hang helyben, kódból készül: környezeti zajok, gépek, visszajelzések és évszakonként más zene (a kottát a music.js írja).
 import { phrase, SEASON_MUSIC, freq } from './music.js';
+import { ANIMALS } from './data.js';
 
 export class Sound {
   constructor() { this.on = true; this.music = true; this.vol = 0.7; this.k = 1; this.queue = []; }
@@ -54,6 +55,9 @@ export class Sound {
       case 'tyuk': for (let i = 0; i < 3; i++) this.tone(520 + i * 40, i * 0.13, 0.08, 0.05, 'square', 330); break;
       case 'juh': { const v = this.tone(330, 0, 0.7, 0.07, 'sawtooth', 270); if (v) { const l = this.c.createOscillator(), g = this.c.createGain(); l.frequency.value = 13; g.gain.value = 0.04; l.connect(g).connect(v.gain); l.start(); l.stop(this.c.currentTime + 0.7); } break; }
       case 'tehen': this.tone(145, 0, 1.2, 0.16, 'sawtooth', 98); break;
+      case 'kecske': { const v = this.tone(470, 0, 0.5, 0.06, 'sawtooth', 390); if (v) { const l = this.c.createOscillator(), g = this.c.createGain(); l.frequency.value = 17; g.gain.value = 0.035; l.connect(g).connect(v.gain); l.start(); l.stop(this.c.currentTime + 0.5); } break; }
+      case 'diszno': for (const t of [0, 0.22, 0.4]) { this.tone(120, t, 0.13, 0.12, 'sawtooth', 85); this.hiss(t, 0.1, 0.07, 500); } break;
+      case 'lo': [[900, 0.16, 1250], [1250, 0.3, 900], [900, 0.45, 520]].reduce((t, [f, d, to]) => (this.tone(f, t, d, 0.04, 'sawtooth', to), t + d), 0); break;
       case 'puli': this.tone(430, 0, 0.09, 0.16, 'square', 210); this.tone(430, 0.2, 0.1, 0.14, 'square', 200); break;
     }
   }
@@ -70,7 +74,7 @@ export class Sound {
     if (!this.c || this.c.state !== 'running') return; const t = this.c.currentTime, set = (p, v) => p.setTargetAtTime(v, t, 0.4);
     set(this.wind.g.gain, 0.02 + s.wind * 0.035); this.wind.f.frequency.setTargetAtTime(330 + Math.sin(t * 0.4) * 90 + s.wind * 80, t, 0.5); set(this.rain.g.gain, s.rain * 0.12); set(this.motor.gain, s.engine * 0.11); set(this.thresh.g.gain, s.thresh * (0.05 + 0.02 * Math.sin(t * 9))); set(this.brook.g.gain, s.water * (0.05 + 0.015 * Math.sin(t * 2.1))); set(this.brook2.g.gain, s.water * Math.max(0, 0.02 + 0.03 * Math.sin(t * 3.7) * Math.sin(t * 1.3))); this.season = s.season;
     if (t > this.birdAt) { this.birdAt = t + 1.5 + Math.random() * 6; if (s.rain < 0.2) this.nature(s); }
-    if (t > this.herdAt) { this.herdAt = t + 9 + Math.random() * 14; const l = (s.herd || []).filter(b => !b.left && ['tyuk', 'juh', 'tehen'].includes(b.type)); if (l.length && s.close > 0.1 && s.night < 0.5) this.play(l[Math.floor(Math.random() * l.length)].type, 0.45 * s.close); }
+    if (t > this.herdAt) { this.herdAt = t + 9 + Math.random() * 14; const l = (s.herd || []).filter(b => !b.left && ANIMALS.includes(b.type)); if (l.length && s.close > 0.1 && s.night < 0.5) this.play(l[Math.floor(Math.random() * l.length)].type, 0.45 * s.close); }
     set(this.mus.gain, this.music ? 1 - s.night * 0.35 : 0); if (!this.music) { this.queue.length = 0; this.next = t + 0.5; return; }
     if (this.next < t - 1) this.next = t + 0.2;
     if (this.queue.length < 4 && this.next < t + 1.2) { const p = phrase(s.season, this.part++); for (const n of p.notes) this.queue.push({ n, t: this.next + n.t * p.q, d: n.d * p.q }); this.queue.sort((a, b) => a.t - b.t); this.next += p.len; }

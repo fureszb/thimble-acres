@@ -1,6 +1,7 @@
 // Az összes makettdarab: épületek, gépek, állatok, növények. Minden kódból épül, külső modell nélkül.
 import * as THREE from 'three';
 import { Kit, mesh, matProp, matMetal, matTree, matAnimal, reseed, rnd } from './kit.js';
+import { ANIMALS } from './data.js';
 
 const PI = Math.PI;
 const C = {
@@ -12,6 +13,8 @@ const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 // --- épületek -------------------------------------------------------------
 const flowers = (k, x, y, z, n, w, cols) => { for (let i = 0; i < n; i++) k.ball(0.028, cols[i % cols.length], x + (rnd() - 0.5) * w, y + rnd() * 0.05, z + (rnd() - 0.5) * 0.06, { seg: 6, seg2: 4 }); };
 
+const ORCHARD = [[-1.2, -1.2], [0, -1.25], [1.2, -1.2], [-1.25, -0.05], [0.05, 0], [-1.2, 1.1], [1.25, 1.05]];      // gyümölcsfák helye
+export const inOrchard = (x, z) => ORCHARD.some(([a, b]) => Math.hypot(x - a, z - b) < 0.17);
 const B = {
   haz(k) {
     k.box(2.62, 0.08, 1.72, '#cfc3ae', 0, 0, 0.02);
@@ -145,6 +148,64 @@ const B = {
     for (const s of [-1, 1]) for (const z of [-0.5, 0.2]) k.box(0.05, 0.86, 0.05, C.fa, 0.92 + s * 0.3, 0.05, z); for (const y of [0.2, 0.46, 0.72]) { k.box(0.7, 0.03, 0.8, C.fa2, 0.92, y, -0.15); for (const x of [0.76, 1.08]) for (const z of [-0.4, -0.12, 0.14]) k.cyl(0.115, 0.115, 0.11, (x + z) % 0.2 > 0.05 ? '#f2c84b' : '#e8b33a', x, y + 0.03, z, { seg: 14, vary: 0.08 }); } k.box(0.86, 0.04, 0.96, '#5d7488', 0.92, 0.95, -0.15, { r: [0.08, 0, 0] });
     for (const x of [0.62, 0.86]) { k.cyl(0.08, 0.09, 0.2, C.acel, x, 0.05, 0.6, { seg: 12 }); k.cyl(0.05, 0.08, 0.05, C.acel, x, 0.25, 0.6, { seg: 12 }); }
   },
+  kecske(k) {
+    k.box(2.86, 0.03, 2.86, '#a3a763', 0, 0, 0, { bev: 0.01 });
+    k.fence(-1.42, -1.42, 1.42, -1.42); k.fence(-1.42, -1.42, -1.42, 1.42); k.fence(1.42, -1.42, 1.42, 1.42); k.fence(-1.42, 1.42, 0.3, 1.42); k.fence(0.85, 1.42, 1.42, 1.42);
+    k.box(1.4, 0.44, 0.8, C.fa2, -0.55, 0, -0.9); for (let i = 0; i < 12; i++) k.box(0.02, 0.44, 0.82, C.fa, -1.2 + i * 0.118, 0, -0.9); k.box(0.36, 0.34, 0.03, C.sotet, -0.75, 0.01, -0.49); k.window(0.18, 0.15, -0.2, 0.2, -0.49, 0, C.meszelt);
+    k.gable(1.4, 0.8, 0.28, C.fa2, -0.55, 0.44, -0.9); k.roof(1.4, 0.82, 0.34, '#5c7f4a', -0.55, 0.42, -0.9, { rows: 4, over: 0.1 });
+    for (const [x, z, h] of [[0.75, -0.75, 0.3], [1.05, -0.95, 0.18], [0.95, -0.45, 0.14]]) k.box(0.34, h, 0.3, '#a19a8f', x, 0, z, { bev: 0.05, vary: 0.1, r: [0, x, 0] });      // kövek, amikre felmásznak
+    k.box(0.6, 0.08, 0.16, C.fa, 0.85, 0.05, 1.1); k.blob(0.1, C.szalma, 0.72, 0.15, 1.1, { det: 1, s: [1.6, 0.7, 0.8] }); k.blob(0.1, C.szalma, 1.0, 0.15, 1.1, { det: 1, s: [1.6, 0.7, 0.8] });
+  },
+  diszno(k) {
+    k.box(3.86, 0.03, 2.86, '#a3855c', 0, 0, 0, { bev: 0.01 });
+    k.fence(-1.92, -1.42, 1.92, -1.42); k.fence(-1.92, -1.42, -1.92, 1.42); k.fence(1.92, -1.42, 1.92, 1.42); k.fence(-1.92, 1.42, 0.6, 1.42); k.fence(1.2, 1.42, 1.92, 1.42);
+    k.box(2.3, 0.4, 0.86, '#c98f74', -0.7, 0, -0.93); k.box(2.34, 0.1, 0.9, '#8f4b38', -0.7, 0, -0.93); for (const x of [-1.4, -0.7, 0]) { k.box(0.42, 0.3, 0.03, C.sotet, x, 0.01, -0.49); k.box(0.48, 0.04, 0.05, C.fa2, x, 0.31, -0.485); }
+    k.gable(2.3, 0.86, 0.3, '#c98f74', -0.7, 0.4, -0.93); k.roof(2.3, 0.88, 0.36, C.cserep, -0.7, 0.38, -0.93, { rows: 4, over: 0.08 });
+    k.cyl(0.55, 0.55, 0.012, '#6b4a31', 1.05, 0.026, -0.35, { seg: 22, s: [1.15, 1, 0.8] }); k.cyl(0.44, 0.44, 0.012, '#5a3d29', 1.1, 0.032, -0.33, { seg: 22, s: [1.1, 1, 0.75] }); for (let i = 0; i < 7; i++) k.blob(0.05, '#7a583b', 1.05 + Math.cos(i) * 0.6, 0.03, -0.35 + Math.sin(i) * 0.42, { det: 1, s: [1.4, 0.5, 1] });
+    k.box(1.1, 0.1, 0.2, C.fa, -1.0, 0.02, 1.2); k.box(1.0, 0.03, 0.13, '#e0c58a', -1.0, 0.095, 1.2); for (let i = 0; i < 5; i++) k.ball(0.045, ['#e8892b', '#c9a35a'][i % 2], -1.35 + i * 0.17, 0.14, 1.2, { seg: 7, seg2: 5 });
+  },
+  lo(k) {
+    k.box(3.86, 0.03, 3.86, '#c2a877', 0, 0, 0, { bev: 0.01 }); k.box(3.2, 0.01, 2.3, '#cdb486', 0, 0.026, 0.55);
+    for (const s of [[-1.92, -1.92, 1.92, -1.92], [-1.92, -1.92, -1.92, 1.92], [1.92, -1.92, 1.92, 1.92], [-1.92, 1.92, 0.8, 1.92], [1.5, 1.92, 1.92, 1.92]]) k.fence(...s);
+    k.box(3.3, 0.66, 1.0, '#efe3cb', 0, 0, -1.35); k.box(3.34, 0.14, 1.04, C.fa, 0, 0, -1.35); k.gable(3.3, 1.0, 0.5, C.fa, 0, 0.66, -1.35); k.roof(3.3, 1.02, 0.56, '#5d7488', 0, 0.64, -1.35, { rows: 6 });
+    for (const x of [-1.15, -0.38, 0.38, 1.15]) { k.box(0.48, 0.5, 0.04, C.sotet, x, 0.02, -0.84); k.box(0.5, 0.24, 0.05, '#2f6f63', x, 0.02, -0.83); k.rod([x - 0.22, 0.05, -0.8], [x + 0.22, 0.23, -0.8], 0.012, C.meszelt); k.box(0.56, 0.05, 0.05, C.fa2, x, 0.52, -0.83); }
+    for (const [x, z, c] of [[-0.9, 0.6, C.piros], [0.95, 0.75, C.kek]]) { for (const s of [-1, 1]) { k.box(0.06, 0.32, 0.06, C.meszelt, x + s * 0.34, 0, z); k.box(0.12, 0.03, 0.22, C.fa, x + s * 0.34, 0, z); } for (const y of [0.12, 0.24]) for (let i = 0; i < 4; i++) k.rod([x - 0.32 + i * 0.16, y, z], [x - 0.16 + i * 0.16, y, z], 0.02, i % 2 ? C.meszelt : c); }      // ugratóakadályok
+    k.box(0.5, 0.12, 0.2, '#9b9384', -1.55, 0, 1.6); k.box(0.44, 0.02, 0.14, '#5fa3c4', -1.55, 0.105, 1.6); k.ball(0.06, '#f1c53a', 0, 1.18, -0.85, { s: [1, 1, 0.3] });
+  },
+  gyumolcsos(k) {
+    k.box(3.86, 0.03, 3.86, '#8fae55', 0, 0, 0, { bev: 0.01 }); k.fence(-1.92, -1.92, 1.92, -1.92); k.fence(-1.92, -1.92, -1.92, 1.92); k.fence(1.92, -1.92, 1.92, 1.92); k.fence(-1.92, 1.92, -0.4, 1.92); k.fence(0.4, 1.92, 1.92, 1.92);
+    for (const [x, z] of ORCHARD) k.cyl(0.2, 0.22, 0.02, '#7a5a3c', x, 0.025, z, { seg: 14 });
+    for (const [x, z, c] of [[-0.25, 1.55, '#cf3a2a'], [0.2, 1.6, '#f2a24a']]) { k.box(0.32, 0.16, 0.24, C.fa2, x, 0.03, z); for (let i = 0; i < 6; i++) k.ball(0.05, c, x - 0.1 + (i % 3) * 0.1, 0.21, z - 0.05 + (i / 3 | 0) * 0.1, { seg: 7, seg2: 5, vary: 0.1 }); }
+    for (const s of [-1, 1]) k.rod([0.95 + s * 0.1, 0, 0.1], [0.95 + s * 0.05, 1.0, -0.2], 0.018, C.fa); for (let i = 0; i < 6; i++) k.rod([0.85 + i * 0.008, 0.12 + i * 0.15, 0.065 - i * 0.045], [1.05 - i * 0.008, 0.12 + i * 0.15, 0.065 - i * 0.045], 0.012, C.fa2);
+  },
+  lekvaros(k) {
+    k.box(2.76, 0.05, 1.76, '#bfae94', 0, 0, 0); k.box(1.6, 0.62, 1.12, '#f4d9c4', -0.5, 0.05, -0.2); k.box(1.64, 0.14, 1.16, '#a8421f', -0.5, 0.05, -0.2); k.gable(1.6, 1.12, 0.46, '#f4d9c4', -0.5, 0.67, -0.2); k.roof(1.6, 1.14, 0.52, '#8a3b52', -0.5, 0.65, -0.2, { rows: 6 });
+    k.box(0.34, 0.46, 0.04, '#6e4a2c', -1.0, 0.06, 0.37); for (const x of [-0.5, -0.05]) k.window(0.24, 0.24, x, 0.34, 0.375, 0, '#a8421f'); k.box(0.16, 0.4, 0.16, C.meszelt, -0.1, 1.0, -0.35); k.box(0.2, 0.04, 0.2, '#a8421f', -0.1, 1.4, -0.35);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; k.blob(0.075, '#8b857b', 0.88 + Math.cos(a) * 0.3, 0.09, -0.15 + Math.sin(a) * 0.3, { det: 1 }); } k.cyl(0.2, 0.2, 0.03, '#ff9a3c', 0.88, 0.05, -0.15, { glow: true, vary: 0 }); k.cyl(0.3, 0.22, 0.26, '#b8683a', 0.88, 0.2, -0.15, { seg: 20 }); k.cyl(0.27, 0.27, 0.012, '#8e2436', 0.88, 0.45, -0.15, { seg: 20 }); k.rod([0.8, 0.4, -0.1], [1.12, 0.85, 0.05], 0.018, C.fa2);      // üst
+    k.box(1.1, 0.04, 0.26, C.fa2, 0.45, 0.28, 0.62); for (const s of [-0.48, 0.48]) k.box(0.04, 0.24, 0.22, C.fa, 0.45 + s, 0.05, 0.62); for (let i = 0; i < 6; i++) { const x = 0.02 + i * 0.17, c = i % 2 ? '#ee9a35' : '#a8321f'; k.cyl(0.055, 0.055, 0.12, c, x, 0.32, 0.62, { seg: 12 }); k.cyl(0.06, 0.06, 0.03, i % 2 ? C.kek : '#f6f1e6', x, 0.44, 0.62, { seg: 12 }); }
+  },
+  // ünnepi díszek
+  himes(k) {
+    k.cyl(0.34, 0.38, 0.1, '#b5aa98', 0, 0, 0, { seg: 20 }); for (let i = 0; i < 16; i++) k.rod([Math.cos(i * 0.4) * 0.24, 0.1, Math.sin(i * 0.4) * 0.24], [Math.cos(i * 0.4) * 0.3, 0.2 + (i % 3) * 0.03, Math.sin(i * 0.4) * 0.3], 0.012, C.zold, { seg: 4 });
+    k.ball(0.27, '#c8202c', 0, 0.42, 0, { s: [0.95, 1.28, 0.95], seg: 26, seg2: 18 }); const at = y => Math.sqrt(Math.max(0, 1 - ((y - 0.42) / 0.346) ** 2)) * 0.257; for (const y of [0.3, 0.55]) k.cyl(at(y) + 0.006, at(y) + 0.006, 0.022, '#fbf6ea', 0, y, 0, { seg: 26 });
+    for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; k.ball(0.03, i % 2 ? '#f1c53a' : '#fbf6ea', Math.cos(a) * 0.262, 0.43, Math.sin(a) * 0.262, { seg: 8, seg2: 6 }); if (i % 2) for (const y of [0.225, 0.66]) k.ball(0.022, '#f1c53a', Math.cos(a) * at(y), y, Math.sin(a) * at(y), { seg: 7, seg2: 5 }); }
+  },
+  koszoru(k) {
+    k.cyl(0.2, 0.24, 0.07, '#b5aa98', 0, 0, 0, { seg: 16 }); k.rod([0, 0, 0], [0, 1.3, 0], 0.032, C.fa); k.rod([-0.3, 1.25, 0], [0.3, 1.25, 0], 0.02, C.fa);
+    for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2, x = Math.cos(a) * 0.28, z = Math.sin(a) * 0.28; k.blob(0.055, i % 3 ? '#e2bf62' : '#c99a3a', x, 0.8, z, { det: 1, s: [1, 1.2, 1] }); if (i % 5 === 0) { k.ball(0.035, i % 2 ? C.piros : '#3f6bb8', x * 1.15, 0.82, z * 1.15, { seg: 8, seg2: 6 }); k.rod([x, 0.75, z], [x * 1.1, 0.48, z * 1.1], 0.013, i % 2 ? C.piros : C.meszelt); } }
+    for (let i = 0; i < 4; i++) { const a = i * PI / 2 + 0.78; for (let q = 0; q < 7; q++) { const t = q / 6, r = 0.28 * Math.cos(t * 1.5); k.blob(0.042, q % 2 ? '#e2bf62' : '#d0a544', Math.cos(a) * r, 0.82 + Math.sin(t * 1.5) * 0.36, Math.sin(a) * r, { det: 1 }); } } k.ball(0.055, C.piros, 0, 1.33, 0);
+  },
+  fenyo(k) {
+    k.cyl(0.16, 0.13, 0.16, C.piros, 0, 0, 0, { seg: 14 }); k.rod([0, 0.1, 0], [0, 0.4, 0], 0.04, C.fa);
+    for (let i = 0; i < 5; i++) k.add(new THREE.ConeGeometry(0.4 * (1 - i * 0.18), 0.4, 13, 1), i % 2 ? '#2f6a45' : '#387a50', { p: [0, 0.44 + i * 0.21, 0], r: [0, i, 0] });
+    for (let i = 0; i < 26; i++) { const t = i / 26, a = i * 1.15, r = 0.37 * (1 - t * 0.86); k.ball(0.028, ['#ffd86b', '#ff6a5a', '#7ec8ff', '#fff2c4'][i % 4], Math.cos(a) * r, 0.34 + t * 1.02, Math.sin(a) * r, { glow: true, vary: 0, seg: 8, seg2: 6 }); }
+    k.add(new THREE.OctahedronGeometry(0.09), '#ffd23e', { p: [0, 1.56, 0], s: [1, 1.3, 0.5] }); for (const [x, z, c] of [[0.28, 0.26, '#2b4a9b'], [-0.27, 0.28, '#f1b92f'], [0.02, 0.36, '#d3382b']]) { k.box(0.16, 0.13, 0.16, c, x, 0, z); k.box(0.165, 0.135, 0.03, '#fbf6ea', x, 0, z); }
+  },
+  kupa(k) {
+    k.box(0.5, 0.12, 0.5, '#8a8377', 0, 0, 0, { bev: 0.02 }); k.box(0.36, 0.42, 0.36, '#c9c2b4', 0, 0.12, 0, { bev: 0.03 }); k.box(0.24, 0.12, 0.012, '#e8b730', 0, 0.28, 0.182); k.box(0.42, 0.05, 0.42, '#8a8377', 0, 0.54, 0);
+    const g = '#f1c53a'; k.cyl(0.07, 0.12, 0.05, g, 0, 0.59, 0, { seg: 18 }); k.cyl(0.03, 0.045, 0.1, g, 0, 0.64, 0, { seg: 14 }); k.cyl(0.17, 0.07, 0.2, g, 0, 0.73, 0, { seg: 22 }); k.cyl(0.185, 0.18, 0.03, '#ffdf7a', 0, 0.92, 0, { seg: 22 });
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const a = -1.3 + i * 0.5, b = a + 0.5; k.rod([s * (0.14 + Math.cos(a) * 0.1), 0.83 + Math.sin(a) * 0.08, 0], [s * (0.14 + Math.cos(b) * 0.1), 0.83 + Math.sin(b) * 0.08, 0], 0.014, g, { seg: 6 }); }
+  },
   bala(k) { for (const [x, y, z] of [[-0.22, 0, 0], [0.22, 0, 0], [0, 0.36, 0]]) { k.cyl(0.21, 0.21, 0.62, C.szalma, x, y - 0.1, z, { r: [PI / 2, 0, 0], seg: 16, vary: 0.08 }); for (const s of [-0.18, 0, 0.18]) k.cyl(0.214, 0.214, 0.02, '#c69b3f', x, y + 0.2, z + s, { r: [PI / 2, 0, 0], seg: 16 }); } },
   viragos(k) {
     k.box(0.86, 0.09, 0.86, '#b5aa98', 0, 0, 0); k.box(0.76, 0.05, 0.76, '#5b4030', 0, 0.06, 0);
@@ -181,16 +242,25 @@ const rotor = () => { const k = new Kit(); for (let i = 0; i < 14; i++) { const 
 const cache = {};
 export function building(type, lvl = 1, w, d) {
   if (!cache[type]) { reseed(type.length * 7919 + 13); const k = new Kit(); B[type](k); cache[type] = k.build(); }
-  const g = mesh(cache[type], type === 'silo' || type === 'szelkut' ? matMetal : matProp);
+  const g = mesh(cache[type], type === 'silo' || type === 'szelkut' || type === 'kupa' ? matMetal : matProp);
   if (type === 'malom') { const s = sails(); s.position.set(0, 1.53, 0.7); g.add(s); g.userData.anim = (t, dt, wind) => { s.rotation.z -= dt * (0.25 + wind * 0.9); }; }
   if (type === 'szelkut') { const s = rotor(); s.position.set(0, 1.75, 0.18); g.add(s); g.userData.anim = (t, dt, wind) => { s.rotation.z -= dt * (0.8 + wind * 3); }; }
   if (type === 'golya') { const s = stork(); s.position.set(0, 1.74, 0); s.scale.setScalar(1.1); g.add(s); g.userData.anim = (t, dt, w, season) => { s.visible = season !== 3; s.rotation.y = Math.sin(t * 0.13) * 1.5; s.userData.head.rotation.x = Math.max(0, Math.sin(t * 0.7)) * -0.9; }; }
+  if (type === 'gyumolcsos') orchard(g);
   if (lvl > 1) {
     const [W, D, H] = SIZE[type] || [w, d, new THREE.Box3().setFromObject(g).max.y];
-    if (!SIZE[type] && !['tyuk', 'juh', 'tehen', 'mehes'].includes(type)) { const y = 1 + 0.07 * (lvl - 1); for (const c of g.children) c.scale.y = y; }      // magasabb falak, nagyobb tárolók
+    if (!SIZE[type] && ![...ANIMALS, 'mehes', 'gyumolcsos'].includes(type)) { const y = 1 + 0.07 * (lvl - 1); for (const c of g.children) c.scale.y = y; }      // magasabb falak, nagyobb tárolók
     g.add(adorn(type, lvl, W, D, H));
   }
   return g;
+}
+
+// a gyümölcsös fái példányosítva; a gyümölcs csak a maga évszakában látszik
+let trees = null;
+function orchard(g) {
+  if (!trees) { reseed(77); const fruit = c => { const k = new Kit(); for (let i = 0; i < 20; i++) { const a = i * 2.4, e = (i % 7) / 7 * 1.3 - 0.35, r = 0.34; k.ball(0.04, c, Math.cos(a) * Math.cos(e) * r * 1.1, 0.71 + Math.sin(e) * r * 0.9, Math.sin(a) * Math.cos(e) * r, { seg: 6, seg2: 5, vary: 0.12 }); } return k.geo(); }; trees = { fa: treeGeo.gyumolcs(), 1: fruit('#f2a24a'), 2: fruit('#cf3a2a') }; }
+  const M = new THREE.Matrix4(), many = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, ORCHARD.length); ORCHARD.forEach(([x, z], i) => m.setMatrixAt(i, M.makeRotationY(i * 1.9).scale(new THREE.Vector3(1, 1, 1).setScalar(0.92 + (i % 3) * 0.08)).setPosition(x, 0.03, z))); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  many(trees.fa, matTree); const f = { 1: many(trees[1], matProp), 2: many(trees[2], matProp) }; f[1].visible = false; g.userData.anim = (t, dt, w, season) => { for (const k of [1, 2]) f[k].visible = season === k; };
 }
 
 export function stork(flying) {
@@ -292,6 +362,35 @@ export const animalGeo = {
       for (const z of [0.2, -0.24]) { k.box(0.07, 0.28, 0.075, w, s * 0.1, 0.03, z, p(0, { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.32, 1], bev: 0.02 })); k.box(0.075, 0.04, 0.08, '#3a2d26', s * 0.1, 0, z, p(0, { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.32, 1] })); }
     }
     k.rod([0, 0.5, -0.34], [0, 0.25, -0.39], 0.012, a, p(0)); k.ball(0.028, w, 0, 0.23, -0.39, p(0));
+  }),
+  kecske: () => beast((k, p) => {
+    const h = { head: [0.33, 0.17, 1] }, w = '#f3ede0', b = '#8a6a4c';
+    k.ball(0.12, w, 0, 0.29, 0, p(0, { s: [0.8, 0.88, 1.6], seg: 12, seg2: 9 })); k.ball(0.1, b, 0, 0.31, -0.08, p(0, { s: [0.86, 0.86, 1.1] })); k.rod([0, 0.33, 0.14], [0, 0.43, 0.22], 0.052, w, p(0, { ...h, seg: 8 }));
+    k.box(0.075, 0.08, 0.14, w, 0, 0.41, 0.27, p(0, { ...h, r: [0.4, 0, 0], bev: 0.028 })); k.add(new THREE.ConeGeometry(0.02, 0.09, 6), '#d9cfba', p(0, { ...h, p: [0, 0.345, 0.32], r: [PI, 0, 0] }));      // szakáll
+    for (const s of [-1, 1]) {
+      k.rod([s * 0.025, 0.48, 0.23], [s * 0.04, 0.57, 0.17], 0.013, '#6b5a48', p(0, { ...h, seg: 6 })); k.rod([s * 0.04, 0.57, 0.17], [s * 0.05, 0.6, 0.09], 0.01, '#6b5a48', p(0, { ...h, r2: 0.003, seg: 6 })); k.box(0.07, 0.018, 0.03, b, s * 0.068, 0.45, 0.22, p(0, { ...h, r: [0, 0, s * -0.3] })); k.ball(0.009, '#1d1a18', s * 0.036, 0.455, 0.3, p(0, { ...h, seg: 6, seg2: 4 }));
+      for (const z of [0.12, -0.14]) k.box(0.038, 0.22, 0.04, z > 0 ? w : b, s * 0.06, 0, z, p(0, { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.23, 1], bev: 0.01 }));
+    }
+    k.add(new THREE.ConeGeometry(0.024, 0.08, 6), b, p(0, { p: [0, 0.39, -0.2], r: [-0.5, 0, 0] }));
+  }),
+  diszno: () => beast((k, p) => {
+    const h = { head: [0.24, 0.18, 1] }, a = '#eeb1a2', d = '#d98f82';
+    k.ball(0.165, a, 0, 0.23, 0, p(0, { s: [0.88, 0.85, 1.5], seg: 16, seg2: 11 })); k.ball(0.105, a, 0, 0.255, 0.23, p(0, { ...h, s: [0.95, 0.95, 1], seg: 12, seg2: 9 })); k.cyl(0.045, 0.048, 0.06, d, 0, 0.235, 0.31, p(0, { ...h, r: [PI / 2, 0, 0], seg: 12 })); k.ball(0.09, '#c98d80', 0.05, 0.27, -0.1, p(0, { s: [0.95, 0.85, 1] }));
+    for (const s of [-1, 1]) {
+      k.box(0.06, 0.07, 0.014, d, s * 0.06, 0.32, 0.25, p(0, { ...h, r: [0.7, 0, s * -0.35], bev: 0.006 })); k.ball(0.011, '#241a18', s * 0.045, 0.285, 0.32, p(0, { ...h, seg: 6, seg2: 4 })); k.ball(0.009, '#a35f55', s * 0.016, 0.237, 0.372, p(0, { ...h, seg: 6, seg2: 4 }));
+      for (const z of [0.13, -0.14]) k.box(0.055, 0.12, 0.06, a, s * 0.08, 0, z, p(0, { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.13, 1], bev: 0.014 }));
+    }
+    for (let i = 0; i < 6; i++) { const f = q => [Math.cos(q * 1.4) * 0.022, 0.28 + Math.sin(q * 1.4) * 0.022, -0.24 - q * 0.011]; k.rod(f(i), f(i + 1), 0.008, d, p(0, { seg: 5 })); }
+  }),
+  lo: () => beast((k, p) => {
+    const h = { head: [0.6, 0.27, 1] }, a = '#8a4f2a', d = '#2c211c', w = '#fbf6ea';
+    k.ball(0.18, a, 0, 0.5, 0, p(0, { s: [0.82, 0.92, 1.75], seg: 16, seg2: 11 })); k.rod([0, 0.56, 0.24], [0, 0.82, 0.42], 0.085, a, p(0, { ...h, r2: 0.055, seg: 10 })); k.box(0.1, 0.11, 0.25, a, 0, 0.78, 0.49, p(0, { ...h, r: [0.55, 0, 0], bev: 0.035 })); k.box(0.035, 0.015, 0.2, w, 0, 0.865, 0.5, p(0, { ...h, r: [0.55, 0, 0] })); k.box(0.085, 0.075, 0.07, '#4a3026', 0, 0.735, 0.6, p(0, { ...h, r: [0.55, 0, 0], bev: 0.025 }));
+    for (let i = 0; i < 8; i++) k.box(0.035, 0.12, 0.06, d, 0, 0.6 + i * 0.034, 0.19 + i * 0.027, p(0, { ...h, r: [-0.9, 0, 0], vary: 0.1 })); k.box(0.2, 0.05, 0.22, '#d3382b', 0, 0.645, -0.02, p(0, { bev: 0.02 })); k.box(0.14, 0.05, 0.17, '#5a3d28', 0, 0.68, -0.02, p(0, { bev: 0.02 }));      // sörény, nyereg
+    for (const s of [-1, 1]) {
+      k.add(new THREE.ConeGeometry(0.022, 0.08, 5), a, p(0, { ...h, p: [s * 0.035, 0.905, 0.42] })); k.ball(0.012, '#1d1a18', s * 0.05, 0.82, 0.48, p(0, { ...h, seg: 6, seg2: 4 }));
+      for (const z of [0.21, -0.23]) { const l = { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.42, 1] }; k.box(0.062, 0.4, 0.07, a, s * 0.085, 0.05, z, p(0, { ...l, bev: 0.02 })); k.box(0.066, 0.07, 0.074, w, s * 0.085, 0.045, z, p(0, l)); k.box(0.07, 0.05, 0.08, d, s * 0.085, 0, z, p(0, l)); }
+    }
+    k.rod([0, 0.58, -0.3], [0, 0.42, -0.4], 0.035, d, p(0)); k.rod([0, 0.44, -0.39], [0, 0.2, -0.41], 0.042, d, p(0, { r2: 0.015 }));
   }),
   roka: () => beast((k, p) => {
     const h = { head: [0.2, 0.12, 1] }, o = '#d9702a', w = '#fbf3e6', d = '#3a2a24';

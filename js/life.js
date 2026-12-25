@@ -1,16 +1,21 @@
 // Ami mozog: gépek, teherautó, állatok, a gazda és a kutyája, gólya.
 import * as THREE from 'three';
 import { HALF, SOUTH, bridgeHeight, footing, ground, plank, plotAt, edge, PLOT, WATER_Y, toTile, clamp, waterField, inMap } from './map.js';
-import { BUILDINGS, NATURE } from './data.js';
+import { BUILDINGS, NATURE, ANIMALS } from './data.js';
 import { matAnimal, depthAnimal } from './kit.js';
-import { vehicle, animalGeo, farmer, stork } from './models.js';
+import { vehicle, animalGeo, farmer, stork, inOrchard } from './models.js';
 import { Folk } from './folk.js';
 import { Wild } from './wild.js';
+import { Crew } from './crew.js';
+import { Feast } from './feast.js';
 
 const PENS = {                             // hol járkálhatnak az állatok a karám közepéhez képest: x0, x1, z0, z1
-  tyuk: { a: [-1.2, 1.2, -0.25, 1.2], sp: 0.42, step: 26, turn: 8, sz: 1 },
-  juh: { a: [-1.65, 1.65, -0.1, 1.15], sp: 0.3, step: 17, turn: 3, sz: 1 },
-  tehen: { a: [-1.5, 1.05, 0.0, 1.15], sp: 0.24, step: 12, turn: 2, sz: 1 },
+  tyuk: { a: [-1.2, 1.2, -0.25, 1.2], sp: 0.42, step: 26, turn: 8, r: 0.2 },
+  juh: { a: [-1.65, 1.65, -0.1, 1.15], sp: 0.3, step: 17, turn: 3, r: 0.38 },
+  tehen: { a: [-1.5, 1.05, 0.0, 1.15], sp: 0.24, step: 12, turn: 2, r: 0.55 },
+  kecske: { a: [-1.15, 1.15, -0.1, 0.9], sp: 0.38, step: 18, turn: 4, r: 0.36 },
+  diszno: { a: [-1.6, 1.6, -0.1, 0.95], sp: 0.22, step: 24, turn: 3, r: 0.44 },
+  lo: { a: [-1.55, 1.55, -0.2, 1.5], sp: 0.5, step: 9, turn: 2, r: 0.6 },
 };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), E = new THREE.Euler();
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -19,7 +24,7 @@ export class Life {
   constructor(scene, sim, fx, q) {
     this.scene = scene; this.sim = sim; this.fx = fx; this.q = q; this.t = 0;
     this.cars = new Map(); for (const m of sim.machines) this.addCar(m); sim.on('machineNew', m => this.addCar(m)).on('machineUp', m => this.regear(m));
-    this.herd = {}; for (const k of ['tyuk', 'juh', 'tehen', 'puli', 'roka']) {
+    this.herd = {}; for (const k of [...ANIMALS, 'puli', 'roka']) {
       const g = animalGeo[k](), cap = k === 'puli' || k === 'roka' ? 1 : 140, act = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); act.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aAct', act);
       const m = new THREE.InstancedMesh(g, matAnimal, cap); m.customDepthMaterial = depthAnimal; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); this.herd[k] = { m, act, list: [] };
     }
@@ -29,7 +34,7 @@ export class Life {
     const [hx, hz] = sim.mine?.home || [-1.6, 0.3]; this.f = { x: hx, z: hz, y: 0, h: 0, v: 0, phase: 0, hop: 0, home: [hx, hz], mesh: farmer(sim.mine?.color) }; scene.add(this.f.mesh);
     this.truck = vehicle('teher'); this.truck.visible = false; scene.add(this.truck); this.truckT = -1;
     this.bird = stork(true); this.bird.visible = false; scene.add(this.bird);
-    sim.on('sale', () => { if (this.truckT < 0) this.truckT = 0; }); this.folk = new Folk(scene, sim, fx, this); this.wild = new Wild(scene, sim, fx, this);
+    sim.on('sale', () => { if (this.truckT < 0) this.truckT = 0; }); this.folk = new Folk(scene, sim, fx, this); this.wild = new Wild(scene, sim, fx, this); this.crew = new Crew(scene, sim, fx, this); this.feast = new Feast(scene, sim, fx, this);
   }
   addCar(m) { const g = vehicle(m.type, m.lvl, m.parts); g.position.set(m.x, 0, m.z); g.userData.m = m; this.scene.add(g); this.cars.set(m, g); }
   regear(m) { this.scene.remove(this.cars.get(m)); this.cars.delete(m); this.addCar(m); }
@@ -70,12 +75,12 @@ export class Life {
           a.x += Math.sin(a.h) * v * dt; a.z += Math.cos(a.h) * v * dt; a.phase += v * dt * p.step * 1.3; a.amp += (0.75 - a.amp) * Math.min(1, dt * 6); a.wantHead = 0;
           if (d < 0.12 || a.wait < -9) { a.tx = null; a.wait = 1.5 + Math.random() * 6; a.graze = Math.random() < 0.75; }
         }
-        for (const o of H.list) if (o !== a && o.b === a.b) { const dx = a.x - o.x, dz = a.z - o.z, r = k === 'tehen' ? 0.55 : k === 'juh' ? 0.38 : 0.2, d = Math.hypot(dx, dz); if (d < r && d > 0.001) { const f = (r - d) * dt * 1.5; a.x += dx / d * f; a.z += dz / d * f; } }
+        for (const o of H.list) if (o !== a && o.b === a.b) { const dx = a.x - o.x, dz = a.z - o.z, r = p.r, d = Math.hypot(dx, dz); if (d < r && d > 0.001) { const f = (r - d) * dt * 1.5; a.x += dx / d * f; a.z += dz / d * f; } }
         a.x = clamp(a.x, a.cx + p.a[0], a.cx + p.a[1]); a.z = clamp(a.z, a.cz + p.a[2], a.cz + p.a[3]);
         a.head += ((a.wantHead || 0) - a.head) * Math.min(1, dt * 5); a.jump = Math.max(0, (a.jump || 0) - dt * 2); a.y = Math.sin(a.jump * Math.PI) * 0.12;
       }
     }
-    this.moveDog(dt); this.moveFarmer(dt); this.folk.update(dt, simDt); if (wx === 'jeg' && run) for (let i = 0; i < 3; i++) if (Math.random() < dt * 60) this.fx.spawn('jeg', (Math.random() - 0.5) * 26, 3.4, clamp(cam.position.z - 14, 0, SOUTH - HALF) + (Math.random() - 0.5) * 26, 0.4, -3, 0.2, 1.2);
+    this.moveDog(dt); this.moveFarmer(dt); this.folk.update(dt, simDt); this.crew.update(dt, simDt); this.feast.update(dt); if (wx === 'jeg' && run) for (let i = 0; i < 3; i++) if (Math.random() < dt * 60) this.fx.spawn('jeg', (Math.random() - 0.5) * 26, 3.4, clamp(cam.position.z - 14, 0, SOUTH - HALF) + (Math.random() - 0.5) * 26, 0.4, -3, 0.2, 1.2);
     for (const k in this.herd) {
       const { m, act, list } = this.herd[k]; let n = 0, last = null;
       for (const a of list.slice(0, m.instanceMatrix.count)) { const s = (a.s || 1) * (a.b?.cub && a.b !== last ? 0.55 : 1); last = a.b; m.setMatrixAt(n, M.compose(P.set(a.x, (a.y || 0) + 0.02 + Math.abs(Math.sin(a.phase)) * a.amp * 0.012, a.z), a.roll ? Q.setFromEuler(E.set(0, a.h, a.roll, 'YXZ')) : Q.setFromAxisAngle(UP, a.h), S.set(s, s, s))); act.array.set([a.phase, a.amp, a.head], n * 3); n++; }
@@ -84,7 +89,7 @@ export class Life {
     this.moveTruck(dt); this.moveBird(dt, season, wx);
     // kéményfüst, méhek
     if (Math.random() < dt * (season === 3 ? 5 : season === 2 ? 2.5 : 1)) this.fx.spawn('fust', -0.88, 1.56, -2.1, 0.12, 0.35, 0.02, 0.8);
-    for (const b of this.sim.buildings) if (b.type === 'kemence' && !b.left && !b.off && !b.idle && Math.random() < dt * 5) this.fx.spawn('fust', b.i - HALF + 2.3, 1.2, b.j - HALF + 0.72, 0.1, 0.4, 0.02, 0.9);
+    for (const b of this.sim.buildings) if ((b.type === 'kemence' || b.type === 'lekvaros') && !b.left && !b.off && !b.idle && Math.random() < dt * 5) { const oven = b.type === 'kemence'; this.fx.spawn('fust', b.i - HALF + (oven ? 2.3 : 2.38), oven ? 1.2 : 0.6, b.j - HALF + (oven ? 0.72 : 0.85), 0.1, 0.4, 0.02, 0.9); }
     if (season < 2 && !['eso', 'vihar', 'jeg'].includes(wx)) for (const b of this.sim.buildings) if (b.type === 'mehes' && !b.left && Math.random() < dt * 8) this.fx.spawn('meh', b.i - HALF + 0.3 + Math.random() * 1.4, 0.35 + Math.random() * 0.35, b.j - HALF + 0.6 + Math.random() * 0.6);
   }
 
@@ -122,6 +127,11 @@ export class Life {
       case 'tyuk': return box(-1.25, 0.05, -1.35, -0.35);
       case 'juh': return box(-1.95, 0.45, -1.4, -0.3);
       case 'tehen': return box(-1.8, 1.8, -1.9, -0.45);
+      case 'kecske': return box(-1.3, 0.2, -1.35, -0.45);
+      case 'diszno': return box(-1.9, 0.5, -1.4, -0.45);
+      case 'lo': return box(-1.75, 1.75, -1.9, -0.78);
+      case 'gyumolcsos': return inOrchard(lx, lz);
+      case 'lekvaros': return box(-1.35, 0.35, -0.8, 0.45) || Math.hypot(lx - 0.88, lz + 0.15) < 0.4;
       case 'orlo': return box(-1.35, 0.35, -0.8, 0.45);
       case 'kemence': return box(-1.35, 0.25, -0.8, 0.45) || Math.hypot(lx - 0.8, lz + 0.1) < 0.5;
       case 'sajt': return box(-1.35, 0.45, -0.8, 0.45);
@@ -167,7 +177,7 @@ export class Life {
     for (const k in PENS) for (const a of this.herd[k].list) tryIt(Math.hypot(a.x - f.x, a.z - f.z) * 0.6, 0.45, { kind: 'pet', a, b: a.b, species: k });
     const dog = Math.hypot(this.dog.x - f.x, this.dog.z - f.z); if (dog < 1.3) tryIt(0.95, 1, { kind: 'pet', a: this.dog, species: 'puli' });      // mindig kéznél van, de a többi teendő előbbre való
     this.folk.nearby(tryIt);
-    for (const m of this.sim.machines) tryIt(Math.hypot(m.x - f.x, m.z - f.z) * 0.8, 0.9, m.broken || m.fix || m.by ? { kind: 'gepek' } : { kind: 'vezet', m });
+    this.feast.nearby(tryIt); for (const m of this.sim.machines) tryIt(Math.hypot(m.x - f.x, m.z - f.z) * 0.8, 0.9, m.broken || m.fix || m.by ? { kind: 'gepek' } : { kind: 'vezet', m });
     const c = this.sim.cell(toTile(f.x), toTile(f.z)), c2 = this.sim.cell(toTile(f.x + Math.sin(f.h) * 0.7), toTile(f.z + Math.cos(f.h) * 0.7)); const fl = c?.tiles ? c : c2?.tiles ? c2 : null; if (fl) tryIt(0.8, 1, { kind: 'tabla', f: fl });
     const yard = this.pen(f.x, f.z); if (yard?.n && !yard.fed && !yard.left) tryIt(0.35, 1, { kind: 'etet', b: yard });
     let tree = null, td = 1.15; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = this.sim.cell(toTile(f.x) + a, toTile(f.z) + b); if (!NATURE[q?.type] || q.left) continue; const e = Math.hypot(q.i - HALF + 0.5 - f.x, q.j - HALF + 0.5 - f.z); if (e < td) { td = e; tree = q; } } if (tree) tryIt(td * 0.6, 1, { kind: 'vag', b: tree });

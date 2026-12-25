@@ -9,20 +9,26 @@ import { readFile, writeFile, rename, copyFile, constants } from 'node:fs/promis
 import { join, resolve, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { Backups, dayOf, isId, BEFORE } from './mentesek.mjs';
+import { Notifier, subscription, prefs, MAX_DEVICES } from './ertesites.mjs';
+import { Village } from './falu.mjs';
 
 const E = process.env, DEV = process.argv.includes('dev') || !!E.KOZOS_STATIKUS, PORT = +(E.KOZOS_PORT || 8130), DATA = resolve(E.KOZOS_ADAT || 'adat'), APP = resolve(E.KOZOS_APP || join(import.meta.dirname, '..')), JS = pathToFileURL(join(APP, 'js') + sep).href;
 const MAX = { farms: 2000, rooms: 25, online: 8, members: 40, log: 40 }, IDLE = +(E.KOZOS_VAR || 60000), SAVE = 30000;
 const RULES_FILE = join(APP, 'js', 'rules.js'), rulesNow = () => readFileSync(RULES_FILE, 'utf8').match(/RULES = '(\w+)'/)[1], RULES = rulesNow();
-const { cleanName } = await import(new URL('share.js', JS)), { LAND } = await import(new URL('map.js', JS)), { DIFF } = await import(new URL('data.js', JS)), { COMMANDS, HOST } = await import(new URL('commands.js', JS));
+const { cleanName } = await import(new URL('share.js', JS)), { LAND } = await import(new URL('map.js', JS)), { DIFF, GOODS } = await import(new URL('data.js', JS)), { LANGS } = await import(new URL('i18n.js', JS)), { COMMANDS, HOST, SERVER } = await import(new URL('commands.js', JS));
 mkdirSync(DATA, { recursive: true });
 
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', isCode = c => typeof c === 'string' && c.length === 6 && [...c].every(x => ABC.includes(x)), file = c => join(DATA, c + '.json');
 const sha = t => createHash('sha256').update(t).digest('hex'), equal = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const backups = new Backups(join(DATA, 'mentes')), falu = new Village(join(DATA, 'nyilvanos-farmok.json'), GOODS, code => rooms.get(code)?.deliver());
+// teszt alatt a küldés a szülőfolyamathoz megy, nem az internetre
+const notifier = new Notifier(join(DATA, 'ertesites-kulcs.json'), DEV && process.send ? async (s, body) => { process.send({ ert: JSON.parse(body), cim: s.endpoint }); } : null), BUNDLE = +(E.KOZOS_ERTESITES || 30000), REST = 10 * 60e3;
 const rooms = new Map(), loading = new Map(); let farms = readdirSync(DATA).filter(f => /^\w{6}\.json$/.test(f)).length, closing = false;
 
 // egyszerű korlát címenként: ennyi próbálkozás fér egy időablakba
 const limiter = (max, ms) => { const m = new Map(); setInterval(() => m.clear(), ms).unref(); return ip => { const n = (m.get(ip) || 0) + 1; m.set(ip, n); return n <= max; }; };
-const mayCreate = limiter(20, 3600e3), mayJoin = limiter(40, 60e3), mayTry = limiter(10, 900e3);
+const mayCreate = limiter(20, 3600e3), mayJoin = limiter(40, 60e3), mayTry = limiter(10, 900e3), mayVisit = limiter(30, 60e3);
 
 // a játékos jelszava: ezzel bármelyik eszközről ugyanaz a játékos (és gazda) marad. Csak a sózott lenyomata tárolódik.
 const kdf = promisify(scrypt), isPass = v => typeof v === 'string' && v.length >= 6 && v.length <= 64, same = (a, b) => a.toLocaleLowerCase('hu') === b.toLocaleLowerCase('hu');
@@ -30,7 +36,7 @@ const seal = async v => { const salt = randomBytes(16).toString('hex'); return `
 
 class Room {
   constructor(code, d) {
-    Object.assign(this, { code, members: (d.members || []).map(({ key, ...p }) => ({ ...p, keys: p.keys || [key] })), log: d.log || [], created: d.created || Date.now(), name: d.name || '', nextId: d.nextId || 1, conns: new Set(), waiting: new Map(), dumps: [], dead: false, dirty: !d.dump });
+    Object.assign(this, { code, members: (d.members || []).map(({ key, ...p }) => ({ ...p, keys: p.keys || [key] })), log: d.log || [], created: d.created || Date.now(), name: d.name || '', nextId: d.nextId || 1, conns: new Set(), waiting: new Map(), dumps: [], asks: new Map(), saved: d.saved || 0, week: d.week || null, dead: false, dirty: !d.dump });
     this.worker = new Worker(new URL('farm.mjs', import.meta.url), { workerData: { js: JS, dump: d.dump, n: d.n, speed: d.speed, opt: d.opt }, resourceLimits: { maxOldGenerationSizeMb: 96 } });
     this.ready = new Promise((ok, no) => { this.worker.once('error', no); this.worker.on('message', m => { if (m.t === 'ready') ok(); else this.on(m); }); });
     this.ready.catch(() => {}); this.worker.on('error', e => { console.error(code, e); this.die(); }); this.worker.on('exit', () => this.die());
@@ -39,8 +45,34 @@ class Room {
     if (m.t === 'frame') {
       this.dirty = true; for (const c of this.conns) if (c.live) send(c, m.s);
       for (const [who, day, ...q] of m.log) { this.log.push([this.members.find(p => p.id === who)?.name || '', day, ...q]); if (this.log.length > MAX.log) this.log.shift(); }
-    } else if (m.t === 'snap') { const c = this.waiting.get(m.to); this.waiting.delete(m.to); if (c && this.conns.has(c)) { c.live = true; this.moved = true; send(c, { t: 'snap', n: m.n, v: m.speed, d: m.dump, ...(c.hello || {}) }); c.hello = null; } }
-    else if (m.t === 'dump') { this.name = m.name; for (const f of this.dumps.splice(0)) f(m); }
+      for (const e of m.ev) this.tellAway('farm', e);
+    } else if (m.t === 'valasz') { const f = this.asks.get(m.id); this.asks.delete(m.id); f?.(m.r); }
+    else if (m.t === 'vissza') { this.dirty = true; for (const c of this.conns) { c.live = false; this.snap(c); } this.back?.(m.ok); } else if (m.t === 'snap') { const c = this.waiting.get(m.to); this.waiting.delete(m.to); if (c && this.conns.has(c)) { c.live = true; this.moved = true; send(c, { t: 'snap', n: m.n, v: m.speed, d: m.dump, ...(c.hello || {}) }); c.hello = null; } }
+    else if (m.t === 'dump') { this.name = m.name; falu.score(this, m); for (const f of this.dumps.splice(0)) f(m); }
+  }
+  // a szerver saját parancsa (piac, díj): ugyanúgy a képkockákkal megy ki, mint a játékosoké; azt adja vissza, sikerült-e
+  ask(name, a) { if (this.dead) return Promise.resolve(false); const id = this.askId = (this.askId || 0) + 1; return new Promise(ok => { this.asks.set(id, ok); this.worker.postMessage({ t: 'cmd', c: [0, id, name, a, 1] }); }); }
+  get awake() { return [...this.conns].some(c => !c.away); }
+  // ami a farmra várt, amíg aludt: a hét díja, az eladott áru ára
+  deliver() {
+    return this.delivering ||= (async () => {
+      for (let i = 0, l; (l = falu.jar[this.code]) && i < l.length && this.awake;) { if (!await this.ask(...l[i])) { i++; continue; } l.splice(i, 1); if (!l.length) delete falu.jar[this.code]; this.dirty = true; falu.save(); await this.save(); }
+    })().finally(() => { this.delivering = null; });
+  }
+  // értesítés azoknak, akik épp nincsenek itt; fél percig gyűlik, és egy játékos tíz percen belül csak egyet kap
+  tellAway(kind, e, but) { const here = new Set([...this.conns].filter(c => !c.away).map(c => c.me.id)); for (const p of this.members) if (p.push?.length && p.id !== but && !here.has(p.id)) { const q = p.push.some(s => s.k[kind]) && ((this.mail ||= new Map()).get(p.id) || this.mail.set(p.id, { at: Date.now(), be: [], farm: [] }).get(p.id)); if (q && q[kind].length < 12) q[kind].push(e); } }
+  flush() {
+    const here = new Set([...this.conns].filter(c => !c.away).map(c => c.me.id)), now = Date.now();
+    for (const [id, q] of this.mail || []) { const p = this.members.find(m => m.id === id); if (!p || here.has(id)) { this.mail.delete(id); continue; } if (now - q.at < BUNDLE || now - (p.told || 0) < (E.KOZOS_ERTESITES ? 0 : REST)) continue; this.mail.delete(id); p.told = now; push(this, p, q); }
+  }
+  // visszalépés egy korábbi mentésre; a mostani állapot is megmarad, hogy ez is visszavonható legyen
+  async restore(id, who) {
+    if (this.restoring) return false; this.restoring = true;
+    try {
+      const d = await backups.read(this.code, id); this.dirty = true; await this.save(); await backups.keep(this.code, file(this.code), BEFORE);
+      const ok = await new Promise((ok, no) => { this.back = ok; this.worker.postMessage({ t: 'vissza', dump: d.dump }); setTimeout(no, 5000, new Error('nem válaszol')).unref(); }).catch(e => { console.error('visszaállítás', e.message); return false; }); if (!ok) return false;
+      this.log.push([who.name, d.dump.raw.day, 'vissza']); if (this.log.length > MAX.log) this.log.shift(); for (const c of this.conns) send(c, { t: 'vissza', ki: who.name, nap: d.dump.raw.day, id }); await this.save(); return true;
+    } finally { this.restoring = false; this.back = null; }
   }
   snap(c) { if (this.waiting.has(c.id)) return; this.waiting.set(c.id, c); this.worker.postMessage({ t: 'snap', to: c.id }); }
   people() { const on = new Set([...this.conns].map(c => c.me.id)); return this.members.filter(p => on.has(p.id) || p.host || this.members.length <= 12).map(p => ({ id: p.id, name: p.name, host: !!p.host, on: on.has(p.id) })); }
@@ -50,17 +82,18 @@ class Room {
   rest() { if (!this.conns.size) { clearTimeout(this.idle); this.idle = setTimeout(() => this.close(), IDLE); } }
   tell() { const s = JSON.stringify({ t: 'tagok', l: this.people() }); for (const c of this.conns) send(c, s); }
   wake() { this.worker.postMessage({ t: 'active', on: [...this.conns].some(c => !c.away) }); }      // csak akkor telik az idő, ha valaki nézi
-  add(c) { clearTimeout(this.idle); this.conns.add(c); this.wake(); this.tell(); this.dirty = true; }
-  drop(c) { if (!this.conns.delete(c)) return; this.waiting.delete(c.id); if (this.dead) return; this.off(c.me.id); this.wake(); this.tell(); if (!this.conns.size) { this.save(); this.rest(); } }
+  add(c) { clearTimeout(this.idle); this.conns.add(c); this.wake(); this.tell(); this.dirty = true; this.mail?.delete(c.me.id); this.deliver(); }
+  drop(c) { if (!this.conns.delete(c)) return; this.waiting.delete(c.id); if (this.dead) return; c.me.left = Date.now(); this.off(c.me.id); this.wake(); this.tell(); if (!this.conns.size) { this.save(); this.rest(); } }
   save() { this.saving = (this.saving || Promise.resolve()).then(() => this.write()).catch(e => console.error('mentés', this.code, e)); return this.saving; }
   async write() {
     if (this.dead || !this.dirty) return; this.dirty = false;
     const m = await new Promise((ok, no) => { this.dumps.push(ok); this.worker.postMessage({ t: 'dump' }); setTimeout(no, 5000, new Error('nem válaszol')).unref(); });
-    const s = JSON.stringify({ code: this.code, name: m.name, created: this.created, saved: Date.now(), nextId: this.nextId, members: this.members, log: this.log, n: m.n, speed: m.speed, dump: m.dump });
-    await writeFile(file(this.code) + '.uj', s, { mode: 0o600 }); await rename(file(this.code) + '.uj', file(this.code));
+    if (this.saved && dayOf(this.saved) !== dayOf()) await backups.keep(this.code, file(this.code), dayOf(this.saved)).catch(e => console.error('napi mentés', this.code, e));      // a tegnapi utolsó állapot félrekerül, mielőtt felülíródna
+    const saved = Date.now(), s = JSON.stringify({ code: this.code, name: m.name, created: this.created, saved, week: this.week, nextId: this.nextId, members: this.members, log: this.log, n: m.n, speed: m.speed, dump: m.dump });
+    await writeFile(file(this.code) + '.uj', s, { mode: 0o600 }); await rename(file(this.code) + '.uj', file(this.code)); this.saved = saved;
   }
   async close() { if (this.conns.size) return; await this.save(); if (this.conns.size || this.dead) return; this.die(); }
-  die() { if (this.dead) return; this.dead = true; clearTimeout(this.idle); if (rooms.get(this.code) === this) rooms.delete(this.code); for (const c of this.conns) c.close(1012); this.worker.terminate(); }
+  die() { if (this.dead) return; this.dead = true; clearTimeout(this.idle); if (rooms.get(this.code) === this) rooms.delete(this.code); for (const c of this.conns) c.close(1012); for (const f of this.asks.values()) f(false); this.asks.clear(); this.worker.terminate(); }
 }
 
 async function open(code) {
@@ -75,6 +108,16 @@ async function create(o) {
   const opt = { map: Number.isInteger(o.map) && o.map > 0 && o.map < 1e5 ? o.map : randomInt(1, 1e5), land: Object.hasOwn(LAND, o.land) ? o.land : undefined, diff: Object.hasOwn(DIFF, o.diff) ? o.diff : 'kozepes', name: cleanName(o.name) };
   farms++; const r = new Room(code, { opt }); rooms.set(code, r); await r.ready; r.rest(); return r;
 }
+
+// a gyűjtött hírekből egy értesítés, a készülék nyelvén
+async function push(room, p, q) {
+  for (const s of [...p.push]) {
+    const T = LANGS[s.l].push, l = [s.k.be && q.be.length && T.be([...new Set(q.be)]), s.k.farm && T.farm(q.farm)].filter(Boolean); if (!l.length) continue;
+    if (!await notifier.send(s.s, { t: room.name || LANGS[s.l].ui.title, b: l.join('\n'), u: '#f=' + room.code, g: 'farm-' + room.code })) { p.push = p.push.filter(o => o !== s); room.dirty = true; }
+  }
+}
+// egy épp alvó farm játékosai is értesülnek arról, hogy elkelt az árujuk
+async function pushTo(code, e) { const r = rooms.get(code); if (r) return r.tellAway('farm', e); const d = JSON.parse(await readFile(file(code), 'utf8')); for (const p of d.members) if (p.push?.length) await push({ name: d.name, code }, p, { be: [], farm: [e] }); }
 
 const send = (c, m) => { if (c.readyState !== 1) return; if (c.bufferedAmount > 2e6) return c.terminate(); c.send(typeof m === 'string' ? m : JSON.stringify(m)); };
 const fail = (c, m) => { send(c, { t: 'hiba', m }); c.close(1000); };
@@ -95,8 +138,34 @@ async function hello(c, m) {
     ticket = randomBytes(16).toString('hex'); me = { id: room.nextId++, keys: [sha(ticket)], name: nick, host: !!m.uj, pass }; room.members.push(me);
     if (room.members.length > MAX.members) { const on = new Set([...room.conns].map(q => q.me)), free = p => !p.host && p !== me && !on.has(p); let i = room.members.findIndex(p => free(p) && !p.pass); if (i < 0) i = room.members.findIndex(free); if (i >= 0) room.members.splice(i, 1); }
   }
-  if (!taken) me.name = nick; me.seen = Date.now(); Object.assign(c, { room, me, key: sha(ticket), away: false, live: false }); c.hello = { kod: room.code, jegy: ticket, te: me.id, gazda: !!me.host, vedett: !!me.pass, naplo: room.log }; room.add(c); room.snap(c); if (m.uj) room.save();
+  if (!taken) me.name = nick; const home = !me.left || Date.now() - me.left > REST; me.seen = Date.now(); Object.assign(c, { room, me, key: sha(ticket), away: false, live: false }); c.hello = { kod: room.code, jegy: ticket, te: me.id, gazda: !!me.host, vedett: !!me.pass, ert: me.push?.find(s => s.key === c.key)?.k || null, naplo: room.log }; room.add(c); room.snap(c); if (home && !m.uj) room.tellAway('be', me.name, me.id); if (m.uj) room.save();
 }
+
+// ami nem parancs a tanyának: mentések, értesítések, a többi farm
+const EXTRA = {
+  mentesek: async (r, c, m) => {
+    if (!c.me.host) return; if (m.v === undefined) return send(c, { t: 'mentesek', l: await backups.list(r.code) }); if (!isId(m.v) || !(await backups.ids(r.code)).includes(m.v)) return send(c, { t: 'mentesek', hiba: 'nincs' });
+    if (!await r.restore(m.v, c.me)) send(c, { t: 'mentesek', hiba: 'szerver' });
+  },
+  ert: (r, c, m) => {
+    const me = c.me, rest = (me.push || []).filter(s => s.key !== c.key); if (m.s === undefined) return send(c, { t: 'ert', kulcs: notifier.keys.publicKey });
+    if (m.s === null) { me.push = rest; r.dirty = true; return send(c, { t: 'ert', be: null }); } const s = subscription(m.s); if (!s) return send(c, { t: 'ert', hiba: 'cim' });
+    const k = prefs(m.k); me.push = [...rest.filter(q => q.s.endpoint !== s.endpoint).slice(1 - MAX_DEVICES), { key: c.key, s, k, l: Object.hasOwn(LANGS, m.l) ? m.l : 'en' }]; r.dirty = true; send(c, { t: 'ert', be: k });
+  },
+  falu: async (r, c, m) => {
+    const show = hiba => send(c, { t: 'falu', ...falu.view(r.code), ...(hiba ? { hiba } : {}) }), done = async () => { r.dirty = true; await Promise.all([r.save(), falu.save()]); show(); }; if (m.op === undefined) return show();
+    if (m.op === 'nyilvanos') { if (!c.me.host) return show('gazda'); if (m.v) { falu.open(r.code); r.dirty = true; await r.save(); } else { falu.shut(r.code); } return show(); }
+    if (r.trading) return show('foglalt'); r.trading = true;
+    try {
+      if (m.op === 'felad') { const why = falu.wrong(r.code, m.k, m.q, m.ar); if (why) return show(why); if (!await r.ask('piacra', [m.k, m.q])) return show('keves'); falu.add(r.code, m.k, m.q, m.ar); return await done(); }
+      const o = falu.offers.find(q => q.id === m.id); if (!o) return show('elkelt'); const pub = falu.pubOf(r.code);
+      if (m.op === 'vissza') { if (o.pub !== pub) return show('hibas'); falu.back(o); await r.deliver(); return await done(); }
+      if (m.op !== 'vesz') return; if (!pub) return show('rejtett'); if (o.pub === pub) return show('hibas'); const i = falu.offers.indexOf(o), from = falu.farms[o.pub].code; falu.offers.splice(i, 1);      // lefoglalva: más már nem viheti el
+      if (!await r.ask('piacvesz', [o.k, o.q, o.ar])) { if (falu.farms[o.pub]) falu.offers.splice(i, 0, o); else falu.owe(from, 'piacvissza', [o.k, o.q]); return show('nemfer'); }
+      falu.owe(from, 'piacpenz', [o.k, o.q, o.ar]); pushTo(from, ['elkelt', o.k, o.q]).catch(e => console.error('értesítés', e.message)); await done();
+    } finally { r.trading = false; }
+  },
+};
 
 let conn = 0; const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: { threshold: 2048 } });
 wss.on('connection', (c, req) => {
@@ -107,32 +176,39 @@ wss.on('connection', (c, req) => {
     let m; try { m = bin ? null : JSON.parse(raw); } catch { m = null; } if (!m || typeof m !== 'object') return c.terminate();
     if (!greeted) { if (m.t !== 'be') return c.terminate(); greeted = true; try { await hello(c, m); } catch (e) { if (typeof e !== 'string') console.error('belépés', e); fail(c, typeof e === 'string' ? e : 'szerver'); } return; }
     const r = c.room; if (!r || r.dead) return;
-    if (m.t === 'p' && Number.isInteger(m.id) && Array.isArray(m.a) && m.a.length <= 5 && typeof m.p === 'string' && (m.p === 'seb' || Object.hasOwn(COMMANDS, m.p)) && (!HOST.has(m.p) || c.me.host)) r.worker.postMessage({ t: 'cmd', c: [c.me.id, m.id, m.p, m.a, c.me.host ? 1 : 0] });
-    else if (m.t === 'snap') { if (now - (c.snapped || 0) > 1500) { c.snapped = now; r.snap(c); } } else if (m.t === 'el') { c.away = !!m.v; if (c.away) r.off(c.me.id); r.wake(); }
+    if (m.t === 'p' && Number.isInteger(m.id) && Array.isArray(m.a) && m.a.length <= 5 && typeof m.p === 'string' && (m.p === 'seb' || (Object.hasOwn(COMMANDS, m.p) && !SERVER.has(m.p))) && (!HOST.has(m.p) || c.me.host)) r.worker.postMessage({ t: 'cmd', c: [c.me.id, m.id, m.p, m.a, c.me.host ? 1 : 0] });
+    else if (m.t === 'snap') { if (now - (c.snapped || 0) > 1500) { c.snapped = now; r.snap(c); } } else if (m.t === 'el') { c.away = !!m.v; if (c.away) r.off(c.me.id); r.wake(); if (!c.away) r.deliver(); }
     else if (m.t === 'hol') { const p = m.p; if (Array.isArray(p) && p.length === 3 && p.every(v => typeof v === 'number' && Math.abs(v) < 99)) { c.pos = p.map(v => Math.round(v * 100) / 100); r.moved = true; } }
     else if (m.t === 'jelszo') {
       const me = c.me; if (!isPass(m.v) || now - (c.sealed || 0) < 2000 || r.members.some(p => p !== me && p.pass && same(p.name, me.name))) return send(c, { t: 'jelszo', ok: false }); c.sealed = now;
-      try { me.pass = await seal(m.v); me.keys = [c.key]; r.dirty = true; r.save(); send(c, { t: 'jelszo', ok: true }); } catch (e) { console.error('jelszó', e.message); send(c, { t: 'jelszo', ok: false }); }
-    }
+      try { me.pass = await seal(m.v); me.keys = [c.key]; if (me.push) me.push = me.push.filter(s => s.key === c.key); r.dirty = true; r.save(); send(c, { t: 'jelszo', ok: true }); } catch (e) { console.error('jelszó', e.message); send(c, { t: 'jelszo', ok: false }); }
+    } else if (Object.hasOwn(EXTRA, m.t) && now - (c.extra || 0) > 250) { c.extra = now; try { await EXTRA[m.t](r, c, m); } catch (e) { console.error(m.t, r.code, e); send(c, { t: m.t, hiba: 'szerver' }); } }
   });
 });
 setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate(); continue; } c.alive = false; c.ping(); } }, 20000).unref();
 setInterval(() => { for (const r of rooms.values()) r.save(); }, SAVE).unref();
 setInterval(() => { for (const r of rooms.values()) r.spots(); }, 150).unref();
+setInterval(() => { for (const r of rooms.values()) r.flush(); }, Math.min(5000, BUNDLE)).unref();
+const weekly = () => { falu.expire(); falu.turn(); }; weekly(); setInterval(weekly, 60e3).unref();
 
 // fejlesztéshez a játékot is kiszolgálja, élesben ez az nginx dolga
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = http.createServer(async (q, a) => {
-  const p = new URL(q.url, 'http://x').pathname; if (p === '/kozos') { a.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return a.end(JSON.stringify({ rules: RULES })); }
+  const url = new URL(q.url, 'http://x'), p = url.pathname, pub = url.searchParams.get('farm');
+  if (p === '/kozos' && pub !== null) {      // vendégség egy nyilvános farmon: az utoljára mentett állapot, belépés nélkül
+    const out = (n, o) => { a.writeHead(n, { 'content-type': 'application/json', 'cache-control': 'no-store' }); a.end(JSON.stringify(o)); }, f = Object.hasOwn(falu.farms, pub) && falu.farms[pub]; if (q.method !== 'GET' || !mayVisit(q.headers['x-real-ip'] || q.socket.remoteAddress)) return out(429, {}); if (!f) return out(404, {});
+    try { return out(200, { dump: JSON.parse(await readFile(file(f.code), 'utf8')).dump }); } catch (e) { console.error('vendégség', e.message); return out(500, {}); }
+  }
+  if (p === '/kozos') { a.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return a.end(JSON.stringify({ rules: RULES })); }
   if (DEV) try { const f = resolve(APP, '.' + (p === '/' ? '/index.html' : decodeURIComponent(p))); if (f.startsWith(APP + sep) && TYPES[extname(f)] && !f.includes('node_modules')) { const b = await readFile(f); a.writeHead(200, { 'content-type': TYPES[extname(f)], 'cache-control': 'no-cache' }); return a.end(b); } } catch {}
   a.writeHead(404); a.end();
 });
 const okOrigin = q => { try { return new URL(q.headers.origin).host === q.headers.host; } catch { return false; } };      // más oldalról ne lehessen a játékos nevében kapcsolódni
-server.on('upgrade', (q, s, head) => { if (closing || new URL(q.url, 'http://x').pathname !== '/kozos' || !okOrigin(q) || wss.clients.size >= 300) return s.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); wss.handleUpgrade(q, s, head, c => wss.emit('connection', c, q)); });
+server.on('upgrade', (q, s, head) => { if (!notifier.site && okOrigin(q)) notifier.site = q.headers.origin.replace(/^http:/, 'https:'); if (closing || new URL(q.url, 'http://x').pathname !== '/kozos' || !okOrigin(q) || wss.clients.size >= 300) return s.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); wss.handleUpgrade(q, s, head, c => wss.emit('connection', c, q)); });
 server.listen(PORT, '127.0.0.1', () => console.log(`közös farmok: http://localhost:${server.address().port}, ${farms} farm, szabályok: ${RULES}`));
 
-async function stop(why) { if (closing) return; closing = true; console.log('leállás:', why); setTimeout(() => process.exit(1), 9000).unref(); await Promise.all([...rooms.values()].map(r => r.save())); for (const c of wss.clients) c.close(1012); server.close(); setTimeout(() => process.exit(0), 200); }
+async function stop(why) { if (closing) return; closing = true; console.log('leállás:', why); setTimeout(() => process.exit(1), 9000).unref(); await Promise.all([...rooms.values()].map(r => r.save())); await falu.saving; for (const c of wss.clients) c.close(1012); server.close(); setTimeout(() => process.exit(0), 200); }
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => stop(s)); process.on('message', m => m === 'stop' && stop(m));
 // új változat került ki: ment és kilép, a systemd pedig az új szabályokkal indítja újra
 if (!DEV) { let seen = 0; setInterval(() => { try { if (rulesNow() !== RULES || version() !== VERSION) { if (++seen >= 2) stop('új változat'); } else seen = 0; } catch { seen = 0; } }, 2000).unref(); }
-const version = () => ['index.mjs', 'farm.mjs'].map(f => statSync(join(import.meta.dirname, f)).mtimeMs).join(), VERSION = version();
+const version = () => ['index.mjs', 'farm.mjs', 'mentesek.mjs', 'ertesites.mjs', 'falu.mjs'].map(f => statSync(join(import.meta.dirname, f)).mtimeMs).join(), VERSION = version();

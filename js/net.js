@@ -26,16 +26,20 @@ export class Net {
     else if (m.t === 'snap') this.snap(m);
     else if (m.t === 'hol') this.spots = new Map(m.l.map(([id, ...p]) => [id, p]));
     else if (m.t === 'jelszo') { if (m.ok) this.safe = true; this.on.secret?.(m.ok); }
+    else if (m.t === 'vissza') { this.force = true; this.log.push([m.ki, m.nap, 'vissza']); this.on.other?.(m); }      // a rákövetkező pillanatkép egy korábbi állapot: az egész jelenet újraépül
+    else if (m.t === 'mentesek' || m.t === 'ert' || m.t === 'falu') this.on.other?.(m);
     else if (m.t === 'tagok') { this.people = m.l; this.on.people(); }
     else if (m.t === 'hiba') { if (FATAL.has(m.m) || !this.sim) { this.over = true; this.live = false; this.on.error(m.m); } }
   }
   snap(m) {
     this.real(); const first = !this.sim, back = !!m.kod; this.asked = 0; this.stale = false; this.n = m.n; this.speed = m.v; this.queue = this.queue.filter(f => f[0] > m.n); this.acc = 0;
-    if (back) { Object.assign(this, { code: m.kod, ticket: m.jegy, me: m.te, host: m.gazda, safe: m.vedett, sent: null, log: m.naplo, live: true, tries: 0 }); this.hello = { r: this.hello.r, nev: this.hello.nev, kod: m.kod, jegy: m.jegy }; }
-    if (first || !patch(this.sim, m.d)) { const q = revive(m.d); q.sim.shared = true; Object.assign(this, q); this.on.enter(q.sim, q.fleet, first); }
+    if (back) { Object.assign(this, { code: m.kod, ticket: m.jegy, me: m.te, host: m.gazda, safe: m.vedett, ert: m.ert, sent: null, log: m.naplo, live: true, tries: 0 }); this.hello = { r: this.hello.r, nev: this.hello.nev, kod: m.kod, jegy: m.jegy }; }
+    if (first || this.force || !patch(this.sim, m.d)) { const q = revive(m.d); q.sim.shared = true; Object.assign(this, q); this.force = false; this.on.enter(q.sim, q.fleet, first); }
     this.on.speed(m.v); if (back) this.on.state(true);
   }
   resync() { const t = Date.now(); if (this.asked && t - this.asked < 3000) return; this.asked = t; this.send({ t: 'snap' }); }
+  // nem parancs jellegű kérések; a szerver negyed másodpercenként egyet fogad, ezért ennél ritkábban mennek ki
+  extra(m) { const t = Date.now(), at = Math.max(t, (this.extraAt || 0) + 300); this.extraAt = at; setTimeout(() => this.send(m), at - t); }
   away(v) { this.send({ t: 'el', v }); if (!v && this.queue.length > 100) this.stale = true; }
 
   cmd(name, args, fn) { const id = ++this.seq; if (fn) this.pending.set(id, fn); this.send({ t: 'p', id, p: name, a: args }); }

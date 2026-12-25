@@ -12,6 +12,7 @@ RestartSec=2
 TimeoutStopSec=15
 
 # saját, jogok nélküli felhasználó; csak a farmok mappájába írhat, és csak helyben érhető el
+# kifelé csak a nyilvános internet érhető el (a telefonos értesítésekhez), az otthoni hálózat gépei nem
 DynamicUser=yes
 StateDirectory=tanya-kozos
 StateDirectoryMode=0700
@@ -26,7 +27,7 @@ ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 RestrictAddressFamilies=AF_INET AF_UNIX
-IPAddressDeny=any
+IPAddressDeny=0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 198.18.0.0/15 224.0.0.0/3 ::/0
 IPAddressAllow=localhost
 CapabilityBoundingSet=
 MemoryMax=1500M

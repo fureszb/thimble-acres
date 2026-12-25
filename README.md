@@ -66,6 +66,9 @@ After changing any game file, run `npm run pwa`: it refreshes the file list and 
 | `js/share.js` | Invitation links, daily challenge, and strict checking of saves that come from outside |
 | `js/world.js`, `js/plots.js`, `js/models.js`, `js/kit.js`, `js/life.js`, `js/folk.js`, `js/wild.js`, `js/fx.js` | Terrain, buildings, crops, people, animals and effects, all generated in code |
 | `js/camera.js`, `js/post.js`, `js/photo.js`, `js/thumbs.js` | Cameras, ambient occlusion, depth of field, photo mode, icons |
+| `js/crew.js`, `js/feast.js` | Farmhand figures and holiday decorations |
+| `server/`, `js/net.js`, `js/lobby.js`, `js/notify.js` | Shared farms, daily saves, ranking, farm market and phone notifications |
+| `tools/merleg.mjs` | Measures how many days each building needs to pay for itself |
 | `js/audio.js`, `js/music.js` | Synthesized sound and seasonal music |
 | `js/ui.js`, `js/guide.js`, `js/minimap.js`, `js/main.js` | Interface, first steps and game loop |
 | `sw.js`, `js/pwa.js`, `manifest.webmanifest`, `tools/pwa.mjs` | Installable app, download helper, offline cache and updates |

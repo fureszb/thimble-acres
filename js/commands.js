@@ -1,11 +1,11 @@
 // Minden, amit egy játékos a tanyával tehet. Egyjátékos módban azonnal lefut, a közös farmon a szerver és minden játékos gépe
 // ugyanabban a sorrendben futtatja, ezért csak a paramétereitől és a szimulációtól függhet. A paraméterek idegen gépről is jöhetnek.
 import { N, ROWS, inMap, PLOTS } from './map.js';
-import { BUILDINGS, CROPS, GOODS, MACHINES, PIECES, FOLK, FIELD_MAX, NATURE, MATERIAL, PARTS } from './data.js';
+import { BUILDINGS, CROPS, GOODS, MACHINES, PIECES, FOLK, FIELD_MAX, NATURE, MATERIAL, PARTS, WORK } from './data.js';
 import { cleanName } from './share.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, tile = (i, j) => int(i, 0, N - 1) && int(j, 0, ROWS - 1) && inMap(i, j);
-const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany']), field = (s, id) => s.fields.find(f => f.id === id), any = (s, id) => s.buildings.find(b => b.id === id), herd = (s, id) => s.buildings.find(b => b.id === id && b.n && !b.left), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id);
+const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany']), field = (s, id) => s.fields.find(f => f.id === id), any = (s, id) => s.buildings.find(b => b.id === id), herd = (s, id) => s.buildings.find(b => b.id === id && b.n && !b.left), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id), hand = (s, id) => s.hands.find(h => h.id === id);
 const on = (o, fn) => o ? fn(o) : null, ready = (s, id) => s.pieces[id] && !s.pieces[id].left ? s.pieces[id] : null;
 
 export const COMMANDS = {
@@ -13,6 +13,7 @@ export const COMMANDS = {
   tabla: (s, i, j, w, d) => tile(i, j) && int(w, 1, FIELD_MAX) && int(d, 1, FIELD_MAX) ? s.buildField(i, j, w, d) : null,
   vet: (s, id, k) => on(own(CROPS, k) && field(s, id), f => s.orderSow(f, k)),
   arat: (s, id, early) => on(field(s, id), f => s.orderHarvest(f, !!early)),
+  aratmind: s => s.harvestAll(),
   allj: (s, id, v) => on(field(s, id), f => s.hold(f, !!v)),
   auto: (s, id, v) => on(field(s, id), f => { f.auto = !!v; if (v) s.orderHarvest(f); return true; }),
   pumpa: (s, id, v) => on(field(s, id), f => { f.pumpOn = !!v; return true; }),
@@ -35,6 +36,10 @@ export const COMMANDS = {
   etet: (s, id) => on(herd(s, id), b => s.feedHerd(b)),
   allatvesz: (s, id) => on(herd(s, id), b => s.buyAnimal(b)),
   allatelad: (s, id) => on(herd(s, id), b => s.sellAnimal(b)),
+  // munkások
+  felfogad: (s, job) => own(WORK.jobs, job) ? s.hire(job) : null,
+  kirug: (s, id) => on(hand(s, id), h => s.fire(h)),
+  munka: (s, id, job) => on(own(WORK.jobs, job) && hand(s, id), h => s.giveJob(h, job)),
   ut: (s, a, b, c, d) => tile(a, b) && tile(c, d) ? s.buildRoad(s.roadPath([a, b], [c, d])) : null,
   utbont: (s, i, j) => tile(i, j) ? s.removeRoad(i, j) : null,
   recept: (s, id, k) => on(house(s, id), b => own(BUILDINGS[b.type].proc || {}, k) && (b.rec = k, b.idle = false, true)),
@@ -64,27 +69,36 @@ export const COMMANDS = {
   simogat: (s, id) => { s.pet(id === null ? null : house(s, id)); return true; },
   tojas: (s, id) => on(house(s, id), b => s.collectEgg(b)),
   horgasz: s => s.hook(),
+  himestojas: (s, c) => s.findEgg(c),
   roka: s => { const was = s.fox; s.foxDone(true, true); return !!was; },
   // gépvezetés: az első paraméter mindig a parancsot adó játékos
   vezet: (s, who, id) => on(machine(s, id), m => s.fleet.take(m, who)),
   leszall: (s, who) => s.fleet.leave(who),
   kormany: (s, who, turn, gas) => on(num(turn) && num(gas) && s.machines.find(m => m.by === who), m => { m.input = [turn, gas]; return true; }),
+  // más farmokkal: csak a szerver adhatja ki
+  piacra: (s, k, q) => s.toMarket(k, q),
+  piacvesz: (s, k, q, cost) => s.fromMarket(k, q, cost),
+  piacvissza: (s, k, q) => s.fromMarket(k, q, 0),
+  piacpenz: (s, k, q, sum) => { s.earn(sum, 'Farmok között'); return sum; },
+  dij: (s, rank) => s.prize(rank),
   // tanya
   nev: (s, v) => { s.name = cleanName(v); s.emit('name'); return true; },
   mentoov: s => { if (!s.over || s.rescued) return null; s.rescue(); return true; },
 };
 // a közös farmon ezeket csak a farm gazdája teheti: egy félrekattintás ne vigye el mások munkáját
 export const HOST = new Set(['szunt', 'bont', 'utbont', 'felvesz', 'nev', 'mentoov']);
+export const SERVER = new Set(['piacra', 'piacvesz', 'piacvissza', 'piacpenz', 'dij']);
 
 export function run(s, name, a, host = true, who = 1) {
-  if (!own(COMMANDS, name) || !Array.isArray(a) || a.length > 5 || (HOST.has(name) && !host) || (s.over && !['mentoov', 'leszall'].includes(name))) return null;
+  if (!own(COMMANDS, name) || !Array.isArray(a) || a.length > 5 || (HOST.has(name) && !host) || (SERVER.has(name) && who !== 0) || (s.over && !['mentoov', 'leszall'].includes(name))) return null;
   return (WHO.has(name) ? COMMANDS[name](s, who, ...a) : COMMANDS[name](s, ...a)) || null;
 }
 
 // mi kerüljön az eseménynaplóba: [mit, kivel vagy mivel, összeg]
-const PLAIN = new Set(['ontoz', 'ut', 'bont', 'szunt', 'utbont', 'teljesit', 'felvesz', 'torleszt', 'mentoov', 'roka', 'javit', 'szerviz', 'halasz', 'fold', 'irt', 'athelyez', 'allj']);
+const PLAIN = new Set(['ontoz', 'ut', 'bont', 'szunt', 'utbont', 'teljesit', 'felvesz', 'torleszt', 'mentoov', 'roka', 'javit', 'szerviz', 'halasz', 'fold', 'irt', 'athelyez', 'allj', 'kirug', 'dij']);
 export function note(s, name, a, r) {
   if (!r) return null;
+  if (name === 'aratmind') return [name, null, r]; if (name === 'felfogad') return [name, a[0]]; if (name === 'munka') return [name, a[1]]; if (['piacra', 'piacvesz', 'piacvissza', 'piacpenz'].includes(name)) return [name, a[0], a[1]];
   if (name === 'vet') return [name, a[1]]; if (name === 'arat') return [name, field(s, a[0])?.crop]; if (name === 'elad') return [name, a[0], r]; if (name === 'tabla') return [name, null, a[2] * a[3]];
   if (['epit', 'gepvesz', 'darabvesz', 'segit'].includes(name)) return [name, a[0]]; if (['szint', 'siet', 'allatvesz', 'allatelad'].includes(name)) return [name, any(s, a[0])?.type]; if (name === 'vesz') return [name, a[0], r]; if (name === 'fejleszt' || name === 'vezet') return [name, machine(s, a[0])?.type]; if (name === 'nevezes') return [name, null, r];
   return PLAIN.has(name) ? [name] : null;
