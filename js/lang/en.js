@@ -145,6 +145,15 @@ export default {
   ui: {
     title: 'Thimble Acres',
     tagline: 'A whole farm that fits on your table. Sow, reap, and get everything in before the storm.',
+    single: 'Single player', multi: 'Multiplayer', back: 'Back',
+    kozos: {
+      title: 'Shared farm', intro: 'Run one farm together: you share the purse, the granary and the calendar. No sign-up needed.', nick: 'Your nickname', nickHint: 'What the others will see', mine: 'Your shared farms', youHost: 'you own it',
+      join: 'Join a farm', code: 'Farm code', enter: 'Enter', create: 'New shared farm', connecting: 'Connecting to the farm…', waiting: 'Reconnecting…', lost: 'Connection lost, trying again.', back: 'You are back on the farm.',
+      online: n => `${n} ${n === 1 ? 'player' : 'players'} on the farm`, invite: 'Invite friends', inviteText: 'Send the link or the farm code. Anyone who has it can come in and farm with you.', people: 'Players', you: 'you', host: 'owner', offline: 'away', log: 'What happened?', logEmpty: 'Nobody has done anything yet.', leave: 'Leave to main menu',
+      rules: 'Time only passes while somebody is here. Only the farm owner can demolish, take loans and rename the farm. The farm saves itself on the server.', hostOnly: 'Only the farm owner can do this.', waitHost: 'The money has run out. The farm owner can ask for a one-time rescheduling; work stops until then.', speedBy: (name, mode) => `${name}: ${mode}`,
+      errors: { szerver: 'The shared farm server cannot be reached right now. Please try again a little later.', regi: 'There is a new version, updating the game. If it does not reload by itself, open it again.', nincs: 'There is no farm with this code. Please check it again.', tele: 'This farm is full right now.', masik: 'You opened this farm in another tab or on another device.', nev: 'Please enter a nickname!', kod: 'A farm code is six letters and numbers.', sok: 'Too many attempts right now. Wait a little and try again.' },
+      did: { vet: name => `sent the tractor to sow: ${name}`, arat: name => `ordered a harvest: ${name}`, elad: (name, v) => `sold: ${name}, ${v}`, tabla: (name, v) => `ploughed a new field, ${v} tiles`, epit: name => `is building: ${name}`, gepvesz: name => `bought a machine: ${name}`, fejleszt: name => `upgraded a machine: ${name}`, darabvesz: name => `bought a new piece: ${name}`, segit: name => `helped ${name}`, nevezes: (name, v) => `entered the fair, place ${v}`, ontoz: 'installed irrigation', ut: 'is building a road', bont: 'demolished a building', szunt: 'removed a field', utbont: 'removed a piece of road', teljesit: 'delivered an order', felvesz: 'took out a loan', torleszt: 'repaid some of the loan', mentoov: 'rescheduled the debt', roka: 'chased the fox away', javit: 'is having a machine repaired', szerviz: 'sent a machine for service', halasz: 'fished the pond' },
+    },
     canvas: 'A miniature model of the farm', continue: 'Continue', loading: 'Building the model…', newGame: 'New game', letsGo: 'Let\'s go!',
     getApp: 'Get the game',
     app: {

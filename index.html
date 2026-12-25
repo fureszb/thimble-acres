@@ -21,7 +21,9 @@
   <div id="nyelvek" role="group" aria-label="Nyelv / Language"><button data-lang="hu" lang="hu">Magyar</button><button data-lang="en" lang="en">English</button></div>
   <h1 data-t="title">Thimble Acres</h1>
   <p data-t="tagline"></p>
-  <div class="sor"><button id="folytat" class="fo" data-t="continue" hidden></button><button id="ujjatek" class="fo" data-t="loading" disabled></button><button id="napi" class="fo" data-t="daily" hidden></button></div>
+  <div class="sor" id="modok" hidden><button id="egy" class="fo" data-t="single"></button><button id="tobb" class="fo" data-t="multi"></button></div>
+  <div class="sor" id="egysor"><button id="folytat" class="fo" data-t="continue" hidden></button><button id="ujjatek" class="fo" data-t="loading" disabled></button><button id="napi" class="fo" data-t="daily" hidden></button></div>
+  <button id="vissza" data-t="back" hidden></button>
   <button id="letolt" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span data-t="getApp"></span></button>
   <div id="toltes"><i></i></div>
 </section>
@@ -33,6 +35,7 @@
     <div class="ido" id="ido"></div>
   </div>
   <button id="cel" class="cel"></button>
+  <button id="tarsak" hidden></button>
 </header>
 
 <nav id="jobb">

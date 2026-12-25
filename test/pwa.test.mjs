@@ -1,10 +1,12 @@
 // A telepíthető változat épsége: friss service worker, létező fájlok, nincs külső függőség
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { files, stamp } from '../tools/pwa.mjs';
+import { files, stamp, rules } from '../tools/pwa.mjs';
 
 const at = f => new URL('../' + f, import.meta.url), read = f => readFileSync(at(f), 'utf8'), list = files();
 const sw = read('sw.js').replace(/\r\n/g, '\n'); assert.equal(sw, stamp(sw), 'elavult sw.js, futtasd: npm run pwa');
+
+assert.equal(read('js/rules.js').replace(/\r\n/g, '\n'), rules(), 'elavult js/rules.js, futtasd: npm run pwa');
 
 const html = read('index.html'), map = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/s)[1]).imports;
 assert.ok(!/(?:src|href)="https?:/.test(html), 'külső hivatkozás az index.html-ben');

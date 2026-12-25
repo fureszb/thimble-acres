@@ -131,3 +131,10 @@ dialog{border:0;border-radius:22px;padding:0;max-width:min(440px,calc(100% - 32p
 }
 @media(max-height:480px) and (min-width:560px){#cimlap{bottom:calc(10px + var(--b));padding:20px 26px}#cimlap h1{font-size:34px}#cimlap p{margin:8px 0 14px}#panel{max-height:calc(100% - 90px);top:8px;bottom:auto;left:auto;right:8px;width:340px;z-index:7}.cel{display:none}.eszk button{height:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* közös farm */
+#vissza{color:#fff;min-height:44px;padding:8px 14px;margin:8px 0 0 -14px;text-decoration:underline;text-underline-offset:4px}
+#tarsak{background:var(--ind);background-image:var(--minta);background-size:14px 14px;color:#fff;border-radius:14px;min-height:44px;padding:8px 16px;font-size:15px;justify-self:start;box-shadow:0 4px 16px #1b103033}#tarsak::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#8fd67c;margin-right:9px}#tarsak.szakadt{background:var(--pap)}#tarsak.szakadt::before{background:#fff}
+.farmkod{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--halv);border-radius:14px;padding:12px 16px}.farmkod b{font:400 26px/1 "Paytone One","Nunito Sans",sans-serif;letter-spacing:.12em;-webkit-user-select:text;user-select:text}
+.tagok,.naplo{display:grid;gap:8px}.tagok div{display:flex;justify-content:space-between;gap:12px;align-items:center;border-radius:12px;background:var(--halv);padding:9px 14px;opacity:.65}.tagok .itt{opacity:1}.tagok b{overflow-wrap:anywhere}.naplo p{margin:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.kfarm{grid-template-columns:1fr;padding:8px 14px}.kfarm small{grid-column:1}

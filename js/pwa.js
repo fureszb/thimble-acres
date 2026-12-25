@@ -3,6 +3,7 @@ import { L } from './i18n.js';
 
 const $ = id => document.getElementById(id), onTitle = () => document.body.classList.contains('cim');
 
+let swapNow = null;
 // --- service worker: az új változatra csak a címlapon vált, játék közben sosem tölt újra ---
 if ('serviceWorker' in navigator) addEventListener('load', async () => {
   const sw = navigator.serviceWorker;
@@ -12,9 +13,12 @@ if ('serviceWorker' in navigator) addEventListener('load', async () => {
       if (!reg.waiting || !sw.controller || !onTitle()) return;     // első telepítéskor nincs mit cserélni
       sw.addEventListener('controllerchange', () => { if (onTitle()) location.reload(); }, { once: true }); reg.waiting.postMessage('frissits');
     };
-    swap(); reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') swap(); }); });
+    swapNow = async () => { await reg.update(); swap(); }; swap(); reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') swap(); }); });
   } catch (e) { console.warn('service worker', e); }
 });
+
+// a szerver újabb szabályokkal fut, mint ez a példány
+export const update = () => (swapNow ? swapNow() : Promise.resolve()).catch(() => {});
 
 // --- letöltés -----------------------------------------------------------
 const UA = navigator.userAgent, SEEN = 'tenyernyi-tanya-letoltes';

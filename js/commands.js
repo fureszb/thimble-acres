@@ -1,0 +1,74 @@
+// Minden, amit egy játékos a tanyával tehet. Egyjátékos módban azonnal lefut, a közös farmon a szerver és minden játékos gépe
+// ugyanabban a sorrendben futtatja, ezért csak a paramétereitől és a szimulációtól függhet. A paraméterek idegen gépről is jöhetnek.
+import { N, inMap } from './map.js';
+import { BUILDINGS, CROPS, GOODS, MACHINES, PIECES, FOLK, FIELD_MAX } from './data.js';
+import { cleanName } from './share.js';
+
+const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, tile = (i, j) => int(i, 0, N - 1) && int(j, 0, N - 1) && inMap(i, j);
+const field = (s, id) => s.fields.find(f => f.id === id), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id);
+const on = (o, fn) => o ? fn(o) : null, ready = (s, id) => s.pieces[id] && !s.pieces[id].left ? s.pieces[id] : null;
+
+export const COMMANDS = {
+  // táblák
+  tabla: (s, i, j, w, d) => tile(i, j) && int(w, 1, FIELD_MAX) && int(d, 1, FIELD_MAX) ? s.buildField(i, j, w, d) : null,
+  vet: (s, id, k) => on(own(CROPS, k) && field(s, id), f => s.orderSow(f, k)),
+  arat: (s, id, early) => on(field(s, id), f => s.orderHarvest(f, !!early)),
+  auto: (s, id, v) => on(field(s, id), f => { f.auto = !!v; if (v) s.orderHarvest(f); return true; }),
+  pumpa: (s, id, v) => on(field(s, id), f => { f.pumpOn = !!v; return true; }),
+  ontoz: (s, id) => on(field(s, id), f => { const was = f.irrig; s.installIrrig(f); return !was && f.irrig; }),
+  tragya: (s, id) => on(field(s, id), f => s.spreadDung(f)),
+  locsol: (s, id) => on(field(s, id), f => { s.water(f); return true; }),
+  szunt: (s, id) => on(field(s, id), f => { s.removeField(f); return !s.fields.includes(f); }),
+  // épületek, utak
+  epit: (s, k, i, j) => own(BUILDINGS, k) && tile(i, j) ? s.build(k, i, j) : null,
+  bont: (s, id) => on(house(s, id), b => b.type !== 'fa' && s.removeBuilding(b)),
+  fa: (s, id) => on(house(s, id), b => b.type === 'fa' && s.removeBuilding(b)),
+  ut: (s, a, b, c, d) => tile(a, b) && tile(c, d) ? s.buildRoad(s.roadPath([a, b], [c, d])) : null,
+  utbont: (s, i, j) => tile(i, j) ? s.removeRoad(i, j) : null,
+  recept: (s, id, k) => on(house(s, id), b => own(BUILDINGS[b.type].proc || {}, k) && (b.rec = k, b.idle = false, true)),
+  uzem: (s, id, v) => on(house(s, id), b => { b.off = !v; return true; }),
+  // gépek
+  gepvesz: (s, k) => own(MACHINES, k) ? s.buyMachine(k) : null,
+  javit: (s, id, fast) => on(machine(s, id), m => s.repair(m, !!fast)),
+  szerviz: (s, id) => on(machine(s, id), m => s.service(m)),
+  fejleszt: (s, id) => on(machine(s, id), m => s.upgrade(m)),
+  // piac, bank
+  elad: (s, k, q) => own(GOODS, k) && typeof q === 'number' && q > 0 && q < 1e7 ? s.sell(k, q) : null,
+  teljesit: (s, id) => s.fulfil(id),
+  felvesz: s => { const was = s.loan; s.borrow(); return s.loan > was; },
+  torleszt: s => { const was = s.loan; s.repay(); return s.loan < was; },
+  biztos: (s, v) => { s.insured = !!v; return true; },
+  // makettdarabok
+  darabvesz: (s, k) => own(PIECES, k) ? s.buyPiece(k) : null,
+  metsz: s => ready(s, 'szolo') && s.careVines(),
+  borkap: (s, v) => on(ready(s, 'szolo'), p => { p.wine = !!v; return true; }),
+  erdomod: (s, v) => on(int(v, 0, 2) && ready(s, 'erdo'), p => { p.mode = v; return true; }),
+  telepit: s => ready(s, 'to') && s.stockPond(),
+  halasz: s => ready(s, 'to') && s.fishPond(),
+  // falu, séta
+  segit: (s, k) => { if (!own(FOLK, k) || !s.help(k)) return null; if (s.visit?.who === k) s.visit = null; return true; },
+  nevezes: (s, list) => Array.isArray(list) && list.length < 9 && list.every(k => own(GOODS, k)) ? s.enterFair(list) : null,
+  simogat: (s, id) => { s.pet(id === null ? null : house(s, id)); return true; },
+  tojas: (s, id) => on(house(s, id), b => s.collectEgg(b)),
+  horgasz: s => s.hook(),
+  roka: s => { const was = s.fox; s.foxDone(true, true); return !!was; },
+  // tanya
+  nev: (s, v) => { s.name = cleanName(v); s.emit('name'); return true; },
+  mentoov: s => { if (!s.over || s.rescued) return null; s.rescue(); return true; },
+};
+// a közös farmon ezeket csak a farm gazdája teheti: egy félrekattintás ne vigye el mások munkáját
+export const HOST = new Set(['szunt', 'bont', 'utbont', 'felvesz', 'nev', 'mentoov']);
+
+export function run(s, name, a, host = true) {
+  if (!own(COMMANDS, name) || !Array.isArray(a) || a.length > 5 || (HOST.has(name) && !host) || (s.over && name !== 'mentoov')) return null;
+  return COMMANDS[name](s, ...a) || null;
+}
+
+// mi kerüljön az eseménynaplóba: [mit, kivel vagy mivel, összeg]
+const PLAIN = new Set(['ontoz', 'ut', 'bont', 'szunt', 'utbont', 'teljesit', 'felvesz', 'torleszt', 'mentoov', 'roka', 'javit', 'szerviz', 'halasz']);
+export function note(s, name, a, r) {
+  if (!r) return null;
+  if (name === 'vet') return [name, a[1]]; if (name === 'arat') return [name, field(s, a[0])?.crop]; if (name === 'elad') return [name, a[0], r]; if (name === 'tabla') return [name, null, a[2] * a[3]];
+  if (['epit', 'gepvesz', 'darabvesz', 'segit'].includes(name)) return [name, a[0]]; if (name === 'fejleszt') return [name, machine(s, a[0])?.type]; if (name === 'nevezes') return [name, null, r];
+  return PLAIN.has(name) ? [name] : null;
+}

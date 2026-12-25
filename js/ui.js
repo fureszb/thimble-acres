@@ -5,6 +5,7 @@ import { cleanName, dailyOpt, isDay, blocks } from './share.js';
 import { PLOT } from './map.js';
 import { L, LANGS, ft, setLang } from './i18n.js';
 import { MODES } from './camera.js';
+import { HOST } from './commands.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -43,7 +44,7 @@ export class UI {
     // lenyomott gombnál nem rajzoljuk újra a panelt, különben elveszne a kattintás
     $('ptest').onpointerdown = () => { this.press = true; }; for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (this.press) setTimeout(() => { this.press = false; }, 0); });
     $('ptest').onchange = e => { const t = e.target; if (t.dataset.a) this.act(t.dataset.a, t.value); };
-    this.show = new Set(); this.sim.on('toast', t => this.toast(t)).on('orders', () => this.badge()).on('money', () => this.moneyDirty = true);
+    this.show = new Set(); this.sim.on('toast', t => { if (!game.net?.mute) this.toast(t); }).on('orders', () => this.badge()).on('money', () => this.moneyDirty = true);
     this.labels();
   }
   // minden állandó felirat; nyelvváltáskor újra lefut
@@ -52,7 +53,7 @@ export class UI {
     $('eszk').innerHTML = TOOLS.map(k => `<button id="e-${k}" data-tool="${k}">${ico(k)}${U.tools[k]}${k === 'rendel' ? '<em hidden></em>' : ''}</button>`).join('');
     $('kamerak').innerHTML = MODES.map(k => { const n = U.modes[k], t = U.cameraOf(n); return `<button id="k-${k}" data-mode="${k}" title="${t}" aria-label="${t}">${ico(k)}<span>${n}</span></button>`; }).join('');
     $('seb').innerHTML = Object.entries(SPEEDS).map(([k, v]) => `<button id="s-${v}" data-speed="${v}" title="${U.speeds[k]}" aria-label="${U.speeds[k]}">${ico(k)}</button>`).join('');
-    this.badge(); this.goal(); this.mode(g.rig.mode); this.speed(g.speed); this.tools(null);
+    this.badge(); this.goal(); g.lobby.bar(); this.mode(g.rig.mode); this.speed(g.speed); this.tools(null);
     $('penz').textContent = ft(this.shown ?? this.sim.money); this.hk = null; this.lt = 0; for (const m of this.mk?.values() || []) m.e.remove(); this.mk = null;
   }
   relabel() {
@@ -163,7 +164,7 @@ export class UI {
     const have = Object.keys(GOODS).filter(k => (s.stock[k] || 0) >= s.showNeeds(k)).sort((a, b) => (FAIR.points[b] || 14) - (FAIR.points[a] || 14)); for (const k of this.show) if (!have.includes(k)) this.show.delete(k);
     return { t: U.fairTitle, h: `<p>${U.fairInfo(Math.max(1, f.left))}</p><p class="halk">${U.fairPick} ${U.fairPrize}</p>${have.length ? `<div class="racs">${have.map(k => `<button class="kartya pipas" id="n-${k}" role="checkbox" aria-checked="${this.show.has(k)}" data-a="nevez" data-v="${k}" ${!this.show.has(k) && this.show.size >= 3 ? 'disabled' : ''}>${this.img(k)}<b>${GOODS[k].name}</b><small>${L.amount(s.showNeeds(k), k)}, ${U.fairPts(FAIR.points[k] || 14)}</small></button>`).join('')}</div><button class="gomb ragad" id="nevezes" data-a="nevezes" ${this.show.size ? '' : 'disabled'}>${ico('zaszlo')}${U.fairEnter(this.show.size)}</button>` : `<p>${U.fairNothing}</p>`}` };
   }
-  letter(n, then) { const S = L.story[n - 1], U = L.ui; this.ask(S.title, `${S.text}</p><p class="alairas">${U.sign}`, U.gotIt, () => { this.sim.letter = n; then?.(); }, '', null, true); }
+  letter(n, then) { const S = L.story[n - 1], U = L.ui; this.ask(S.title, `${S.text}</p><p class="alairas">${U.sign}`, U.gotIt, () => { this.g.read(n); then?.(); }, '', null, true); }
   p_epit() {
     const s = this.sim, ch = s.chapter, lock = B => (B.ch || 0) > ch, card = ([k, B]) => `<button class="kartya" id="b-${k}" data-a="epit" data-v="${k}" ${s.money < B.cost || lock(B) ? 'disabled' : ''}>${this.img('b_' + k)}<b>${B.name}</b><span class="ar">${lock(B) ? U.fromChapter(B.ch) : ft(B.cost)}</span><small>${B.info}</small>${B.days ? `<small>${U.buildDays(B.days)}</small>` : ''}</button>`, E = Object.entries(BUILDINGS), U = L.ui;
     return { t: L.ui.build, h: `<div class="racs"><button class="kartya" id="b-ut" data-a="ut">${this.img('b_ut')}<b>${U.road}</b><span class="ar">${U.perTile(ft(COST.roadTile))}</span><small>${U.roadInfo}</small></button>${E.filter(e => !e[1].deco).map(card).join('')}</div><h3>${L.ui.decor}</h3><div class="racs">${E.filter(e => e[1].deco).map(card).join('')}</div><h3>${U.pieces}</h3><div class="racs">${Object.entries(PIECES).map(([k, P]) => { const own = s.pieces[k]; return `<button class="kartya" id="d-${k}" data-a="${own ? 'darabnez' : 'darabvesz'}" data-v="${k}" ${!own && (lock(P) || s.money < P.cost) ? 'disabled' : ''}>${this.img('d_' + k)}<b>${P.name}</b><span class="ar">${own ? U.owned1 : lock(P) ? U.fromChapter(P.ch) : ft(P.cost)}</span><small>${P.info}</small>${own ? '' : `<small>${U.pieceBuy(P.days)}</small>`}</button>`; }).join('')}</div>` };
@@ -191,26 +192,29 @@ export class UI {
     return { t: U.bank, h: `<div class="adat" style="border:0;padding:0"><span>${U.loan}</span><b>${ft(s.loan)} / ${ft(LOAN.max)}</b></div><div class="adat"><span>${U.interest}</span><b>${ft(s.loan * LOAN.daily)}</b></div><div class="adat"><span>${U.fixedCost}</span><b>${ft(s.dailyCost())}</b></div><p class="halk">${U.fixedCostHint}</p><button class="kapcs" id="biztos" role="switch" aria-checked="${s.insured}" data-a="biztos"><span>${U.insurance(ft(s.premium()))}</span></button><p class="halk">${U.insuranceHint}</p><div class="adat"><span>${U.difficulty}</span><b>${U.diff[s.diff][0]}</b></div><div class="ket"><button class="gomb m" id="felvesz" data-a="felvesz" ${s.loan >= LOAN.max ? 'disabled' : ''}>${U.borrow(ft(LOAN.step))}</button><button class="gomb" id="torleszt" data-a="torleszt" ${!s.loan || s.money <= 0 ? 'disabled' : ''}>${U.repay(ft(Math.min(LOAN.step, s.loan, Math.max(0, s.money))))}</button></div><h3>${U.thisSeason((sum >= 0 ? '+' : '−') + ft(Math.abs(sum)))}</h3><div class="oszlop">${e.map(([k, v]) => `<div class="${v < 0 ? 'ki' : ''}">${L.ledger[k] ?? esc(k)}<i style="width:${Math.max(3, Math.abs(v) / mx * 100)}%"></i><b>${v > 0 ? '+' : '−'}${ft(Math.abs(v))}</b></div>`).join('') || '<p class="halk">${U.noMoves}</p>'}</div>` };
   }
   p_menu() {
-    const s = this.sim, visit = this.g.visit, o = { ...this.g.opt, nyelv: L.code }, U = L.ui, sw = (id, n) => `<button class="kapcs" id="o-${id}" role="switch" aria-checked="${!!o[id]}" data-a="opt" data-v="${id}">${n}</button>`, sel = (id, n, l) => `<label for="o-${id}">${n}<select id="o-${id}" data-a="sel-${id}">${Object.entries(l).map(([v, t]) => `<option value="${v}" ${o[id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    const s = this.sim, net = this.g.net, visit = this.g.visit, o = { ...this.g.opt, nyelv: L.code }, U = L.ui, sw = (id, n) => `<button class="kapcs" id="o-${id}" role="switch" aria-checked="${!!o[id]}" data-a="opt" data-v="${id}">${n}</button>`, sel = (id, n, l) => `<label for="o-${id}">${n}<select id="o-${id}" data-a="sel-${id}">${Object.entries(l).map(([v, t]) => `<option value="${v}" ${o[id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
     return { t: U.settings, h: `${sel('nyelv', U.language, Object.fromEntries(Object.values(LANGS).map(l => [l.code, l.label])))}${sw('zene', U.music)}${sw('dof', U.dof)}${sw('vagas', U.cuts)}${sel('napszak', U.daytime, U.daytimes)}${sel('grafika', U.graphics, U.levels)}
-      <p class="halk">${U.grassNote}</p>${visit ? '' : `<h3>${U.myFarm}</h3><label for="tanyanev2">${U.farmName}<input id="tanyanev2" data-a="nev" maxlength="24" autocomplete="off" value="${esc(s.name || '')}" placeholder="${U.title}"></label><div class="adat"><span>${U.landscape}</span><b>${U.lands[s.map[1]][0]}${s.map[0] ? `, ${s.map[0]}` : ''}</b></div><p>${U.shareText}</p><button class="gomb" id="meghiv" data-a="meghiv">${U.shareFarm}</button>`}<h3>${U.controls}</h3><p>${U.controlsMouse}</p><p>${U.controlsKeys}</p>${visit ? '' : `<button class="gomb m" id="lepesek" data-a="lepesek">${U.stepsAgain}</button>`}${visit || s.daily ? '' : `
+      <p class="halk">${U.grassNote}</p>${visit ? '' : `<h3>${U.myFarm}</h3><label for="tanyanev2">${U.farmName}<input id="tanyanev2" data-a="nev" maxlength="24" autocomplete="off" value="${esc(s.name || '')}" placeholder="${U.title}" ${net && !net.host ? 'disabled' : ''}></label><div class="adat"><span>${U.landscape}</span><b>${U.lands[s.map[1]][0]}${s.map[0] ? `, ${s.map[0]}` : ''}</b></div>${net ? `<button class="gomb" id="kfarm" data-a="lap" data-v="tarsak">${U.kozos.title}</button><button class="gomb m" id="kilep" data-a="kilep">${U.kozos.leave}</button>` : `<p>${U.shareText}</p><button class="gomb" id="meghiv" data-a="meghiv">${U.shareFarm}</button>`}`}<h3>${U.controls}</h3><p>${U.controlsMouse}</p><p>${U.controlsKeys}</p>${visit || net ? '' : `<button class="gomb m" id="lepesek" data-a="lepesek">${U.stepsAgain}</button>`}${visit || net || s.daily ? '' : `
       <h3>${U.saving}</h3><p>${U.savingText}</p><label for="kod">${U.code}<textarea id="kod" rows="3" spellcheck="false" placeholder="${U.codeHint}"></textarea></label><div class="ket"><button class="gomb m" id="kodki" data-a="kodki">${U.codeCopy}</button><button class="gomb m" id="kodbe" data-a="kodbe">${U.codeLoad}</button></div><button class="gomb m" id="ujra" data-a="ujra">${U.restart}</button>`}${s.daily ? `<button class="gomb m" id="feladom" data-a="feladom">${U.ownFarm}</button>` : ''}` };
   }
 
+  p_tarsak() { return this.g.lobby.panel(); }
+
   act(a, v) {
-    const g = this.g, s = this.sim, o = this.panel?.o, U = L.ui;
+    const g = this.g, s = this.sim, o = this.panel?.o, U = L.ui, c = (n, args, fn) => g.cmd(n, args, r => { if (r) fn?.(r); this.badge(); this.refresh(); }), snd = k => () => g.sound.play(k), m = s.machines[+v]?.id;
+    if (g.net && HOST.has(a) && !g.lobby.allowed(a)) return;
     ({
-      vet: () => { if (s.orderSow(o, v)) this.toast({ text: U.sowStart(CROPS[v].name), kind: 'jo' }); }, arat: () => s.orderHarvest(o), auto: () => { o.auto = !o.auto; if (o.auto) s.orderHarvest(o); }, pumpa: () => o.pumpOn = !o.pumpOn, ontoz: () => s.installIrrig(o),
-      szunt: () => this.ask(U.removeFieldQ, U.removeFieldText, U.removeFieldYes, () => s.removeField(o)),
-      ut: () => g.setTool({ kind: 'ut' }), javit: () => { if (s.repair(s.machines[+v])) g.sound.play('build'); }, gyors: () => { if (s.repair(s.machines[+v], true)) g.sound.play('build'); }, szerviz: () => { if (s.service(s.machines[+v])) g.sound.play('build'); },
-      bont: () => this.ask(U.demolishQ(BUILDINGS[o.type].name), o.left ? U.cancelBuildText(ft(s.salvage(o))) : U.demolishText(ft(s.salvage(o))), U.demolishYes, () => { s.removeBuilding(o); this.open(null); }),
-      epit: () => g.setTool({ kind: 'build', type: v }), kovet: () => g.follow(s.machines[+v]), gepvesz: () => { if (s.buyMachine(v)) g.sound.play('build'); }, lap: () => this.open(v),
-      elad: () => { const [k, q] = v.split(':'); s.sell(k, +q); }, teljesit: () => s.fulfil(+v), felvesz: () => s.borrow(), torleszt: () => s.repay(), opt: () => g.setOpt(v, !g.opt[v]), 'sel-nyelv': () => setLang(v), 'sel-napszak': () => g.setOpt('napszak', v), 'sel-grafika': () => g.setOpt('grafika', v),
+      vet: () => c('vet', [o.id, v], () => this.toast({ text: U.sowStart(CROPS[v].name), kind: 'jo' })), arat: () => c('arat', [o.id]), auto: () => c('auto', [o.id, !o.auto]), pumpa: () => c('pumpa', [o.id, !o.pumpOn]), ontoz: () => c('ontoz', [o.id]),
+      szunt: () => this.ask(U.removeFieldQ, U.removeFieldText, U.removeFieldYes, () => c('szunt', [o.id])),
+      ut: () => g.setTool({ kind: 'ut' }), javit: () => c('javit', [m], snd('build')), gyors: () => c('javit', [m, true], snd('build')), szerviz: () => c('szerviz', [m], snd('build')),
+      bont: () => this.ask(U.demolishQ(BUILDINGS[o.type].name), o.left ? U.cancelBuildText(ft(s.salvage(o))) : U.demolishText(ft(s.salvage(o))), U.demolishYes, () => c('bont', [o.id], () => { if (this.panel?.o === o) this.open(null); })),
+      epit: () => g.setTool({ kind: 'build', type: v }), kovet: () => g.follow(s.machines[+v]), gepvesz: () => c('gepvesz', [v], snd('build')), lap: () => this.open(v),
+      elad: () => { const [k, q] = v.split(':'); c('elad', [k, +q]); }, teljesit: () => c('teljesit', [+v]), felvesz: () => c('felvesz', []), torleszt: () => c('torleszt', []), opt: () => g.setOpt(v, !g.opt[v]), 'sel-nyelv': () => setLang(v), 'sel-napszak': () => g.setOpt('napszak', v), 'sel-grafika': () => g.setOpt('grafika', v),
       kodki: () => { const c = g.saveCode(); $('kod').value = c; $('kod').select(); navigator.clipboard?.writeText(c).then(() => this.toast({ text: U.codeCopied, kind: 'jo' }), () => this.toast({ text: U.codeSelected, kind: 'hir' })); },
-      nev: () => { s.name = cleanName(v); g.world.nameplate(); g.save(); }, meghiv: async () => { const u = await g.shareLink(); this.copy(u, U.linkCopied, true); }, lepesek: () => { this.open(null); g.guide.start(); }, feladom: () => { g.save(); g.leaveDaily(); },
-      kodbe: () => g.loadCode($('kod').value), ujra: () => g.restart(), szomszed: () => this.open('szomszed', v), segit: () => { const pay = s.askPay(v); if (s.help(v)) this.toast({ text: U.thanks(L.folk[v].name, ft(pay)), kind: 'jo' }); }, nevez: () => { this.show.has(v) ? this.show.delete(v) : this.show.add(v); }, nevezes: () => { const r = s.enterFair([...this.show]); if (r) { this.show.clear(); g.sound.play(r <= 3 ? 'vasar' : 'bad'); } },
-      recept: () => { o.rec = v; o.idle = false; }, uzem: () => { o.off = !o.off; }, fejleszt: () => { if (s.upgrade(s.machines[+v])) g.sound.play('goal'); }, darabvesz: () => g.buyPiece(v), darabnez: () => g.selectPiece(v), metsz: () => { if (s.careVines()) g.sound.play('build'); }, borkap: () => { s.pieces.szolo.wine = !s.pieces.szolo.wine; }, erdomod: () => { s.pieces.erdo.mode = +v; }, telepit: () => { if (s.stockPond()) g.sound.play('coin'); }, halasz: () => { if (s.fishPond()) g.sound.play('goal'); },
-      tragya: () => { if (s.spreadDung(o)) g.sound.play('build'); }, felerve: () => { if (s.orderHarvest(o, true)) g.sound.play('ripe'); }, biztos: () => { s.insured = !s.insured; },
+      nev: () => c('nev', [v], () => g.save()), khiv: () => this.copy(g.lobby.link(), U.linkCopied, true), kilep: () => g.goHome(), meghiv: async () => { const u = await g.shareLink(); this.copy(u, U.linkCopied, true); }, lepesek: () => { this.open(null); g.guide.start(); }, feladom: () => { g.save(); g.leaveDaily(); },
+      kodbe: () => g.loadCode($('kod').value), ujra: () => g.restart(), szomszed: () => this.open('szomszed', v), segit: () => { const pay = s.askPay(v); c('segit', [v], () => this.toast({ text: U.thanks(L.folk[v].name, ft(pay)), kind: 'jo' })); }, nevez: () => { this.show.has(v) ? this.show.delete(v) : this.show.add(v); }, nevezes: () => c('nevezes', [[...this.show]], r => { this.show.clear(); g.sound.play(r <= 3 ? 'vasar' : 'bad'); }),
+      recept: () => c('recept', [o.id, v]), uzem: () => c('uzem', [o.id, !!o.off]), fejleszt: () => c('fejleszt', [m], snd('goal')), darabvesz: () => g.buyPiece(v), darabnez: () => g.selectPiece(v), metsz: () => c('metsz', [], snd('build')), borkap: () => c('borkap', [!s.pieces.szolo.wine]), erdomod: () => c('erdomod', [+v]), telepit: () => c('telepit', [], snd('coin')), halasz: () => c('halasz', [], snd('goal')),
+      tragya: () => c('tragya', [o.id], snd('build')), felerve: () => c('arat', [o.id, true], snd('ripe')), biztos: () => c('biztos', [!s.insured]),
     })[a]?.();
     this.badge(); this.refresh();
   }

@@ -54,6 +54,8 @@ npm start      # http://localhost:5180
 npm test       # language parity, game rules, maps, shared links, music and simulated farms
 ```
 
+Multiplayer (shared farms) needs the small Node server in `server/`: `npm run kozos` starts it together with the game on http://localhost:8130. The server and every browser run the same simulation from the same ordered commands (`js/commands.js`, `js/sync.js`), and farms are saved as files.
+
 After changing any game file, run `npm run pwa`: it refreshes the file list and version in `sw.js`, so installed copies pick up the update. `npm run deploy` does this by itself.
 
 ## Code layout

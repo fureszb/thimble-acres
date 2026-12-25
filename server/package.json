@@ -1,0 +1,8 @@
+{
+  "name": "thimble-acres-server",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": { "ws": "^8.18.0" }
+}

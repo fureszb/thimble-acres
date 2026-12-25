@@ -1,0 +1,47 @@
+// A közös farm állapota: pontos pillanatkép, az abból való felélesztés, és a mindenhol azonos időlépés.
+import { Sim } from './sim.js';
+import { Fleet, Track } from './fleet.js';
+import { setMap, idx } from './map.js';
+
+export const RATE = 20, STEP = 1 / RATE;     // képkocka másodpercenként; a sebesség a képkockánkénti lépések száma
+const SKIP = new Set(['handlers', 'flat', 'grid', 'fields', 'buildings', 'machines', 'roads', 'cmd', 'shared']);
+
+// a játékmentéssel ellentétben a félbehagyott munka és a mozgó gépek helye is benne van, kerekítés nélkül
+export function dump(s) {
+  const raw = {}; for (const k of Object.keys(s)) if (!SKIP.has(k)) raw[k] = s[k];
+  return JSON.parse(JSON.stringify({
+    raw, flat: s.flat, roads: [...s.roads], fields: s.fields.map(f => ({ ...f, tiles: Array.from(f.tiles).join('') })), buildings: s.buildings,
+    machines: s.machines.map(({ on, ...m }) => ({ ...m, field: m.field?.id ?? null })),
+  }));
+}
+const field = f => ({ ...f, tiles: Uint8Array.from(f.tiles, Number) });
+const machine = (m, fields) => { const q = { ...m, field: fields.find(f => f.id === m.field) || null }; for (const k of ['track', 'next']) if (q[k]) q[k] = Object.assign(Object.create(Track.prototype), q[k]); return q; };
+
+export function revive(d) {
+  d = structuredClone(d); const s = Object.create(Sim.prototype); setMap(...d.raw.map);
+  Object.assign(s, { handlers: {}, flat: d.flat, grid: [...d.flat] }, d.raw, { roads: new Set(d.roads), fields: d.fields.map(field), buildings: d.buildings });
+  for (const k of d.roads) s.grid[k] = 'ut'; for (const k of s.roadJobs) s.grid[k] = 'utalap';
+  for (const b of s.buildings) for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) s.grid[idx(b.i + x, b.j + y)] = b;
+  for (const f of s.fields) s.markField(f);
+  s.machines = d.machines.map(m => machine(m, s.fields)); return { sim: s, fleet: new Fleet(s) };
+}
+
+// ha a táblák, épületek, utak és gépek ugyanazok, elég a számokat helyben átírni; különben hamis, és újra kell építeni a jelenetet
+const same = (a, b) => a.length === b.length && a.every((q, i) => q.id === b[i].id && q.type === b[i].type), into = (to, from) => { for (const k of Object.keys(to)) if (!(k in from)) delete to[k]; Object.assign(to, from); };
+export function patch(s, d) {
+  d = structuredClone(d); const keys = o => Object.keys(o).join(), list = l => [...l].sort((a, b) => a - b).join();
+  if (!same(s.fields, d.fields) || !same(s.buildings, d.buildings) || !same(s.machines, d.machines) || list(s.roads) !== list(d.roads) || list(s.roadJobs) !== list(d.raw.roadJobs) || keys(s.pieces) !== keys(d.raw.pieces)) return false;
+  if (s.buildings.some((b, i) => !b.left !== !d.buildings[i].left) || Object.keys(s.pieces).some(k => !s.pieces[k].left !== !d.raw.pieces[k].left) || s.machines.some((m, i) => m.lvl !== d.machines[i].lvl) || (s.visit?.who !== d.raw.visit?.who) || (!s.fox !== !d.raw.fox)) return false;
+  const { pieces, ...raw } = d.raw; Object.assign(s, raw); for (const k in pieces) into(s.pieces[k], pieces[k]);
+  s.fields.forEach((f, i) => into(f, field(d.fields[i]))); s.buildings.forEach((b, i) => into(b, d.buildings[i])); s.machines.forEach((m, i) => into(m, machine(d.machines[i], s.fields)));
+  for (const f of s.fields) s.emit('field', f); s.emit('money'); s.emit('orders'); return true;
+}
+
+// egy képkocka: a szerver és minden játékos ugyanezt futtatja
+export function step(s, fleet, speed, n) { for (let i = 0; i < speed; i++) { s.tick(STEP); fleet.update(STEP); } if (speed && n % 10 === 0) s.checkGoal(); }
+
+// ellenőrző szám: ha két gépen eltér, a játékos friss pillanatképet kér
+export function digest(s) {
+  const r = v => Math.round((v || 0) * 1e3), t = [s.seed, s.day, r(s.time), Math.round(s.money), s.loan, s.nextId, s.done.length, s.roads.size, s.roadJobs.length, Object.entries(s.stock).map(([k, v]) => k + r(v)), s.orders.map(o => o.id), s.machines.map(m => [m.id, m.state, r(m.x), r(m.z), Math.round(m.wear || 0), !!m.broken]), s.fields.map(f => [f.id, f.stage, f.job, r(f.growth), Math.round(f.moist), f.tiles.join('')]), s.buildings.length].join('|');
+  let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0;
+}

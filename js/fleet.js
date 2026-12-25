@@ -2,6 +2,9 @@
 import { N, HALF, idx, inMap, toTile, tileX, clamp } from './map.js';
 import { MACHINES, UPGRADE } from './data.js';
 
+// a szögfüggvények utolsó számjegye böngészőnként eltérhet; kerekítve a közös farm minden gépen ugyanúgy halad
+const q6 = v => Math.round(v * 1e6) / 1e6, far = (x, z) => q6(Math.hypot(x, z));
+
 function findPath(sim, from, to) {
   const s = [toTile(from[0]), toTile(from[1])], e = [toTile(to[0]), toTile(to[1])];
   const start = idx(...s), goal = idx(...e);
@@ -64,11 +67,12 @@ function roundPath(pts, r = 0.48) {
   return out;
 }
 
-class Track {
+export class Track {
   constructor(pts, marks = []) {
+    pts = pts.map(q => [q6(q[0]), q6(q[1])]);
     this.p = [pts[0]]; this.s = [0];
     for (const q of pts.slice(1)) {
-      const a = this.p[this.p.length - 1], d = Math.hypot(q[0] - a[0], q[1] - a[1]);
+      const a = this.p[this.p.length - 1], d = far(q[0] - a[0], q[1] - a[1]);
       if (d < 1e-3) continue;
       this.p.push(q); this.s.push(this.s[this.s.length - 1] + d);
     }
@@ -90,13 +94,13 @@ function workTrack(f, from, todo) {
   const tile = (a, r) => along ? r * f.w + a : a * f.w + r;
   const corners = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([ea, er]) => {
     const p = pos(ea ? L - 1 : 0, er ? R - 1 : 0);
-    return { ea, er, d: Math.hypot(p[0] - from[0], p[1] - from[1]) };
+    return { ea, er, d: far(p[0] - from[0], p[1] - from[1]) };
   }).sort((a, b) => a.d - b.d)[0];
   const rows = [...Array(R).keys()]; if (corners.er) rows.reverse();
   let fwd = !corners.ea;
   const pts = [], marks = [];
   let len = 0;
-  const push = p => { const a = pts[pts.length - 1]; if (a) len += Math.hypot(p[0] - a[0], p[1] - a[1]); pts.push(p); };
+  const push = p => { const a = pts[pts.length - 1]; if (a) len = q6(len + Math.hypot(p[0] - a[0], p[1] - a[1])); pts.push(p); };
   const rowDir = corners.er ? -1 : 1;
   const active = rows.filter(r => { for (let a = 0; a < L; a++) if (f.tiles[tile(a, r)] === todo) return true; return false; });
   active.forEach((r, n) => {
@@ -153,7 +157,7 @@ export class Fleet {
     m.x = p[0]; m.z = p[1];
     const want = Math.atan2(b[0] - a[0], b[1] - a[1]);
     let dh = want - m.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    m.h += dh * Math.min(1, dt * 7);
+    m.h = q6(m.h + dh * Math.min(1, dt * 7));
     m.steer = dh;
     m.work = m.state === 'munka' && !m.waiting;
 
@@ -182,5 +186,5 @@ export class Fleet {
   }
   go(m, state, track) { m.state = state; m.track = track; m.s = 0; m.mark = 0; }
   home(m) { this.go(m, 'haza', new Track(roundPath(findPath(this.sim, [m.x, m.z], m.home)))); }
-  dist(m, f) { return Math.hypot(tileX(f.i + f.w / 2) - m.x, tileX(f.j + f.d / 2) - m.z); }
+  dist(m, f) { return far(tileX(f.i + f.w / 2) - m.x, tileX(f.j + f.d / 2) - m.z); }
 }

@@ -59,9 +59,9 @@ export class Folk {
     const x = this.fox; if (!x) return; const f = this.life.f; let v = 0;
     if (x.flee) { v = 3.4; if (Math.abs(x.x) > HALF - 0.5 || Math.abs(x.z) > HALF - 0.4) { this.fox = null; this.life.herd.roka.list = []; return; } }
     else {
-      if (this.life.walking && Math.hypot(f.x - x.x, f.z - x.z) < 1.5) return this.sim.foxDone(true, true);
+      if (this.life.walking && Math.hypot(f.x - x.x, f.z - x.z) < 1.5) { if (!x.shoo) { x.shoo = true; this.send('roka', []); } return; }
       const dx = x.tx - x.x, dz = x.tz - x.z, d = Math.hypot(dx, dz); x.wait -= dt * run; if (x.wait < -2.2) x.wait = 0.9;      // lopakodik: megáll, fülel, továbbmegy
-      if (d < 0.3) return this.sim.foxArrives(); if (x.wait < 0) { v = 0.95 * run; x.h += wrap(Math.atan2(dx, dz) - x.h) * Math.min(1, dt * 5); }
+      if (d < 0.3) return this.sim.shared ? undefined : this.sim.foxArrives(); if (x.wait < 0) { v = 0.95 * run; x.h += wrap(Math.atan2(dx, dz) - x.h) * Math.min(1, dt * 5); }
     }
     x.x += Math.sin(x.h) * v * dt; x.z += Math.cos(x.h) * v * dt; x.phase += v * dt * 17; x.amp += ((v ? 1 : 0) - x.amp) * Math.min(1, dt * 8); x.head += ((v ? 0.25 : -0.25) - x.head) * Math.min(1, dt * 5); x.y = Math.max(0, footing(clamp(x.x, -HALF, HALF), clamp(x.z, -HALF, HALF)));
   }
@@ -72,10 +72,10 @@ export class Folk {
     if (Math.abs(f.x) > HALF || waterField(f.x, f.z).w < 1.5) for (const r of [1.5, 1.1, 0.8]) for (let i = 0; i < 12 && !at; i++) { const a = f.h + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5, x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r; if (plotAt(x, z) === 'to' ? ground(x, z) < WATER_Y - 0.12 : Math.abs(x) < HALF - 0.3 && Math.abs(z) < HALF - 0.3 && waterField(x, z).w < -0.22) at = [x, z]; }
     this.sh = { x: f.x, z: f.z, at }; return at;
   }
-  fish() {
+  fish(caught) {
     const f = this.life.f, c = this.cast; if (!c) { const at = this.shore(f); if (!at) return null; f.h = Math.atan2(at[0] - f.x, at[1] - f.z); this.cast = { at, t: 0, bite: 1.6 + Math.random() * 3.6, up: false }; this.splash(at, 5); return 'dob'; }
     if (!c.up) { this.cast = null; return 'be'; }
-    const kg = this.sim.hook(); this.splash(c.at, 14); if (this.sim.bites > 0) Object.assign(c, { t: 0, bite: 1.8 + Math.random() * 3.6, up: false }); else this.cast = null; return kg;
+    this.splash(c.at, 14); Object.assign(c, { t: 0, bite: 1.8 + Math.random() * 3.6, up: false }); this.send('horgasz', [], kg => { if (this.sim.bites <= 0) this.cast = null; caught?.(kg); }); return 'huz';
   }
   splash([x, z], n) { for (let i = 0; i < n; i++) this.fx.spawn('viz', x, WATER_Y + 0.05, z, (Math.random() - 0.5) * 0.9, 1 + Math.random() * 0.9, (Math.random() - 0.5) * 0.9, 1.2); }
   moveLine(dt, run) {
@@ -102,7 +102,7 @@ export class Folk {
     const m = this.life.driving, s = this.sim, f = s.fieldAt(toTile(m.x), toTile(m.z)) || s.fieldAt(toTile(m.x + Math.sin(m.h) * 0.9), toTile(m.z + Math.cos(m.h) * 0.9)), out = [{ kind: 'leszall' }];
     if (f && !f.job) { if (MACHINES[m.type].does === 'sow' ? ['ures', 'tarlo'].includes(f.stage) : false) out.unshift({ kind: 'tabla', f }); if (MACHINES[m.type].does === 'harvest' && f.stage === 'erett') out.unshift({ kind: 'arat', f }); } return out;
   }
-  water(q) { this.can--; this.pour = 0.75; this.sim.water(q); const f = this.life.f; for (let i = 0; i < 26; i++) this.fx.spawn('viz', f.x + Math.sin(f.h) * 0.3 + (Math.random() - 0.5) * 0.12, f.y + 0.36, f.z + Math.cos(f.h) * 0.3 + (Math.random() - 0.5) * 0.12, Math.sin(f.h) * (0.5 + Math.random() * 0.7) + (Math.random() - 0.5) * 0.7, 0.3 + Math.random() * 0.5, Math.cos(f.h) * (0.5 + Math.random() * 0.7) + (Math.random() - 0.5) * 0.7, 1.1); }
+  water(q) { this.can--; this.pour = 0.75; this.send('locsol', [q.id]); const f = this.life.f; for (let i = 0; i < 26; i++) this.fx.spawn('viz', f.x + Math.sin(f.h) * 0.3 + (Math.random() - 0.5) * 0.12, f.y + 0.36, f.z + Math.cos(f.h) * 0.3 + (Math.random() - 0.5) * 0.12, Math.sin(f.h) * (0.5 + Math.random() * 0.7) + (Math.random() - 0.5) * 0.7, 0.3 + Math.random() * 0.5, Math.cos(f.h) * (0.5 + Math.random() * 0.7) + (Math.random() - 0.5) * 0.7, 1.1); }
 
   update(dt, simDt) {
     this.t += dt; const s = this.sim, run = simDt > 0 ? 1 : 0, u = this.life.f.mesh.userData; let n = 0;

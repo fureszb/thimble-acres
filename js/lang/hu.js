@@ -146,6 +146,15 @@ export default {
   ui: {
     title: 'Tenyérnyi Tanya',
     tagline: 'Egy egész gazdaság, amely elfér az asztalon. Vess, arass, és takaríts be mindent a vihar előtt.',
+    single: 'Egyjátékos', multi: 'Többjátékos', back: 'Vissza',
+    kozos: {
+      title: 'Közös farm', intro: 'Vigyetek együtt egy tanyát: közös a kassza, a magtár és a naptár. Regisztráció nem kell.', nick: 'A beceneved', nickHint: 'Így látnak a többiek', mine: 'Közös farmjaid', youHost: 'te vagy a gazda',
+      join: 'Csatlakozás', code: 'Farmkód', enter: 'Belépés', create: 'Új közös farm', connecting: 'Kapcsolódás a farmhoz…', waiting: 'Újrakapcsolódás…', lost: 'Megszakadt a kapcsolat, próbálom újra.', back: 'Újra itt vagy a farmon.',
+      online: n => `${n} játékos a farmon`, invite: 'Barátok meghívása', inviteText: 'Küldd el a linket vagy a farmkódot. Akinél megvan, az beléphet, és együtt gazdálkodhat veled.', people: 'Játékosok', you: 'te', host: 'gazda', offline: 'nincs itt', log: 'Mi történt?', logEmpty: 'Még senki sem csinált semmit.', leave: 'Kilépés a főmenübe',
+      rules: 'Az idő csak akkor telik, ha valaki itt van. Bontani, hitelt felvenni és nevet adni csak a farm gazdája tud. A farm magától mentődik a szerveren.', hostOnly: 'Ezt csak a farm gazdája teheti meg.', waitHost: 'Elfogyott a pénz. A farm gazdája kérhet egyszeri átütemezést, addig áll a munka.', speedBy: (name, mode) => `${name}: ${mode}`,
+      errors: { szerver: 'A közös farmok szervere most nem érhető el. Próbáld újra kicsit később.', regi: 'Új változat jelent meg, frissítem a játékot. Ha nem töltődik újra magától, nyisd meg újra.', nincs: 'Ilyen kódú farm nincs. Nézd meg még egyszer a kódot.', tele: 'Ez a farm most tele van.', masik: 'Ezt a farmot egy másik lapon vagy eszközön nyitottad meg.', nev: 'Írj be egy becenevet!', kod: 'A farmkód hat betűből és számból áll.', sok: 'Most túl sokan próbálkoznak. Várj egy kicsit, és próbáld újra.' },
+      did: { vet: name => `vetni küldte a traktort: ${name}`, arat: name => `aratást kért: ${name}`, elad: (name, v) => `eladta: ${name}, ${v}`, tabla: (name, v) => `új táblát szántott, ${v} mező`, epit: name => `építkezik: ${name}`, gepvesz: name => `gépet vett: ${name}`, fejleszt: name => `gépet fejlesztett: ${name}`, darabvesz: name => `új makettdarabot vett: ${name}`, segit: name => `segített neki: ${name}`, nevezes: (name, v) => `benevezett a vásárra, ${v}. hely`, ontoz: 'öntözést épített', ut: 'utat épít', bont: 'elbontott egy épületet', szunt: 'megszüntetett egy táblát', utbont: 'felszedett egy útdarabot', teljesit: 'teljesített egy megrendelést', felvesz: 'hitelt vett fel', torleszt: 'törlesztette a hitelt', mentoov: 'átütemezte az adósságot', roka: 'elkergette a rókát', javit: 'gépet javíttat', szerviz: 'szervizbe küldött egy gépet', halasz: 'lehalászta a tavat' },
+    },
     canvas: 'A tanya makettje', continue: 'Folytatás', loading: 'Makett készül…', newGame: 'Új játék', letsGo: 'Kezdjük!',
     getApp: 'Játék letöltése',
     app: {

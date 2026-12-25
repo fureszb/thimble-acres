@@ -1,0 +1,37 @@
+# Közös farmok szervere. Helye: /etc/systemd/system/tanya-kozos.service (deploy/kozos-telepites.sh teszi oda)
+[Unit]
+Description=Tenyernyi Tanya kozos farmok
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/node /srv/games/tanya/server/index.mjs
+Environment=NODE_ENV=production KOZOS_PORT=8130 KOZOS_APP=/srv/games/tanya/public KOZOS_ADAT=/var/lib/tanya-kozos
+# új kiadáskor a szerver magától ment és kilép, innen indul újra
+Restart=always
+RestartSec=2
+TimeoutStopSec=15
+
+# saját, jogok nélküli felhasználó; csak a farmok mappájába írhat, és csak helyben érhető el
+DynamicUser=yes
+StateDirectory=tanya-kozos
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+MemoryMax=1500M
+CPUQuota=200%
+TasksMax=400
+
+[Install]
+WantedBy=multi-user.target

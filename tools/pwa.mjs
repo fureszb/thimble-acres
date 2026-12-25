@@ -14,4 +14,7 @@ export function stamp(src) {
   for (const f of ['index.html', ...list]) h.update(`\0${f}\0`).update(body(f));
   return clean.replace("const VERSION = '';", `const VERSION = '${h.digest('hex').slice(0, 12)}';`).replace('const FILES = [];', `const FILES = ${JSON.stringify(list)};`);
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) { const out = stamp(readFileSync(at('sw.js'), 'utf8')); writeFileSync(at('sw.js'), out); console.log(out.match(/VERSION = '(\w+)'/)[1], files().length, 'fájl'); }
+// a közös farm szabályainak lenyomata: a szerver és a böngésző csak azonos szabályokkal játszhat együtt
+const RULE_FILES = ['commands', 'data', 'fleet', 'map', 'share', 'sim', 'sync'];
+export const rules = () => { const h = createHash('sha256'); for (const f of RULE_FILES) h.update(`\0${f}\0`).update(body(`js/${f}.js`)); return `// npm run pwa írja, kézzel ne módosítsd\nexport const RULES = '${h.digest('hex').slice(0, 12)}';\n`; };
+if (process.argv[1] === fileURLToPath(import.meta.url)) { writeFileSync(at('js/rules.js'), rules()); const out = stamp(readFileSync(at('sw.js'), 'utf8')); writeFileSync(at('sw.js'), out); console.log(out.match(/VERSION = '(\w+)'/)[1], files().length, 'fájl'); }
