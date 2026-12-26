@@ -3,7 +3,7 @@ import { L } from './i18n.js';
 import { HALF } from './map.js';
 
 const $ = id => document.getElementById(id), at = o => [o.i - HALF + o.w / 2, 0.2, o.j - HALF + o.d / 2];
-const bare = s => s.fields.find(f => ['ures', 'tarlo'].includes(f.stage) && !f.job), ripe = s => s.fields.find(f => f.stage === 'erett' && !f.job);
+const bare = s => s.fields.find(f => ['ures', 'tarlo'].includes(f.stage) && !s.taken(f)), ripe = s => s.fields.find(f => f.stage === 'erett' && !s.taken(f));
 // mark: képernyőelem vagy a pálya egy pontja; done: mikor kész; when: addig vár, amíg ez igaz nem lesz
 const STEPS = [
   { id: 'nez', done: (g, d) => { const r = g.rig.goal; d.a ??= [r.yaw, r.x, r.z, r.dist]; return Math.abs(r.yaw - d.a[0]) > 0.35 || Math.hypot(r.x - d.a[1], r.z - d.a[2]) > 3 || Math.abs(r.dist - d.a[3]) > 4; } },
@@ -22,7 +22,7 @@ const SHARED = [
   { id: 'mozog', done: (g, d) => { const f = g.life.f; d.p ??= [f.x, f.z]; return g.rig.mode === 'seta' && Math.hypot(f.x - d.p[0], f.z - d.p[1]) > 1.6; } },
   { id: 'munka', mark: () => $('muvelet'), done: (g, d) => { d.n ??= g.acted; return g.acted > d.n; } },
   { id: 'jelez', mark: g => $('jel-integet') || $('jelzes'), done: (g, d) => { if (!d.on) { d.on = true; g.together.signed = false; } return g.together.signed; } },
-  { id: 'feladat', mark: () => $('feladat'), done: g => g.ui.panel?.k === 'egyutt' },
+  { id: 'feladat', mark: () => $('cel'), done: g => g.ui.panel?.k === 'naplo' },
   { id: 'kesz', mark: () => $('ef-mester'), done: (g, d) => g.together.tab === 'mester' || (d.t = (d.t || 0) + 0.25) > 12 },
 ];
 

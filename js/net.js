@@ -30,7 +30,7 @@ export class Net {
     else if (m.t === 'hol') this.spots = new Map(m.l.map(([id, ...p]) => [id, p]));
     else if (m.t === 'jelszo') { if (m.ok) this.safe = true; this.on.secret?.(m.ok); }
     else if (m.t === 'vissza') { this.force = true; this.log.push([m.ki, m.nap, 'vissza']); this.on.other?.(m); }      // a rákövetkező pillanatkép egy korábbi állapot: az egész jelenet újraépül
-    else if (m.t === 'mentesek' || m.t === 'ert' || m.t === 'falu' || m.t === 'jel') this.on.other?.(m);
+    else if (m.t === 'mentesek' || m.t === 'ert' || m.t === 'falu' || m.t === 'jel' || m.t === 'hiv') this.on.other?.(m);
     else if (m.t === 'tagok') { this.people = m.l; this.on.people(); }
     else if (m.t === 'hiba') { if (FATAL.has(m.m) || !this.sim) { clearTimeout(this.guard); this.over = true; this.live = false; this.on.error(m.m); } }
   }

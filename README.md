@@ -24,7 +24,7 @@ A whole farm that fits on your table. Thimble Acres is a small 3D farm managemen
 
 **A living place**
 
-- A story in chapters with letters from Grandpa, and new land pieces to unlock: a vineyard, a forest and a fish pond
+- A story in chapters with letters from Grandpa, and vineyards, forests, fish ponds and ten kinds of orchard to place anywhere on your land
 - Walk around on foot: pet the dog, collect eggs, water the field, fish, or drive the tractor and the combine yourself
 - Four neighbors with requests and friendship perks, a village fair every autumn, and a fox to look out for
 - Sparrows, butterflies, fireflies and different music for every season
@@ -64,7 +64,7 @@ After changing any game file, run `npm run pwa`: it refreshes the file list and 
 | --- | --- |
 | `js/sim.js`, `js/data.js`, `js/fleet.js`, `js/map.js` | The simulation and the map generator. Knows nothing about rendering and runs in Node |
 | `js/share.js` | Invitation links, daily challenge, and strict checking of saves that come from outside |
-| `js/world.js`, `js/plots.js`, `js/models.js`, `js/kit.js`, `js/life.js`, `js/folk.js`, `js/wild.js`, `js/fx.js` | Terrain, buildings, crops, people, animals and effects, all generated in code |
+| `js/world.js`, `js/estate.js`, `js/works.js`, `js/flora.js`, `js/goods.js`, `js/models.js`, `js/kit.js`, `js/life.js`, `js/folk.js`, `js/wild.js`, `js/fx.js` | Terrain, buildings, crops, people, animals and effects, all generated in code |
 | `js/camera.js`, `js/post.js`, `js/photo.js`, `js/thumbs.js` | Cameras, ambient occlusion, depth of field, photo mode, icons |
 | `js/looks.js`, `js/figure.js`, `js/wardrobe.js` | Custom player characters on shared farms: choices, 3D model, editor |
 | `js/crew.js`, `js/feast.js` | Farmhand figures and holiday decorations |

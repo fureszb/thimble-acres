@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
-import { GOALS, PIECES, DAY_SEC, LANDS, NATURE } from '../js/data.js';
+import { GOALS, BUILDINGS, DAY_SEC, LANDS, NATURE } from '../js/data.js';
 import { setMap, map, lands, height, waterField, bridgeEnds, BRIDGE, POND, HALF } from '../js/map.js';
 import { clean, cleanName, pack, unpack, dailyOpt, isDay, today, blocks } from '../js/share.js';
 
@@ -25,7 +25,7 @@ const run = (s, days, each) => { const fl = new Fleet(s); for (let t = 0; t < da
   ok(J(dailyOpt('2026-12-24')) === J(opt) && dailyOpt('2026-12-25').map !== opt.map, 'napi térkép'); ok(isDay('2026-02-28') && !isDay('2026-02-30') && !isDay('x') && !isDay('2026-1-1') && isDay(today()), 'dátum'); ok(blocks([50000, 10, -5, 10000]) === '🟩🟨🟥🟩', 'kockák');
 }
 const busy = seed => { // sokféle állapotú tanya
-  const s = new Sim(null, { map: seed, name: 'Fűzfás Tanya' }); s.money = 4e6; Object.assign(s.stock, { ronk: 150, ko: 150 }); s.buildings.find(b => b.type === 'haz').lvl = 4; for (let p = 0; p < 6; p++) s.buyLand(p); s.upgrade(s.machines[0], 'tank'); s.done = GOALS.filter(g => g.ch < 6).map(g => g.id); for (const id in PIECES) s.buyPiece(id); for (const t of ['juh', 'orlo', 'kemence', 'mehes']) { o: for (let j = 3; j < 13; j++) for (let i = 9; i < 23; i++) if (s.checkBuilding(t, i, j)) { s.build(t, i, j); break o; } } s.buildings.find(b => b.type === 'orlo').rec = 'orolt'; s.come('juli'); s.insured = true;
+  const s = new Sim(null, { map: seed, name: 'Fűzfás Tanya' }); s.money = 4e6; Object.assign(s.stock, { ronk: 150, ko: 150 }); s.buildings.find(b => b.type === 'haz').lvl = 4; for (let p = 0; p < 6; p++) s.buyLand(p); s.upgrade(s.machines[0], 'tank'); s.done = GOALS.filter(g => g.ch < 6).map(g => g.id); for (const id of ['szolo', 'erdo', 'to']) { const at = s.roomFor(id), B = BUILDINGS[id]; for (let y = 0; y < B.d; y++) for (let x = 0; x < B.w; x++) { const c = s.cell(at[0] + x, at[1] + y); if (c) s.drop(c); } const b = s.build(id, ...at); ok(b, id); if (b) delete b.left; } for (const t of ['juh', 'orlo', 'kemence', 'mehes']) { o: for (let j = 3; j < 13; j++) for (let i = 9; i < 23; i++) if (s.checkBuilding(t, i, j)) { s.build(t, i, j); break o; } } s.buildings.find(b => b.type === 'orlo').rec = 'orolt'; s.come('juli'); s.insured = true;
   run(s, 40, t => { if (t % 80 === 0) for (const f of s.fields) { if (f.stage === 'erett') s.orderHarvest(f); if (['ures', 'tarlo'].includes(f.stage) && !f.job) { const k = ['krumpli', 'buza', 'napraforgo', 'kukorica'].find(q => s.canSow(f, q)); if (k) s.orderSow(f, k); } } }); return s;
 };
 { // a valódi mentést az átvizsgálás nem változtatja meg
@@ -33,7 +33,7 @@ const busy = seed => { // sokféle állapotú tanya
   const old = JSON.parse(readFileSync(new URL('./regi-mentes.json', import.meta.url))), q = new Sim(clean(old)); ok(q.fields.length === old.fields.length && q.money === old.money && q.map[0] === 0, 'régi mentés'); ok(J(q.save()) === J(new Sim(old).save()), 'régi mentés tisztítva más');
 }
 { // link: oda-vissza ugyanaz, és elfér egy üzenetben
-  const s = busy(77), c = await pack(s.save()), o = await unpack(c), v = new Sim(o); ok(c.length < 12000, `a link ${c.length} betű`); ok(v.name === 'Fűzfás Tanya' && v.day === s.day && v.fields.length === s.fields.length && J(v.buildings.map(b => [b.type, b.i, b.j])) === J(s.buildings.map(b => [b.type, b.i, b.j])) && J(v.map) === J(s.map) && Object.keys(v.pieces).length === 3, 'a látogató mást lát');
+  const s = busy(77), c = await pack(s.save()), o = await unpack(c), v = new Sim(o); ok(c.length < 12000, `a link ${c.length} betű`); ok(v.name === 'Fűzfás Tanya' && v.day === s.day && v.fields.length === s.fields.length && J(v.buildings.map(b => [b.type, b.i, b.j])) === J(s.buildings.map(b => [b.type, b.i, b.j])) && J(v.map) === J(s.map) && ['szolo', 'erdo', 'to'].every(id => v.pieces(id).length === 1), 'a látogató mást lát');
   for (const c2 of ['', 'abc', 'x'.repeat(50), c.slice(0, -30), c + '<script>', '../../etc']) { let threw = false; try { await unpack(c2); } catch { threw = true; } ok(threw, `hibás kód átment: ${c2.slice(0, 20)}`); }
 }
 { // rosszindulatú vagy sérült adat: nem dob futás közben, és semmilyen szöveg nem marad benne

@@ -1,7 +1,10 @@
 // Az összes makettdarab: épületek, gépek, állatok, növények. Minden kódból épül, külső modell nélkül.
 import * as THREE from 'three';
 import { Kit, mesh, matProp, matMetal, matTree, matAnimal, reseed, rnd } from './kit.js';
-import { ANIMALS } from './data.js';
+import { ANIMALS, KERT, PIECES } from './data.js';
+import { WORKS } from './works.js';
+import { BASE, dress, inOrchard } from './estate.js';
+import { flora, FLORA_GRID } from './flora.js';
 
 const PI = Math.PI;
 const C = {
@@ -13,9 +16,8 @@ const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 // --- épületek -------------------------------------------------------------
 const flowers = (k, x, y, z, n, w, cols) => { for (let i = 0; i < n; i++) k.ball(0.028, cols[i % cols.length], x + (rnd() - 0.5) * w, y + rnd() * 0.05, z + (rnd() - 0.5) * 0.06, { seg: 6, seg2: 4 }); };
 
-const ORCHARD = [[-1.2, -1.2], [0, -1.25], [1.2, -1.2], [-1.25, -0.05], [0.05, 0], [-1.2, 1.1], [1.25, 1.05]];      // gyümölcsfák helye
-export const inOrchard = (x, z) => ORCHARD.some(([a, b]) => Math.hypot(x - a, z - b) < 0.17);
-const B = {
+export { inOrchard };
+const B = { ...WORKS, ...BASE,
   haz(k) {
     k.box(2.62, 0.08, 1.72, '#cfc3ae', 0, 0, 0.02);
     k.box(2.3, 0.66, 1.0, C.meszelt, 0, 0.06, -0.18); k.box(2.34, 0.16, 1.04, C.kek, 0, 0.06, -0.18);
@@ -172,12 +174,6 @@ const B = {
     for (const [x, z, c] of [[-0.9, 0.6, C.piros], [0.95, 0.75, C.kek]]) { for (const s of [-1, 1]) { k.box(0.06, 0.32, 0.06, C.meszelt, x + s * 0.34, 0, z); k.box(0.12, 0.03, 0.22, C.fa, x + s * 0.34, 0, z); } for (const y of [0.12, 0.24]) for (let i = 0; i < 4; i++) k.rod([x - 0.32 + i * 0.16, y, z], [x - 0.16 + i * 0.16, y, z], 0.02, i % 2 ? C.meszelt : c); }      // ugratóakadályok
     k.box(0.5, 0.12, 0.2, '#9b9384', -1.55, 0, 1.6); k.box(0.44, 0.02, 0.14, '#5fa3c4', -1.55, 0.105, 1.6); k.ball(0.06, '#f1c53a', 0, 1.18, -0.85, { s: [1, 1, 0.3] });
   },
-  gyumolcsos(k) {
-    k.box(3.86, 0.03, 3.86, '#8fae55', 0, 0, 0, { bev: 0.01 }); k.fence(-1.92, -1.92, 1.92, -1.92); k.fence(-1.92, -1.92, -1.92, 1.92); k.fence(1.92, -1.92, 1.92, 1.92); k.fence(-1.92, 1.92, -0.4, 1.92); k.fence(0.4, 1.92, 1.92, 1.92);
-    for (const [x, z] of ORCHARD) k.cyl(0.2, 0.22, 0.02, '#7a5a3c', x, 0.025, z, { seg: 14 });
-    for (const [x, z, c] of [[-0.25, 1.55, '#cf3a2a'], [0.2, 1.6, '#f2a24a']]) { k.box(0.32, 0.16, 0.24, C.fa2, x, 0.03, z); for (let i = 0; i < 6; i++) k.ball(0.05, c, x - 0.1 + (i % 3) * 0.1, 0.21, z - 0.05 + (i / 3 | 0) * 0.1, { seg: 7, seg2: 5, vary: 0.1 }); }
-    for (const s of [-1, 1]) k.rod([0.95 + s * 0.1, 0, 0.1], [0.95 + s * 0.05, 1.0, -0.2], 0.018, C.fa); for (let i = 0; i < 6; i++) k.rod([0.85 + i * 0.008, 0.12 + i * 0.15, 0.065 - i * 0.045], [1.05 - i * 0.008, 0.12 + i * 0.15, 0.065 - i * 0.045], 0.012, C.fa2);
-  },
   lekvaros(k) {
     k.box(2.76, 0.05, 1.76, '#bfae94', 0, 0, 0); k.box(1.6, 0.62, 1.12, '#f4d9c4', -0.5, 0.05, -0.2); k.box(1.64, 0.14, 1.16, '#a8421f', -0.5, 0.05, -0.2); k.gable(1.6, 1.12, 0.46, '#f4d9c4', -0.5, 0.67, -0.2); k.roof(1.6, 1.14, 0.52, '#8a3b52', -0.5, 0.65, -0.2, { rows: 6 });
     k.box(0.34, 0.46, 0.04, '#6e4a2c', -1.0, 0.06, 0.37); for (const x of [-0.5, -0.05]) k.window(0.24, 0.24, x, 0.34, 0.375, 0, '#a8421f'); k.box(0.16, 0.4, 0.16, C.meszelt, -0.1, 1.0, -0.35); k.box(0.2, 0.04, 0.2, '#a8421f', -0.1, 1.4, -0.35);
@@ -240,27 +236,20 @@ const sails = () => { const k = new Kit(); for (let i = 0; i < 4; i++) { const a
 const rotor = () => { const k = new Kit(); for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2; k.box(0.075, 0.26, 0.01, i % 2 ? '#eef1f2' : '#cfd6da', 0, 0.09, 0, { r: [0, 0.4, 0] }); const g = k.parts.pop(); g.rotateZ(a); k.parts.push(g); } k.ball(0.045, C.piros); k.add(new THREE.TorusGeometry(0.34, 0.008, 4, 28), '#8b9196'); return mesh(k.build()); };
 
 const cache = {};
-export function building(type, lvl = 1, w, d) {
+const FLAT = new Set([...ANIMALS, 'mehes', 'uveghaz', ...Object.keys(PIECES), ...Object.keys(KERT)]);
+export function building(type, lvl = 1, w, d, waterMat) {
   if (!cache[type]) { reseed(type.length * 7919 + 13); const k = new Kit(); B[type](k); cache[type] = k.build(); }
   const g = mesh(cache[type], type === 'silo' || type === 'szelkut' || type === 'kupa' ? matMetal : matProp);
   if (type === 'malom') { const s = sails(); s.position.set(0, 1.53, 0.7); g.add(s); g.userData.anim = (t, dt, wind) => { s.rotation.z -= dt * (0.25 + wind * 0.9); }; }
   if (type === 'szelkut') { const s = rotor(); s.position.set(0, 1.75, 0.18); g.add(s); g.userData.anim = (t, dt, wind) => { s.rotation.z -= dt * (0.8 + wind * 3); }; }
   if (type === 'golya') { const s = stork(); s.position.set(0, 1.74, 0); s.scale.setScalar(1.1); g.add(s); g.userData.anim = (t, dt, w, season) => { s.visible = season !== 3; s.rotation.y = Math.sin(t * 0.13) * 1.5; s.userData.head.rotation.x = Math.max(0, Math.sin(t * 0.7)) * -0.9; }; }
-  if (type === 'gyumolcsos') orchard(g);
+  if (BASE[type]) dress(g, type, { treeGeo, farTree, vineGeo, grapeGeo }, waterMat);
   if (lvl > 1) {
     const [W, D, H] = SIZE[type] || [w, d, new THREE.Box3().setFromObject(g).max.y];
-    if (!SIZE[type] && ![...ANIMALS, 'mehes', 'gyumolcsos'].includes(type)) { const y = 1 + 0.07 * (lvl - 1); for (const c of g.children) c.scale.y = y; }      // magasabb falak, nagyobb tárolók
+    if (!SIZE[type] && !FLAT.has(type)) { const y = 1 + 0.07 * (lvl - 1); for (const c of g.children) c.scale.y = y; }      // magasabb falak, nagyobb tárolók
     g.add(adorn(type, lvl, W, D, H));
   }
   return g;
-}
-
-// a gyümölcsös fái példányosítva; a gyümölcs csak a maga évszakában látszik
-let trees = null;
-function orchard(g) {
-  if (!trees) { reseed(77); const fruit = c => { const k = new Kit(); for (let i = 0; i < 20; i++) { const a = i * 2.4, e = (i % 7) / 7 * 1.3 - 0.35, r = 0.34; k.ball(0.04, c, Math.cos(a) * Math.cos(e) * r * 1.1, 0.71 + Math.sin(e) * r * 0.9, Math.sin(a) * Math.cos(e) * r, { seg: 6, seg2: 5, vary: 0.12 }); } return k.geo(); }; trees = { fa: treeGeo.gyumolcs(), 1: fruit('#f2a24a'), 2: fruit('#cf3a2a') }; }
-  const M = new THREE.Matrix4(), many = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, ORCHARD.length); ORCHARD.forEach(([x, z], i) => m.setMatrixAt(i, M.makeRotationY(i * 1.9).scale(new THREE.Vector3(1, 1, 1).setScalar(0.92 + (i % 3) * 0.08)).setPosition(x, 0.03, z))); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-  many(trees.fa, matTree); const f = { 1: many(trees[1], matProp), 2: many(trees[2], matProp) }; f[1].visible = false; g.userData.anim = (t, dt, w, season) => { for (const k of [1, 2]) f[k].visible = season === k; };
 }
 
 export function stork(flying) {
@@ -282,13 +271,21 @@ function wheel(r, w, hub) {
   const g = k.geo(); g.rotateZ(PI / 2);
   const m = new THREE.Mesh(g, matProp); m.castShadow = true; return m;
 }
+// a kis munkagépek vontatmánya; igaz, ha munka közben leereszkedik
+function tow(s, type, W, hub) {
+  s.rod([0, 0.14, 0.24], [0, 0.14, 0.02], 0.018, '#54565c');
+  if (type === 'balazo') { s.box(0.46, 0.3, 0.46, '#4da35a', 0, 0.12, -0.2, { bev: 0.09 }); s.cyl(0.19, 0.19, 0.48, '#3b7a45', 0, 0.06, -0.22, { r: [0, 0, PI / 2], seg: 18 }); s.box(0.62, 0.05, 0.1, '#54565c', 0, 0.05, 0.06); for (let i = 0; i < 9; i++) s.rod([-0.28 + i * 0.07, 0.07, 0.08], [-0.28 + i * 0.07, 0.015, 0.12], 0.006, C.acel, { seg: 4 }); s.cyl(0.15, 0.15, 0.34, C.szalma, 0, 0.0, -0.54, { r: [0, 0, PI / 2], seg: 18 }); for (const x of [-0.28, 0.28]) W(0.12, 0.08, x, -0.74, hub); return false; }
+  if (type === 'tragyaszoro') { s.box(0.46, 0.06, 0.62, '#54565c', 0, 0.16, -0.24); for (const x of [-1, 1]) s.box(0.03, 0.2, 0.62, '#c9772a', x * 0.22, 0.2, -0.24, { r: [0, 0, x * -0.12] }); s.box(0.46, 0.2, 0.03, '#c9772a', 0, 0.2, 0.06); s.blob(0.2, '#5b4030', 0, 0.34, -0.22, { det: 2, rough: 0.16, s: [0.95, 0.5, 1.35] }); for (const x of [-0.12, 0.12]) { s.cyl(0.1, 0.1, 0.025, C.acel, x, 0.1, -0.6, { seg: 14 }); for (let i = 0; i < 4; i++) s.box(0.17, 0.03, 0.015, '#54565c', x, 0.12, -0.6, { r: [0, i * PI / 4, 0] }); } for (const x of [-0.27, 0.27]) W(0.13, 0.09, x, -0.78, hub); return false; }
+  s.cyl(0.17, 0.17, 0.34, '#f4f7f8', 0, 0.02, -0.06, { r: [0, 0, PI / 2], seg: 18 }); s.cyl(0.174, 0.174, 0.05, '#2f7fc4', 0, 0.165, -0.06, { r: [0, 0, PI / 2], seg: 18 }); s.cyl(0.05, 0.05, 0.04, C.kek, 0, 0.36, -0.06); s.box(0.95, 0.025, 0.03, '#54565c', 0, 0.2, -0.27); for (const x of [-1, 1]) s.rod([x * 0.1, 0.34, -0.25], [x * 0.46, 0.215, -0.27], 0.008, '#54565c'); for (let i = 0; i < 10; i++) { const x = -0.45 + i * 0.1; s.rod([x, 0.2, -0.27], [x, 0.13, -0.28], 0.006, C.kek, { seg: 4 }); s.cyl(0.012, 0.02, 0.02, '#f1b92f', x, 0.115, -0.28, { seg: 6 }); } return true;
+}
 export function vehicle(type, lvl = 1, P = {}) {      // P: az alkatrészek szintje; a nagyobb motor, kerék, tank mind látszik a gépen
   const up = k => (P[k] || 1) - 1, big = 1 + up('kerek') * 0.09, tool = 1 + up('eszkoz') * 0.08;
-  const paint = type === 'traktor' ? [C.piros, '#2f8a4a', '#e8921c', '#2b4a9b', '#7a2f8a'][lvl - 1] : ['#f4f0e6', '#7cc05a', '#f1b92f', '#4d9fc4', '#d3382b'][lvl - 1], hub = lvl > 2 ? '#f6f1e6' : C.sarga;
+  const base = type !== 'kombajn' && type !== 'teher';      // a kisebb munkagépek is traktoralvázra épülnek
+  const paint = { balazo: ['#3f8f4a', '#2b8f86', '#e8921c', '#2b4a9b', '#7a2f8a'], tragyaszoro: ['#e8921c', '#d3382b', '#2f8a4a', '#2b4a9b', '#7a2f8a'], permetezo: ['#2f7fc4', '#2b8f86', '#e8921c', '#d3382b', '#7a2f8a'] }[type]?.[lvl - 1] || (type === 'traktor' ? [C.piros, '#2f8a4a', '#e8921c', '#2b4a9b', '#7a2f8a'][lvl - 1] : ['#f4f0e6', '#7cc05a', '#f1b92f', '#4d9fc4', '#d3382b'][lvl - 1]), hub = lvl > 2 ? '#f6f1e6' : C.sarga;
   const g = new THREE.Group(), body = new THREE.Group(), k = new Kit(), wheels = []; g.add(body);
   const W = (r, w, x, z, hub) => { if (type !== 'teher') { r *= big; w *= 1 + up('kerek') * 0.12; x += Math.sign(x) * up('kerek') * 0.012; } const m = wheel(r, w, hub); m.position.set(x, r, z); g.add(m); wheels.push([m, r]); return m; };
   let parts = {};
-  if (type === 'traktor') {
+  if (base) {
     k.box(0.22, 0.18, 0.44, paint, 0, 0.17, 0.2, { bev: 0.04 }); k.box(0.17, 0.1, 0.02, '#2a2b30', 0, 0.21, 0.425); k.box(0.12, 0.08, 0.5, '#3b3c42', 0, 0.1, 0.12);
     for (const s of [-1, 1]) { k.ball(0.022, '#fff2c4', s * 0.06, 0.32, 0.415, { glow: true, seg: 8, seg2: 6 }); k.box(0.12, 0.03, 0.3, paint, s * 0.2, 0.42, -0.14, { bev: 0.012 }); k.box(0.1, 0.12, 0.03, paint, s * 0.2, 0.31, 0.01); }
     k.box(0.3, 0.12, 0.28, paint, 0, 0.2, -0.14); k.box(0.12, 0.05, 0.12, '#2a2b30', 0, 0.32, -0.16); k.box(0.12, 0.12, 0.03, '#2a2b30', 0, 0.35, -0.23);
@@ -296,9 +293,10 @@ export function vehicle(type, lvl = 1, P = {}) {      // P: az alkatrészek szin
     k.box(0.35, 0.035, 0.38, '#f3ede0', 0, 0.65, -0.12); k.rod([0.07, 0.34, 0.3], [0.07, 0.55 + up('motor') * 0.05, 0.3], 0.014 + up('motor') * 0.003, '#54565c'); k.rod([0, 0.34, 0.02], [0, 0.43, -0.04], 0.01, '#2a2b30');
     k.ball(0.06, '#e9b48a', 0, 0.52, -0.14); k.box(0.13, 0.13, 0.1, C.kek, 0, 0.36, -0.15); k.cyl(0.055, 0.06, 0.04, C.szalma, 0, 0.56, -0.14); k.cyl(0.1, 0.1, 0.012, C.szalma, 0, 0.555, -0.14);
     W(0.2, 0.12, 0.21, -0.14, hub); W(0.2, 0.12, -0.21, -0.14, hub); W(0.115, 0.08, 0.15, 0.32, hub); W(0.115, 0.08, -0.15, 0.32, hub);
+    if (type !== 'traktor') { const t = new Kit(), im = tow(t, type, W, hub), m = mesh(t.build()); m.position.set(0, 0, -0.52); m.scale.x = 0.94 + tool * 0.06; body.add(m); if (im) parts.imp = m; } else {
     const s = new Kit(); s.rod([0, 0.14, 0.24], [0, 0.14, 0], 0.018, '#54565c'); s.box(0.86, 0.05, 0.06, C.kek, 0, 0.14, 0); s.box(0.8, 0.13, 0.15, C.kek, 0, 0.19, -0.05, { bev: 0.03 }); s.box(0.7, 0.02, 0.1, C.sarga, 0, 0.31, -0.05);
     for (let i = 0; i < 8; i++) { const x = -0.37 + i * 0.106; s.rod([x, 0.15, -0.05], [x, 0.02, -0.12], 0.008, '#8b9196'); s.cyl(0.055, 0.055, 0.012, C.acel, x, 0.05, -0.14, { r: [0, 0, PI / 2], seg: 12 }); }
-    const imp = mesh(s.build()); imp.position.set(0, 0, -0.52); imp.scale.x = tool; body.add(imp); parts.imp = imp;
+    const imp = mesh(s.build()); imp.position.set(0, 0, -0.52); imp.scale.x = tool; body.add(imp); parts.imp = imp; }
   } else if (type === 'kombajn') {
     k.box(0.52, 0.34, 0.8, paint, 0, 0.2, -0.18, { bev: 0.05 }); k.box(0.54, 0.09, 0.82, C.kek, 0, 0.24, -0.18, { bev: 0.02 }); k.box(0.46, 0.06, 0.4, paint, 0, 0.54, -0.3, { bev: 0.02 }); k.box(0.38, 0.05, 0.32, C.sarga, 0, 0.57, -0.3);
     k.box(0.34, 0.28, 0.24, '#33506e', 0, 0.5, 0.2, { glow: true, vary: 0 }); k.box(0.38, 0.04, 0.3, C.kek, 0, 0.77, 0.19); for (const s of [-1, 1]) { k.box(0.025, 0.28, 0.025, paint, s * 0.17, 0.5, 0.315); k.ball(0.022, '#fff2c4', s * 0.15, 0.82, 0.32, { glow: true, seg: 8, seg2: 6 }); }
@@ -317,13 +315,13 @@ export function vehicle(type, lvl = 1, P = {}) {      // P: az alkatrészek szin
     for (const [x, z] of [[0.2, 0.3], [-0.2, 0.3], [0.2, -0.28], [-0.2, -0.28]]) W(0.095, 0.07, x, z, '#e8e4da');
   }
   if (type !== 'teher') {
-    const T = type === 'traktor', t = up('tank'), e = up('motor'), a = up('alvaz'), f = up('fulke');
+    const T = base, t = up('tank'), e = up('motor'), a = up('alvaz'), f = up('fulke');
     if (t) for (const s of t > 1 ? [-1, 1] : [1]) k.cyl(0.035 + t * 0.012, 0.035 + t * 0.012, 0.16 + t * 0.035, '#c9ced2', s * (T ? 0.17 : 0.33), T ? 0.17 : 0.3, T ? 0.12 : -0.32, { r: [PI / 2, 0, 0], seg: 12 });
     if (e) { const [y, z] = T ? [0.35, 0.18] : [0.62, -0.42]; k.box(0.1 + e * 0.015, 0.03 + e * 0.018, 0.16 + e * 0.02, '#3b3c42', 0, y, z, { bev: 0.015 }); if (e > 2) for (const s of [-1, 1]) k.rod([s * 0.09, y, z], [s * 0.12, y + 0.22, z - 0.04], 0.016, C.acel); }
     if (a) { const z = T ? 0.47 : -0.76; k.box(0.26 + a * 0.03, 0.05 + a * 0.012, 0.045, a > 2 ? '#e8b730' : '#54565c', 0, 0.11, z); for (const s of [-1, 1]) k.box(0.03, 0.05, 0.4, '#54565c', s * 0.12, 0.09, T ? 0.24 : -0.5); }
     if (f) { const [y, z] = T ? [0.36, -0.12] : [0.55, 0.19]; if (T) { k.box(0.018, 0.28, 0.27, '#5b86a8', 0.145, y, z, { glow: true, vary: 0 }); k.box(0.018, 0.28, 0.27, '#5b86a8', -0.145, y, z, { glow: true, vary: 0 }); if (f > 1) k.box(0.26, 0.28, 0.018, '#5b86a8', 0, y, z - 0.15, { glow: true, vary: 0 }); } const Y = T ? 0.685 : 0.81; if (f > 2) k.box(0.3, 0.035, 0.05, '#fff2c4', 0, Y, z + 0.17, { glow: true, vary: 0 }); if (f > 3) k.box(0.2, 0.06, 0.2, '#f3ede0', 0, Y, z - 0.04, { bev: 0.02 }); }
   }
-  if (lvl > 1 && type !== 'teher') { const [x, y, z] = type === 'traktor' ? [0, 0.685, -0.12] : [0, 0.81, 0.19]; k.cyl(0.03, 0.035, 0.05, '#ff9a2e', x, y, z, { seg: 10, glow: true }); if (lvl > 2) for (const s of [-1, 1]) k.box(0.05, 0.03, 0.04, '#fff2c4', x + s * 0.11, y, z + 0.1, { glow: true, vary: 0 }); }
+  if (lvl > 1 && type !== 'teher') { const [x, y, z] = base ? [0, 0.685, -0.12] : [0, 0.81, 0.19]; k.cyl(0.03, 0.035, 0.05, '#ff9a2e', x, y, z, { seg: 10, glow: true }); if (lvl > 2) for (const s of [-1, 1]) k.box(0.05, 0.03, 0.04, '#fff2c4', x + s * 0.11, y, z + 0.1, { glow: true, vary: 0 }); }
   body.add(mesh(k.build(), matMetal));
   g.userData = { wheels, body, ...parts };
   return g;
@@ -391,6 +389,35 @@ export const animalGeo = {
       for (const z of [0.21, -0.23]) { const l = { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.42, 1] }; k.box(0.062, 0.4, 0.07, a, s * 0.085, 0.05, z, p(0, { ...l, bev: 0.02 })); k.box(0.066, 0.07, 0.074, w, s * 0.085, 0.045, z, p(0, l)); k.box(0.07, 0.05, 0.08, d, s * 0.085, 0, z, p(0, l)); }
     }
     k.rod([0, 0.58, -0.3], [0, 0.42, -0.4], 0.035, d, p(0)); k.rod([0, 0.44, -0.39], [0, 0.2, -0.41], 0.042, d, p(0, { r2: 0.015 }));
+  }),
+  kacsa: () => beast((k, p) => {          // tőkés réce: zöldfejű, barna hátú
+    const h = { head: [0.2, 0.06, 1] }, a = '#b9a58a', y = '#f0952a';
+    k.ball(0.085, a, 0, 0.125, 0, p(0, { s: [0.88, 0.8, 1.4], seg: 12, seg2: 9 })); k.ball(0.07, '#6f5238', 0, 0.13, 0.055, p(0, { s: [0.9, 0.85, 0.9], seg: 10, seg2: 8 })); k.add(new THREE.ConeGeometry(0.04, 0.09, 6), '#ffffff', p(0, { p: [0, 0.165, -0.12], r: [-0.95, 0, 0] })); k.rod([0, 0.15, 0.08], [0, 0.24, 0.1], 0.028, '#2f7a52', p(0, { ...h, r2: 0.024, seg: 8 })); k.cyl(0.03, 0.03, 0.012, '#ffffff', 0, 0.18, 0.088, p(0, { ...h, seg: 10 })); k.ball(0.042, '#2f7a52', 0, 0.258, 0.105, p(0, { ...h, seg: 10, seg2: 8 })); k.box(0.042, 0.014, 0.06, y, 0, 0.243, 0.155, p(0, { ...h, bev: 0.005 }));
+    for (const s of [-1, 1]) { k.ball(0.008, '#1d1a18', s * 0.03, 0.27, 0.13, p(0, { ...h, seg: 6, seg2: 4 })); k.ball(0.058, '#cbbca4', s * 0.06, 0.135, -0.015, p(0, { s: [0.35, 0.7, 1.35], seg: 9, seg2: 7 })); k.box(0.012, 0.03, 0.05, '#2b5a9b', s * 0.082, 0.125, -0.05, p(0)); k.rod([s * 0.03, 0.07, 0], [s * 0.03, 0.01, 0.005], 0.008, y, p(0, { leg: [s > 0 ? 0 : PI, 0.08, 0.8] })); k.box(0.036, 0.01, 0.05, y, s * 0.03, 0, 0.015, p(0, { leg: [s > 0 ? 0 : PI, 0.08, 0.8] })); }
+  }),
+  liba: () => beast((k, p) => {
+    const h = { head: [0.24, 0.08, 1] }, a = '#ffffff', y = '#f0862a';
+    k.ball(0.11, a, 0, 0.19, 0, p(0, { s: [0.85, 0.85, 1.45], seg: 14, seg2: 10 })); k.add(new THREE.ConeGeometry(0.05, 0.12, 6), a, p(0, { p: [0, 0.23, -0.16], r: [-1, 0, 0] })); k.rod([0, 0.21, 0.1], [0, 0.4, 0.14], 0.038, a, p(0, { ...h, r2: 0.024, seg: 9 })); k.ball(0.042, a, 0, 0.42, 0.15, p(0, { ...h, seg: 10, seg2: 8 })); k.add(new THREE.ConeGeometry(0.02, 0.07, 7), y, p(0, { ...h, p: [0, 0.41, 0.21], r: [PI / 2, 0, 0] }));
+    for (const s of [-1, 1]) { k.ball(0.008, '#1d1a18', s * 0.03, 0.435, 0.175, p(0, { ...h, seg: 6, seg2: 4 })); k.ball(0.075, '#eef0f0', s * 0.075, 0.2, -0.02, p(0, { s: [0.35, 0.72, 1.4], seg: 9, seg2: 7 })); k.rod([s * 0.04, 0.12, 0], [s * 0.04, 0.01, 0.005], 0.01, y, p(0, { leg: [s > 0 ? 0 : PI, 0.13, 0.8] })); k.box(0.05, 0.012, 0.065, y, s * 0.04, 0, 0.02, p(0, { leg: [s > 0 ? 0 : PI, 0.13, 0.8] })); }
+  }),
+  nyul: () => beast((k, p) => {            // angóranyúl: gombolyag két füllel
+    const h = { head: [0.13, 0.07, 1] }, a = '#f1ebe6', w = '#ffffff';
+    k.blob(0.09, a, 0, 0.095, -0.02, p(0, { det: 2, rough: 0.1, s: [0.95, 0.95, 1.25] })); k.blob(0.055, a, 0, 0.17, 0.08, p(0, { ...h, det: 1, rough: 0.08 })); k.ball(0.03, w, 0, 0.1, -0.13, p(0, { seg: 8, seg2: 6 })); k.ball(0.007, '#d9707c', 0, 0.165, 0.137, p(0, { ...h, seg: 6, seg2: 4 }));
+    for (const s of [-1, 1]) { k.ball(0.021, a, s * 0.024, 0.262, 0.06, p(0, { ...h, s: [0.7, 2.6, 0.45], r: [-0.12, 0, s * -0.14], seg: 8, seg2: 7 })); k.ball(0.013, '#f3b3bd', s * 0.024, 0.262, 0.068, p(0, { ...h, s: [0.6, 2.4, 0.4], r: [-0.12, 0, s * -0.14], seg: 7, seg2: 6 })); k.ball(0.009, '#8a2a38', s * 0.034, 0.182, 0.122, p(0, { ...h, seg: 6, seg2: 4 })); k.box(0.03, 0.026, 0.07, w, s * 0.045, 0, -0.03, p(0, { leg: [0, 0.05, 0.7], bev: 0.01 })); k.box(0.022, 0.045, 0.026, w, s * 0.028, 0, 0.065, p(0, { leg: [PI, 0.05, 0.7], bev: 0.008 })); }
+  }),
+  alpaka: () => beast((k, p) => {
+    const h = { head: [0.45, 0.16, 1] }, a = '#d9b48a', d = '#8a6242';
+    k.blob(0.17, a, 0, 0.4, -0.02, p(0, { det: 2, rough: 0.12, s: [0.9, 0.9, 1.35] })); k.rod([0, 0.44, 0.15], [0, 0.74, 0.22], 0.085, a, p(0, { ...h, r2: 0.065, seg: 9 })); k.blob(0.085, a, 0, 0.62, 0.19, p(0, { ...h, det: 1, rough: 0.14, s: [1, 1.5, 1] })); k.blob(0.09, '#e6c9a3', 0, 0.84, 0.21, p(0, { ...h, det: 1, rough: 0.16 })); k.box(0.075, 0.075, 0.11, '#f1e0c8', 0, 0.74, 0.3, p(0, { ...h, r: [0.2, 0, 0], bev: 0.028 })); k.ball(0.014, '#4a372a', 0, 0.785, 0.355, p(0, { ...h, seg: 6, seg2: 5 }));
+    for (const s of [-1, 1]) { k.ball(0.024, a, s * 0.055, 0.92, 0.19, p(0, { ...h, s: [0.6, 2, 0.5], r: [0, 0, s * -0.2], seg: 7, seg2: 6 })); k.ball(0.012, '#1d1a18', s * 0.045, 0.815, 0.285, p(0, { ...h, seg: 6, seg2: 4 })); for (const z of [0.12, -0.15]) { const l = { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.32, 1] }; k.blob(0.065, a, s * 0.085, 0.26, z, p(0, { ...l, det: 1, rough: 0.12, s: [0.85, 1.3, 0.85] })); k.box(0.042, 0.2, 0.045, d, s * 0.085, 0, z, p(0, { ...l, bev: 0.01 })); } }
+    k.blob(0.05, a, 0, 0.45, -0.25, p(0, { det: 1 })); k.box(0.19, 0.03, 0.19, '#d3382b', 0, 0.545, -0.03, p(0, { bev: 0.012 })); k.box(0.195, 0.032, 0.04, '#f1b92f', 0, 0.545, -0.03, p(0));
+  }),
+  bivaly: () => beast((k, p) => {
+    const h = { head: [0.47, 0.3, 1] }, a = '#4a4345', d = '#2e2a2c';
+    k.ball(0.22, a, 0, 0.42, 0, p(0, { s: [0.95, 0.92, 1.7], seg: 14, seg2: 10 })); k.ball(0.17, '#544c4e', 0, 0.5, 0.16, p(0, { s: [0.95, 0.85, 1.05], seg: 12, seg2: 9 })); k.rod([0, 0.46, 0.28], [0, 0.5, 0.43], 0.11, a, p(0, { ...h, seg: 9 })); k.box(0.16, 0.16, 0.22, a, 0, 0.42, 0.48, p(0, { ...h, r: [0.4, 0, 0], bev: 0.05 })); k.box(0.13, 0.08, 0.08, d, 0, 0.385, 0.585, p(0, { ...h, r: [0.4, 0, 0], bev: 0.03 }));
+    for (const s of [-1, 1]) {
+      k.rod([s * 0.06, 0.6, 0.42], [s * 0.21, 0.61, 0.36], 0.03, '#8d8578', p(0, { ...h, r2: 0.024, seg: 7 })); k.rod([s * 0.21, 0.61, 0.36], [s * 0.27, 0.69, 0.25], 0.024, '#7a7268', p(0, { ...h, r2: 0.008, seg: 7 })); k.box(0.11, 0.03, 0.055, d, s * 0.14, 0.52, 0.42, p(0, { ...h, r: [0, 0, s * -0.3] })); k.ball(0.013, '#0f0d0d', s * 0.08, 0.53, 0.53, p(0, { ...h, seg: 6, seg2: 4 }));
+      for (const z of [0.2, -0.24]) { const l = { leg: [(s > 0) === (z > 0) ? 0 : PI, 0.3, 1] }; k.box(0.08, 0.27, 0.085, a, s * 0.11, 0.03, z, p(0, { ...l, bev: 0.02 })); k.box(0.085, 0.04, 0.09, '#1f1b1c', s * 0.11, 0, z, p(0, l)); }
+    } k.rod([0, 0.5, -0.36], [0, 0.22, -0.41], 0.013, a, p(0)); k.ball(0.03, d, 0, 0.2, -0.41, p(0));
   }),
   roka: () => beast((k, p) => {
     const h = { head: [0.2, 0.12, 1] }, o = '#d9702a', w = '#fbf3e6', d = '#3a2a24';
@@ -465,6 +492,14 @@ export function person(id, bust) {
       head: k => { k.ball(0.082, '#6e4326', 0, 0.082, -0.016); k.ball(0.07, skin, 0, 0.068, 0.018); k.ball(0.042, '#6e4326', 0, 0.165, -0.035); k.box(0.12, 0.03, 0.03, '#6e4326', 0, 0.122, 0.056, { bev: 0.012 }); } },
     bence: { arm: '#f1b92f', leg: '#2b4a9b', shoe: '#d3382b', size: 0.76, body: k => { k.box(0.19, 0.12, 0.13, '#2b4a9b', 0, 0.23, 0, { bev: 0.04 }); for (let i = 0; i < 4; i++) k.box(0.2, 0.046, 0.135, i % 2 ? '#fbf6ea' : '#f1b92f', 0, 0.32 + i * 0.045, 0, { bev: 0.012 }); },
       head: k => { k.ball(0.08, skin, 0, 0.075, 0); k.ball(0.078, '#c98a3c', 0, 0.086, -0.016); k.ball(0.068, skin, 0, 0.07, 0.02); k.ball(0.085, '#d3382b', 0, 0.112, -0.006, { s: [1, 0.62, 1] }); k.box(0.1, 0.012, 0.08, '#d3382b', 0, 0.108, 0.1, { r: [0.12, 0, 0], bev: 0.005 }); for (const s of [-1, 1]) k.ball(0.007, '#d98f62', s * 0.038, 0.058, 0.08, { seg: 5, seg2: 4 }); } },
+    vali: { arm: '#7a9a5a', leg: '#5a4a6a', shoe: '#3b2c22', body: k => { k.cyl(0.105, 0.18, 0.28, '#5f7f45', 0, 0.06, 0, { seg: 18 }); k.box(0.2, 0.17, 0.14, '#7a9a5a', 0, 0.34, 0, { bev: 0.05 }); k.box(0.14, 0.2, 0.02, '#f1d488', 0, 0.1, 0.14, { r: [-0.24, 0, 0] }); for (let i = 0; i < 7; i++) k.ball(0.014, '#c9803a', -0.06 + i * 0.02, 0.445 - Math.sin(i / 6 * PI) * 0.03, 0.068, { seg: 6, seg2: 5 }); },
+      head: k => { k.ball(0.08, '#c9c2b8', 0, 0.082, -0.016); k.ball(0.07, skin, 0, 0.068, 0.018); k.ball(0.045, '#c9c2b8', 0, 0.075, -0.09); k.cyl(0.13, 0.14, 0.014, C.szalma, 0, 0.125, -0.004, { seg: 18 }); k.cyl(0.06, 0.075, 0.06, C.szalma, 0, 0.13, -0.004); k.cyl(0.076, 0.077, 0.018, '#c33fa0', 0, 0.137, -0.004); k.ball(0.022, '#ffd23e', 0.06, 0.15, 0.04, { seg: 8, seg2: 6 }); } },
+    gabor: { arm: '#ffffff', leg: '#33363c', shoe: '#1f1b1c', body: k => { k.box(0.2, 0.3, 0.14, '#ffffff', 0, 0.18, 0, { bev: 0.04 }); k.ball(0.115, '#ffffff', 0, 0.29, 0.02, { s: [0.95, 0.9, 0.8] }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.ball(0.009, '#33363c', s * 0.03, 0.27 + i * 0.06, 0.112 - i * 0.014, { seg: 6, seg2: 5 }); k.box(0.17, 0.14, 0.012, '#d8dde3', 0, 0.14, 0.09); k.box(0.2, 0.035, 0.145, C.piros, 0, 0.47, 0, { bev: 0.012 }); },
+      head: k => { k.ball(0.075, skin, 0, 0.07, 0); k.ball(0.074, '#5a3d28', 0, 0.082, -0.014); k.ball(0.068, skin, 0, 0.066, 0.018); k.rod([-0.035, 0.045, 0.078], [0.035, 0.045, 0.078], 0.011, '#5a3d28'); k.cyl(0.07, 0.07, 0.06, '#ffffff', 0, 0.115, 0, { seg: 16 }); k.ball(0.095, '#ffffff', 0, 0.2, 0, { s: [1, 0.62, 1] }); } },
+    luca: { arm: '#f3c1cf', leg: '#efbd96', shoe: '#d3382b', size: 0.92, body: k => { k.cyl(0.1, 0.17, 0.22, '#e0607f', 0, 0.12, 0, { seg: 18 }); k.box(0.19, 0.18, 0.13, '#f3c1cf', 0, 0.32, 0, { bev: 0.05 }); k.box(0.13, 0.27, 0.018, '#ffffff', 0, 0.14, 0.125, { r: [-0.16, 0, 0] }); k.ball(0.02, '#d8203a', 0, 0.4, 0.08, { seg: 8, seg2: 6 }); },
+      head: k => { k.ball(0.082, '#e8b04a', 0, 0.082, -0.014); k.ball(0.07, skin, 0, 0.068, 0.018); for (const s of [-1, 1]) { k.ball(0.045, '#e8b04a', s * 0.085, 0.1, -0.03); k.ball(0.02, '#e0607f', s * 0.075, 0.115, -0.015, { seg: 7, seg2: 5 }); } k.box(0.13, 0.03, 0.03, '#e8b04a', 0, 0.118, 0.054, { bev: 0.012 }); } },
+    imre: { arm: '#a8372a', leg: '#4a4038', shoe: '#2b211b', body: k => { k.box(0.21, 0.32, 0.145, '#a8372a', 0, 0.17, 0, { bev: 0.04 }); for (let i = 0; i < 4; i++) k.box(0.213, 0.014, 0.148, '#2a2320', 0, 0.2 + i * 0.075, 0); for (const x of [-0.05, 0.05]) k.box(0.014, 0.3, 0.15, '#2a2320', x, 0.18, 0); k.box(0.215, 0.03, 0.15, '#5a3d28', 0, 0.17, 0); k.box(0.04, 0.035, 0.012, C.acel, 0, 0.168, 0.078); },
+      head: k => { k.ball(0.075, skin, 0, 0.07, 0); k.blob(0.062, '#8f8a84', 0, 0.024, 0.035, { det: 1, rough: 0.12, s: [1.05, 0.9, 0.85] }); k.ball(0.016, '#d18a68', 0, 0.068, 0.08, { seg: 7, seg2: 5 }); k.box(0.055, 0.013, 0.02, '#8f8a84', 0, 0.047, 0.085); k.ball(0.079, '#3f5a3a', 0, 0.105, -0.006, { s: [1, 0.72, 1] }); k.cyl(0.08, 0.08, 0.025, '#2f452c', 0, 0.095, -0.004, { seg: 16 }); } },
   }[id];
   const body = mk(P.body), head = mk(k => { P.head(k); for (const s of [-1, 1]) k.ball(0.0095, '#2a211c', s * 0.027, 0.085, 0.083, { seg: 6, seg2: 4 }); k.box(0.03, 0.007, 0.012, '#b5583f', 0, 0.033, 0.083); }); head.position.y = 0.51;
   const limb = (x, y, fn) => { const m = mk(fn); m.position.set(x, y, 0); return m; }, arm = k => { k.box(0.055, 0.15, 0.06, P.arm, 0, -0.15, 0, { bev: 0.02 }); k.ball(0.032, skin, 0, -0.17, 0); }, leg = k => { k.box(0.07, 0.2, 0.075, P.leg, 0, -0.2, 0, { bev: 0.02 }); k.box(0.075, 0.06, 0.12, P.shoe, 0, -0.25, 0.018, { bev: 0.02 }); };
@@ -523,8 +558,8 @@ const cropKit = fn => {
   return k.geo();
 };
 const YG = '#5fae3a';
-export const CROP_GRID = { buza: 5, kukorica: 4, napraforgo: 3, krumpli: 3, tok: 2, paprika: 3, levendula: 3, lucerna: 4 };
-export const cropGeo = {
+export const CROP_GRID = { buza: 5, kukorica: 4, napraforgo: 3, krumpli: 3, tok: 2, paprika: 3, levendula: 3, lucerna: 4, ...FLORA_GRID };
+export const cropGeo = { ...flora(cropKit, blade),
   buza: () => cropKit((k, p) => { for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, r = 0.035 + (i % 3) * 0.022, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.27 + (i % 3) * 0.03, l = 0.03; k.add(blade(0.016, h, l, a, 0, x, z), '#dcae46', p(YG)); const tx = x + Math.sin(a) * l, tz = z + Math.cos(a) * l; k.add(new THREE.OctahedronGeometry(1, 0), '#ecc25a', p('#8fc24e', 0, null, { p: [tx, h + 0.02, tz], s: [0.016, 0.05, 0.016], r: [0.2, a, 0.15] })); if (i % 2) k.add(blade(0.018, 0.17, 0.09, a + 2, 0, x, z), '#c79a3c', p('#4f9a35')); } }),
   kukorica: () => cropKit((k, p) => { k.rod([0, 0, 0], [0.01, 0.6, 0], 0.013, '#b4a04a', p('#5a9e3a', 0, null, { seg: 4, r2: 0.007 })); for (let i = 0; i < 7; i++) k.add(blade(0.042, 0.17, 0.15, i * 2.5, 0.08 + i * 0.065), '#a9a546', p('#4d9a38')); for (const [a, y] of [[0.4, 0.27], [3.4, 0.34]]) { const x = Math.cos(a) * 0.035, z = Math.sin(a) * 0.035; k.add(new THREE.CapsuleGeometry(0.021, 0.075, 2, 6), '#f7c52d', p(YG, 1, [x * 0.3, y - 0.04, z * 0.3], { p: [x, y, z], r: [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35] })); } for (let i = 0; i < 4; i++) k.add(blade(0.012, 0.09, 0.05, i * 1.6, 0.58), '#c9a457', p('#c9c26a')); }),
   napraforgo: () => cropKit((k, p) => {

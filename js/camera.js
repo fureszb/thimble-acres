@@ -1,6 +1,6 @@
 // Kamera: minden nézet ugyanazt a célpózt (célpont, irány, dőlés, távolság) állítja, ezért közöttük mindig sima az átmenet.
 import * as THREE from 'three';
-import { clamp, lerp, ground, edge, owned, HALF, SOUTH } from './map.js';
+import { clamp, lerp, ground, edge, HALF, SOUTH } from './map.js';
 
 const V = new THREE.Vector3();
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -13,7 +13,7 @@ export class Rig {
     this.stiff = 6; this.idle = 0; this.keys = new Set(); this.ptr = new Map(); this.shot = null; this.stick = [0, 0]; this.shake = 0;
     this.bind();
   }
-  get far() { const a = this.cam.aspect; const m = owned.size ? 104 : 88; return a > 1.25 ? m : m * Math.min(2, 1.25 / a); }
+  get far() { const a = this.cam.aspect; const m = 88; return a > 1.25 ? m : m * Math.min(2, 1.25 / a); }
   snap() { Object.assign(this.cur, this.goal); }
   setMode(m) {
     if (this.mode === 'film' && m !== 'film') { this.shot = null; }

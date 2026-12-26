@@ -1,10 +1,12 @@
 // Ami mozog: gépek, teherautó, állatok, a gazda és a kutyája, gólya.
 import * as THREE from 'three';
-import { HALF, SOUTH, bridgeHeight, footing, ground, plank, plotAt, edge, PLOT, WATER_Y, toTile, clamp, waterField, inMap } from './map.js';
+import { HALF, SOUTH, BRIDGE, bridgeHeight, bridgeEnds, streamInfo, footing, edge, toTile, clamp, waterField, inMap } from './map.js';
 import { BUILDINGS, NATURE, ANIMALS } from './data.js';
 import { matAnimal, depthAnimal } from './kit.js';
 import { figure, drop, gesture, seat } from './figure.js';
 import { vehicle, animalGeo, petGeo, farmer, stork, inOrchard } from './models.js';
+import { BLOCK } from './works.js';
+import { inLake, inWood } from './estate.js';
 import { Folk } from './folk.js';
 import { Wild } from './wild.js';
 import { Crew } from './crew.js';
@@ -17,7 +19,13 @@ const PENS = {                             // hol járkálhatnak az állatok a k
   kecske: { a: [-1.15, 1.15, -0.1, 0.9], sp: 0.38, step: 18, turn: 4, r: 0.36 },
   diszno: { a: [-1.6, 1.6, -0.1, 0.95], sp: 0.22, step: 24, turn: 3, r: 0.44 },
   lo: { a: [-1.55, 1.55, -0.2, 1.5], sp: 0.5, step: 9, turn: 2, r: 0.6 },
+  kacsa: { a: [-1.2, 1.2, -0.3, 1.2], sp: 0.34, step: 30, turn: 6, r: 0.24, peck: true },
+  liba: { a: [-1.2, 1.2, -0.3, 1.2], sp: 0.34, step: 24, turn: 5, r: 0.3, peck: true },
+  nyul: { a: [-0.72, 0.72, -0.2, 0.72], sp: 0.4, step: 26, turn: 7, r: 0.24 },
+  alpaka: { a: [-1.65, 1.65, -0.2, 1.1], sp: 0.32, step: 14, turn: 3, r: 0.46 },
+  bivaly: { a: [-1.4, 1.4, -0.3, 1.45], sp: 0.2, step: 12, turn: 2, r: 0.66 },
 };
+const SMOKE = { kemence: [0.8, 1.2, -0.28], lekvaros: [0.88, 0.6, -0.15], cukorfozo: [0.92, 1.5, -0.25], fustolo: [-0.3, 1.7, -0.35], cukraszda: [-0.9, 1.25, -0.5] };      // hol jön ki a füst
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), E = new THREE.Euler();
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -33,7 +41,7 @@ export class Life {
       const m = new THREE.InstancedMesh(g, matAnimal, cap); m.customDepthMaterial = depthAnimal; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return this.herd[k] = { m, act, list: [] };
     }; for (const k of [...ANIMALS, 'puli', 'roka']) add(k, animalGeo[k], k === 'puli' || k === 'roka' ? 1 : 140);
     for (const b of sim.buildings) this.addHerd(b); sim.on('buildingNew', ({ b }) => this.addHerd(b)).on('buildingDone', b => this.addHerd(b)).on('herd', b => this.addHerd(b)).on('buildingGone', b => this.dropHerd(b)).on('moved', b => { this.dropHerd(b); this.addHerd(b); });
-    this.come = false; this.dogHome = [-0.25, 1.4];      // a kutya csak hívásra megy a gazdával, különben a helye körül tesz-vesz
+    this.come = false; this.dogHome = null;      // a kutya csak hívásra megy a gazdával, különben a helye körül tesz-vesz
     this.dog = { x: -0.6, z: 0.2, h: 0, tx: 0, tz: 1, wait: 1, phase: 0, amp: 0, head: 0, y: 0 }; this.herd.puli.list.push(this.dog);
     const [hx, hz] = sim.mine?.home || [-1.6, 0.3]; this.f = { x: hx, z: hz, y: 0, h: 0, v: 0, phase: 0, hop: 0, home: [hx, hz], mesh: sim.mine ? figure(sim.mine.fig) : farmer() }; scene.add(this.f.mesh);
     this.truck = vehicle('teher'); this.truck.visible = false; scene.add(this.truck); this.truckT = -1;
@@ -62,10 +70,11 @@ export class Life {
       if (u.reel && m.work) u.reel.rotation.x += simDt * 5;
       if (on) {
         const s = Math.sin(m.h), c = Math.cos(m.h), at = (a, b) => [m.x + s * a + c * b, m.z + c * a - s * b];
-        if (Math.random() < dt * 9) { const [x, z] = at(m.type === 'traktor' ? 0.3 : -0.5, m.type === 'traktor' ? 0.07 : -0.18); this.fx.spawn('fust', x, m.type === 'traktor' ? 0.56 : 0.76, z, 0.05, 0.35, 0, 0.45); }
+        if (Math.random() < dt * 9) { const [x, z] = at(m.type !== 'kombajn' ? 0.3 : -0.5, m.type !== 'kombajn' ? 0.07 : -0.18); this.fx.spawn('fust', x, m.type !== 'kombajn' ? 0.56 : 0.76, z, 0.05, 0.35, 0, 0.45); }
         if (m.work) {
-          if (Math.random() < dt * 34) { const [x, z] = at(-0.6, (Math.random() - 0.5) * 0.8); this.fx.spawn('por', x, 0.06, z, (Math.random() - 0.5) * 0.3, 0.25, (Math.random() - 0.5) * 0.3); }
-          if (m.type === 'kombajn' && Math.random() < dt * 60) { const [x, z] = at(-0.75, (Math.random() - 0.5) * 0.3); this.fx.spawn('pelyva', x, 0.3, z, -s * 0.9 + (Math.random() - 0.5) * 0.6, 0.6 + Math.random() * 0.5, -c * 0.9 + (Math.random() - 0.5) * 0.6); }
+          if (m.type === 'permetezo') { for (let i = 0; i < 2; i++) if (Math.random() < dt * 30) { const [x, z] = at(-0.82, (Math.random() - 0.5) * 0.95); this.fx.spawn('viz', x, 0.14, z, 0, -0.1, 0, 0.6); } } else if (m.type === 'tragyaszoro') { if (Math.random() < dt * 40) { const [x, z] = at(-1.15, 0); this.fx.spawn('por', x, 0.2, z, -s * 0.6 + (Math.random() - 0.5) * 2, 0.5, -c * 0.6 + (Math.random() - 0.5) * 2); } }
+          else if (Math.random() < dt * 34) { const [x, z] = at(-0.6, (Math.random() - 0.5) * 0.8); this.fx.spawn('por', x, 0.06, z, (Math.random() - 0.5) * 0.3, 0.25, (Math.random() - 0.5) * 0.3); }
+          if ((m.type === 'kombajn' || m.type === 'balazo') && Math.random() < dt * (m.type === 'balazo' ? 20 : 60)) { const [x, z] = at(-0.75, (Math.random() - 0.5) * 0.3); this.fx.spawn('pelyva', x, 0.3, z, -s * 0.9 + (Math.random() - 0.5) * 0.6, 0.6 + Math.random() * 0.5, -c * 0.9 + (Math.random() - 0.5) * 0.6); }
         } else if (Math.random() < dt * 5) { const [x, z] = at(-0.3, (Math.random() - 0.5) * 0.4); this.fx.spawn('por', x, 0.04, z, 0, 0.12, 0, 0.7); }
       }
     }
@@ -75,7 +84,7 @@ export class Life {
       for (const a of H.list) {
         if (a.rid) continue; if (a.back) { const dx = a.cx - a.x, dz = a.cz - a.z, d = Math.hypot(dx, dz), v = 3 * dt; if (d < 0.6) a.back = false; else { a.h += wrap(Math.atan2(dx, dz) - a.h) * Math.min(1, dt * 6); a.x += dx / d * v; a.z += dz / d * v; a.y = footing(a.x, a.z); a.phase += v * p.step * 1.3; a.amp = 0.75; continue; } }      // leszállás után magától hazaüget
         a.wait -= dt * run;
-        if (a.tx === null) { a.amp += (0 - a.amp) * Math.min(1, dt * 8); if (a.wait <= 0) { a.tx = a.cx + p.a[0] + Math.random() * (p.a[1] - p.a[0]); a.tz = a.cz + p.a[2] + Math.random() * (p.a[3] - p.a[2]); } a.wantHead = a.graze ? (k === 'tyuk' ? 0.75 + Math.sin(this.t * 9 + a.cx + a.s * 90) * 0.35 : 0.95 + Math.sin(this.t * 2.4 + a.s * 50) * 0.06) : 0; }
+        if (a.tx === null) { a.amp += (0 - a.amp) * Math.min(1, dt * 8); if (a.wait <= 0) { a.tx = a.cx + p.a[0] + Math.random() * (p.a[1] - p.a[0]); a.tz = a.cz + p.a[2] + Math.random() * (p.a[3] - p.a[2]); } a.wantHead = a.graze ? (k === 'tyuk' || p.peck ? 0.75 + Math.sin(this.t * 9 + a.cx + a.s * 90) * 0.35 : 0.95 + Math.sin(this.t * 2.4 + a.s * 50) * 0.06) : 0; }
         else {
           const dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz), dh = wrap(Math.atan2(dx, dz) - a.h); a.h += dh * Math.min(1, dt * p.turn); const v = p.sp * Math.max(0, Math.cos(dh)) * run;
           a.x += Math.sin(a.h) * v * dt; a.z += Math.cos(a.h) * v * dt; a.phase += v * dt * p.step * 1.3; a.amp += (0.75 - a.amp) * Math.min(1, dt * 6); a.wantHead = 0;
@@ -95,7 +104,7 @@ export class Life {
     this.moveTruck(dt); this.moveBird(dt, season, wx);
     // kéményfüst, méhek
     if (Math.random() < dt * (season === 3 ? 5 : season === 2 ? 2.5 : 1)) this.fx.spawn('fust', -0.88, 1.56, -2.1, 0.12, 0.35, 0.02, 0.8);
-    for (const b of this.sim.buildings) if ((b.type === 'kemence' || b.type === 'lekvaros') && !b.left && !b.off && !b.idle && Math.random() < dt * 5) { const oven = b.type === 'kemence'; this.fx.spawn('fust', b.i - HALF + (oven ? 2.3 : 2.38), oven ? 1.2 : 0.6, b.j - HALF + (oven ? 0.72 : 0.85), 0.1, 0.4, 0.02, 0.9); }
+    for (const b of this.sim.buildings) { const q = SMOKE[b.type]; if (q && !b.left && !b.off && !b.idle && Math.random() < dt * 5) this.fx.spawn('fust', b.i - HALF + b.w / 2 + q[0], q[1], b.j - HALF + b.d / 2 + q[2], 0.1, 0.4, 0.02, 0.9); }
     if (season < 2 && !['eso', 'vihar', 'jeg'].includes(wx)) for (const b of this.sim.buildings) if (b.type === 'mehes' && !b.left && Math.random() < dt * 8) this.fx.spawn('meh', b.i - HALF + 0.3 + Math.random() * 1.4, 0.35 + Math.random() * 0.35, b.j - HALF + 0.6 + Math.random() * 0.6);
   }
 
@@ -116,7 +125,8 @@ export class Life {
   dropPet(who) { const a = this.pets.get(who); if (!a) return; this.pets.delete(who); const H = this.herd['k_' + a.k]; H.list = H.list.filter(o => o !== a); }
 
   // hívás és maradj; home: hazamegy az udvarra
-  stay(home) { const d = this.dog; this.come = false; this.dogHome = home ? [-0.25, 1.4] : [clamp(d.x, -11, 11), clamp(d.z, -12, SOUTH - 2)]; d.tx = home ? -0.6 : d.x; d.tz = home ? 1.2 : d.z; d.wait = 4; }
+  yard() { const b = this.sim.buildings.find(q => q.type === 'kutyahaz' && !q.left); return b ? [b.i - HALF + 0.5, b.j - HALF + 1.1] : [-0.25, 1.4]; }      // a kutya helye: az óla, ha van
+  stay(home) { const d = this.dog; this.come = false; this.dogHome = home ? null : [clamp(d.x, -11, 11), clamp(d.z, -12, SOUTH - 2)]; [d.tx, d.tz] = home ? this.yard() : [d.x, d.z]; d.wait = 4; }
   moveDog(dt) {
     const d = this.dog, f = this.f; let tx = d.tx, tz = d.tz, sp = 0.9; const df = Math.hypot(f.x - d.x, f.z - d.z);
     d.belly = Math.max(0, (d.belly || 0) - dt); const flop = d.belly > 0.25 ? 2.6 : 0; d.roll = (d.roll || 0) + (flop - (d.roll || 0)) * Math.min(1, dt * 7); if (d.roll < 0.02) d.roll = 0;
@@ -124,7 +134,7 @@ export class Life {
     if (d.hunt > 0 && this.folk.fox) { d.hunt -= dt; tx = this.folk.fox.x; tz = this.folk.fox.z; const a = Math.atan2(tx - d.x, tz - d.z); d.h += wrap(a - d.h) * Math.min(1, dt * 8); d.x = clamp(d.x + Math.sin(d.h) * 3 * dt, -13, 13); d.z = clamp(d.z + Math.cos(d.h) * 3 * dt, -13, SOUTH - 1); d.phase += dt * 60; d.amp = 1; d.y = footing(d.x, d.z) + Math.abs(Math.sin(d.phase * 0.5)) * 0.06; return; }
     if (!this.walking && this.come) this.stay(true); const come = this.come && this.walking, still = come && !this.driving && f.v < 0.15, side = still ? 0.75 : 2.6;     // ha a gazda megáll, elé ül
     if (come) { const far = this.driving ? 1.15 : 0.52; tx = f.x + Math.sin(f.h - side) * far; tz = f.z + Math.cos(f.h - side) * far; sp = df > 4 ? 5 : df > 1.6 ? 2.6 : 1.4; if (df > 22) { d.x = tx; d.z = tz; } }
-    else { d.wait -= dt; if (d.wait < 0) { d.wait = 3 + Math.random() * 7; d.tx = this.dogHome[0] + (Math.random() - 0.5) * 4.5; d.tz = this.dogHome[1] + (Math.random() - 0.5) * 2.2; } }
+    else { d.wait -= dt; if (d.wait < 0) { d.wait = 3 + Math.random() * 7; const [hx, hz] = this.dogHome || this.yard(); d.tx = hx + (Math.random() - 0.5) * 4.5; d.tz = hz + (Math.random() - 0.5) * 2.2; } }
     const dx = tx - d.x, dz = tz - d.z, l = Math.hypot(dx, dz), go = l > (come ? 0.22 : 0.1);
     if (go) { d.h += wrap(Math.atan2(dx, dz) - d.h) * Math.min(1, dt * 7); const v = Math.min(sp, l * 4); d.x += dx / l * v * dt; d.z += dz / l * v * dt; d.phase += v * dt * 22; }
     else if (still) d.h += wrap(Math.atan2(f.x - d.x, f.z - d.z) - d.h) * Math.min(1, dt * 6);
@@ -133,8 +143,7 @@ export class Life {
 
   // --- séta ---------------------------------------------------------------
   solid(x, z) {
-    if (plank(x, z) !== null) return false;
-    if (Math.abs(x) > HALF - 0.25 || z < -HALF + 0.25 || z > SOUTH - 0.25) return this.offBoard(x, z);
+    if (Math.abs(x) > HALF - 0.25 || z < -HALF + 0.25 || z > SOUTH - 0.25) return true;
     if (bridgeHeight(x, z) !== null) return false;
     if (waterField(x, z).w < 0.02) return true;
     const i = toTile(x), j = toTile(z), c = this.sim.cell(i, j);
@@ -152,7 +161,11 @@ export class Life {
       case 'kecske': return box(-1.3, 0.2, -1.35, -0.45);
       case 'diszno': return box(-1.9, 0.5, -1.4, -0.45);
       case 'lo': return box(-1.75, 1.75, -1.9, -0.78);
-      case 'gyumolcsos': return inOrchard(lx, lz);
+      case 'szolo': return box(0.95, 2.28, -1.72, -0.72);
+      case 'erdo': return box(0.88, 2.36, 0.14, 1.3) || inWood(lx, lz, c);
+      case 'to': return inLake(lx, lz) && !box(0.68, 1.12, 0.45, 1.9);
+      case 'madarijeszto': case 'lampa': case 'hinta': return false;
+      case 'szokokut': return Math.hypot(lx, lz) < 0.8;
       case 'lekvaros': return box(-1.35, 0.35, -0.8, 0.45) || Math.hypot(lx - 0.88, lz + 0.15) < 0.4;
       case 'orlo': return box(-1.35, 0.35, -0.8, 0.45);
       case 'kemence': return box(-1.35, 0.25, -0.8, 0.45) || Math.hypot(lx - 0.8, lz + 0.1) < 0.5;
@@ -160,14 +173,29 @@ export class Life {
       case 'malom': return Math.hypot(lx, lz) < 0.78;
       case 'bala': case 'viragos': case 'silo': case 'gemes': return Math.abs(lx) < c.w / 2 - 0.02 && Math.abs(lz) < c.d / 2 - 0.02;
       case 'mehes': return Math.abs(lz) < 0.25;
-      default: return Math.hypot(lx, lz) < 0.3;
+      default: return c.type.startsWith('kert_') ? inOrchard(lx, lz, c.type.slice(5)) : BLOCK[c.type] ? BLOCK[c.type].some(q => box(...q)) : Math.hypot(lx, lz) < 0.3;
     }
   }
-  offBoard(x, z) {                         // a szomszéd makettdarabokon is lehet sétálni
-    const id = plotAt(x, z), p = PLOT[id]; if (!id || x < p.x0 + 0.2 || x > p.x1 - 0.2 || z < p.z0 + 0.2 || z > p.z1 - 0.2) return true;
-    const box = (a, b, c, d) => x > a && x < b && z > c && z < d;
-    if (id === 'to') return !box(-20, -17.8, 8.25, 8.95) && ground(x, z) < WATER_Y + 0.06;
-    return id === 'szolo' ? box(16.45, 18.05, -6.7, -4.7) : box(17.65, 19.35, 8.15, 9.45);
+  // a talaj magassága, a tó stégjével és gátjával együtt
+  floor(x, z) {
+    const y = footing(x, z), c = this.sim.cell(toTile(x), toTile(z)); if (c?.type !== 'to') return y; const lx = x - (c.i - HALF + c.w / 2), lz = z - (c.j - HALF + c.d / 2);
+    return lx > 0.66 && lx < 1.14 && lz > 0.42 && lz < 1.8 ? 0.21 : inLake(lx, lz, 1.13) ? 0.13 : y;
+  }
+  // merre induljon, aki a patak túlpartjára tart: előbb a hídfőhöz, aztán át a hídon
+  via(x, z, tx, tz) {
+    const a = streamInfo(x, z).side, b = streamInfo(tx, tz).side; if (a === b && bridgeHeight(x, z) === null) return [tx, tz];
+    const e = this.ends ||= bridgeEnds().map(q => ({ ...q, side: streamInfo(q.x, q.z).side })), far = e.find(q => q.side === b) || e[1], near = e.find(q => q !== far); if (bridgeHeight(x, z) !== null) return Math.hypot(far.x - x, far.z - z) < 0.3 ? [tx, tz] : [far.x, far.z];
+    return a === b ? [tx, tz] : Math.hypot(near.x - x, near.z - z) < 0.3 ? [far.x, far.z] : [near.x, near.z];
+  }
+  // kerülőút sűrű rácson, annak, aki elakadt; ha nincs, null
+  detour(x, z, tx, tz) {
+    const D = 0.35, W = 90, key = (a, b) => (b + 60) * W * 4 + a + W, ga = Math.round((tx - x) / D), gb = Math.round((tz - z) / D), from = new Map([[key(0, 0), null]]), open = [[0, 0, 0, 0]]; let n = 0;
+    while (open.length && n++ < 5000) {
+      let k = 0; for (let i = 1; i < open.length; i++) if (open[i][3] < open[k][3]) k = i; const [a, b, g] = open[k]; open[k] = open[open.length - 1]; open.pop();
+      if (Math.abs(a - ga) <= 1 && Math.abs(b - gb) <= 1) { const out = [[tx, tz]]; for (let q = [a, b]; q; q = from.get(key(...q))) out.unshift([x + q[0] * D, z + q[1] * D]); return out.slice(1); }
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const p = a + i, q = b + j, c = key(p, q); if (from.has(c) || this.solid(x + p * D, z + q * D) || (i && j && (this.solid(x + a * D, z + q * D) || this.solid(x + p * D, z + b * D)))) continue; from.set(c, [a, b]); const d = g + Math.hypot(i, j); open.push([p, q, d, d + Math.hypot(p - ga, q - gb)]); }
+    }
+    return null;
   }
   pen(x, z) { const c = this.sim.cell(toTile(x), toTile(z)); return c && PENS[c.type] ? c : null; }
   moveFarmer(dt) {
@@ -181,11 +209,14 @@ export class Life {
       if (f.gx !== undefined) { const dx = f.gx - f.x, dz = f.gz - f.z, l = Math.hypot(dx, dz); if (l > 8) { f.x = f.gx; f.z = f.gz; } else if (l > 0.12) { f.h += wrap(Math.atan2(dx, dz) - f.h) * Math.min(1, dt * 6); want = 0.7; } } }
     f.v += (want - f.v) * Math.min(1, dt * (H ? 3.5 : 9));
     const sx = Math.sin(f.h) * f.v * dt, sz = Math.cos(f.h) * f.v * dt, was = this.pen(f.x, f.z);
+    if (f.v > 0.2 && Math.abs(f.x - BRIDGE.x) < 2.2 && Math.abs(f.z - BRIDGE.z) < 2.2) {      // a keskeny híd magához igazítja, aki rá akar menni
+      const c = Math.cos(BRIDGE.a), s = Math.sin(BRIDGE.a), dx = f.x - BRIDGE.x, dz = f.z - BRIDGE.z, along = -dx * s + dz * c, off = dx * c + dz * s, go = -sx * s + sz * c; if (Math.abs(along) < BRIDGE.len / 2 + 0.6 && Math.abs(off) < 0.75 && Math.abs(go) > Math.abs(sx * c + sz * s) * 0.8 && (Math.abs(along) < BRIDGE.len / 2 || go * along < 0)) { const q = clamp(-off, -Math.abs(go) * 1.6, Math.abs(go) * 1.6); f.x += c * q; f.z += s * q; }
+    }
     if (!this.solid(f.x + sx, f.z) || this.solid(f.x, f.z)) f.x = clamp(f.x + sx, edge.x0 + 0.3, edge.x1 - 0.3); if (!this.solid(f.x, f.z + sz) || this.solid(f.x, f.z)) f.z = clamp(f.z + sz, -HALF + 0.3, SOUTH - 0.3);
     for (const [x, z] of this.trees?.() || []) { const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz); if (d < 0.2 && d > 0.001) { f.x = x + dx / d * 0.2; f.z = z + dz / d * 0.2; } }
     if (this.pen(f.x, f.z) !== was && f.hop <= 0) f.hop = 1;                       // átugrik a kerítésen
     f.hop = Math.max(0, f.hop - dt * 2.1);
-    const g = footing(f.x, f.z); f.y += (g - f.y) * Math.min(1, dt * 14);
+    const g = this.floor(f.x, f.z); f.y += (g - f.y) * Math.min(1, dt * 14);
     if (this.horse) {                        // nyeregben: a ló lép, a gazda ül
       const y = f.y + Math.sin(f.hop * Math.PI) * 0.42; Object.assign(H, { x: f.x, z: f.z, h: f.h, y }); H.phase += f.v * dt * 9 * 1.3 * 0.75; H.amp += (Math.min(1, f.v * 0.35) - H.amp) * Math.min(1, dt * 8); f.mesh.position.set(f.x, y + SADDLE + Math.abs(Math.sin(H.phase)) * H.amp * 0.035, f.z); f.mesh.rotation.y = f.h; seat(f.mesh); u.body.rotation.z = 0; u.head.rotation.y = 0; if (this.sign) this.signal(dt); if (Math.floor(H.phase / Math.PI) !== H.beat) { H.beat = Math.floor(H.phase / Math.PI); this.step = f.v > 0.3; } return;
     }

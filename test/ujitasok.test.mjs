@@ -12,19 +12,15 @@ const ripen = s => { for (const f of s.fields) Object.assign(f, { crop: 'buza', 
 const same = (s, m) => { ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify(s.save()), 'mentés-betöltés eltér: ' + m); ok(digest(revive(dump(s)).sim) === digest(s), 'pillanatkép eltér: ' + m); };
 
 { // munkások: a ház szabja meg a számukat, bért kapnak, üres kasszára nem dolgoznak
-  const s = make(); ok(cmd(s, 'felfogad', ['etet']), 'nem vehető fel'); ok(!cmd(s, 'felfogad', ['arat']), 'első szintű házba csak egy fér'); ok(!cmd(s, 'felfogad', ['toString']) && !cmd(s, 'munka', [s.hands[0].id, '__proto__']), 'ismeretlen munka'); house(s, 5); for (const j of ['locsol', 'arat']) ok(cmd(s, 'felfogad', [j]), j);
-  const y = put(s, 'kecske'), m = s.money; y.mood = 40; s.payHands(); ok(y.fed && y.mood > 40, 'az etető nem etetett'); ok(m - s.money >= Object.values(WORK.jobs).reduce((n, j) => n + j.wage, 0), 'bér'); same(s, 'munkások');
+  const s = make(); ok(cmd(s, 'felfogad', ['etet']), 'nem vehető fel'); ok(!cmd(s, 'felfogad', ['arat']), 'első szintű házba csak egy fér'); ok(!cmd(s, 'felfogad', ['toString']) && !cmd(s, 'munka', [s.hands[0].id, '__proto__']), 'ismeretlen munka'); house(s, 5); ok(!cmd(s, 'felfogad', ['arat']) && !cmd(s, 'felfogad', ['locsol']), 'megszűnt munka'); for (const j of ['szerelo', 'elado', 'intezo']) ok(cmd(s, 'felfogad', [j]), j);
+  const y = put(s, 'kecske'), m = s.money; y.mood = 40; s.payHands(); ok(y.fed && y.mood > 40, 'az etető nem etetett'); ok(m - s.money >= s.hands.reduce((n, h) => n + WORK.jobs[h.job].wage, 0), 'bér'); same(s, 'munkások');
   y.fed = false; s.money = -5; const debt = s.money; s.payHands(); ok(!y.fed && s.money === debt, 'üres kasszára dolgoztak'); s.money = 1e6;
-  const f = s.fields[0]; Object.assign(f, { crop: 'buza', stage: 'no', growth: 0.2, moist: 20, irrig: false }); s.weather = 'napos'; s.labor(0.5); ok(f.moist > 20, 'a locsoló nem locsolt');
-  ok(cmd(s, 'kirug', [s.hands[0].id]) && s.hands.length === 2 && !cmd(s, 'kirug', [99999]), 'elküldés');
-}
-{ // arató: ha nincs kombájn, kaszával végez, és ugyanannyi kerül a magtárba, mint géppel
-  const s = make(); for (const m of s.machines) if (m.type === 'kombajn') s.breakDown(m); s.hire('arat'); for (const f of s.fields.slice(1)) s.fields.pop(); ripen(s); const f = s.fields[0], want = s.expected(f), before = s.stock.buza || 0; run(s, f.w * f.d / WORK.jobs.arat.n + 1);
-  ok(f.stage === 'tarlo' && !f.man && !s.hands[0].f, 'nem aratta le: ' + f.stage); ok(Math.abs((s.stock.buza || 0) - before - want) < want * 0.25, `termés: ${(s.stock.buza || 0) - before} / ${want}`); same(s, 'aratás');
+  s.breakDown(s.machines[0]); s.handsWork(); ok(s.machines[0].fix > 0, 'a szerelő nem javít'); ok(s.fields.some(f => f.job === 'sow'), 'az intéző nem vetett'); s.stock.kenyer = s.capacity; s.handsWork(); ok(s.used < s.capacity * 0.9, 'az eladó nem adott el');
+  ok(cmd(s, 'kirug', [s.hands[0].id]) && s.hands.length === 3 && !cmd(s, 'kirug', [99999]), 'elküldés');
 }
 { const s = make(); ripen(s); const n = s.fields.length; ok(cmd(s, 'aratmind', []) === n && s.fields.every(f => f.job === 'harvest'), 'mindent arat'); ok(!cmd(s, 'aratmind', []), 'másodszor nincs mit'); }
 { // új állatok, gyümölcsös
-  const s = make(); for (const k of ['kecske', 'diszno', 'lo', 'gyumolcsos']) put(s, k); s.day = 3; const fl = new Fleet(s); run(s, 3, fl); ok(s.stock.kecsketej > 0 && s.stock.gomba > 0, 'kecsketej, szarvasgomba'); ok(!s.stock.barack && !s.stock.alma, 'tavasszal nem terem gyümölcs'); s.day = SEASON_DAYS + 2; run(s, 2, fl); ok(s.stock.barack > 0 && !s.stock.alma, 'nyáron barack'); s.day = SEASON_DAYS * 2 + 2; run(s, 2, fl); ok(s.stock.alma > 0, 'ősszel alma');
+  const s = make(); for (const k of ['kecske', 'diszno', 'lo', 'kert_alma', 'kert_barack', 'kert_dio']) put(s, k); s.day = 3; const fl = new Fleet(s); run(s, 3, fl); ok(s.stock.kecsketej > 0 && s.stock.gomba > 0, 'kecsketej, szarvasgomba'); ok(!s.stock.barack && !s.stock.alma, 'tavasszal nem terem gyümölcs'); s.day = SEASON_DAYS + 2; run(s, 2, fl); ok(s.stock.barack > 0 && !s.stock.alma, 'nyáron barack'); s.day = SEASON_DAYS * 2 + 2; run(s, 2, fl); ok(s.stock.alma > 0 && s.stock.dio > 0, 'ősszel alma, dió');
   const h = s.buildings.find(b => b.type === 'lo'); s.weather = 'napos'; const sun = s.rideOf(h); s.weather = 'eso'; ok(Math.abs(s.rideOf(h) - sun * RAINY) <= 1, 'esőben kevesebb lovas'); same(s, 'állatok');
   const j = put(s, 'lekvaros'); s.stock.alma = 50; j.rec = 'lekvar'; run(s, 2, fl); ok(s.stock.lekvar > 0, 'lekvár');
 }
@@ -40,6 +36,6 @@ const same = (s, m) => { ok(JSON.stringify(new Sim(s.save()).save()) === JSON.st
   const s = make(), o = s.save(); o.v = 3; for (const k of ['hands', 'fest', 'gifts']) delete o[k]; delete o.stats.gifts; const q = new Sim(o); ok(q.hands.length === 0 && q.fest === null && q.stats.gifts === 0 && Object.keys(GOODS).every(k => q.prices[k]), 'régi mentés'); run(q, 2); ok(Number.isFinite(q.money), 'pénz'); same(q, 'régi');
 }
 { // két gép ugyanazt látja, munkásokkal és ünneppel is
-  const s = make(); house(s, 4); for (const j of ['etet', 'locsol', 'arat']) s.hire(j); for (const k of ['kecske', 'lo', 'gyumolcsos']) put(s, k); s.day = 2; ripen(s); const a = revive(dump(s)), b = revive(dump(s)); for (let n = 1; n < DAY_SEC * 20 * 6 / 4; n++) { step(a.sim, a.fleet, 4, n); step(b.sim, b.fleet, 4, n); } ok(digest(a.sim) === digest(b.sim), 'eltér'); const c = revive(dump(a.sim)); for (let n = 1; n < 800; n++) { step(a.sim, a.fleet, 4, n); step(c.sim, c.fleet, 4, n); } ok(digest(a.sim) === digest(c.sim), 'pillanatkép után eltér');
+  const s = make(); house(s, 4); for (const j of Object.keys(WORK.jobs)) s.hire(j); for (const k of ['kecske', 'lo', 'kert_meggy', 'to', 'erdo', 'kacsa']) put(s, k); s.day = 2; ripen(s); const a = revive(dump(s)), b = revive(dump(s)); for (let n = 1; n < DAY_SEC * 20 * 6 / 4; n++) { step(a.sim, a.fleet, 4, n); step(b.sim, b.fleet, 4, n); } ok(digest(a.sim) === digest(b.sim), 'eltér'); const c = revive(dump(a.sim)); for (let n = 1; n < 800; n++) { step(a.sim, a.fleet, 4, n); step(c.sim, c.fleet, 4, n); } ok(digest(a.sim) === digest(c.sim), 'pillanatkép után eltér');
 }
 console.log(bad ? `${bad} hiba` : 'Munkások, ünnepek, új állatok rendben.'); process.exit(bad ? 1 : 0);

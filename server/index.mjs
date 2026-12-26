@@ -23,7 +23,7 @@ const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', isCode = c => typeof c === 'strin
 const sha = t => createHash('sha256').update(t).digest('hex'), equal = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const backups = new Backups(join(DATA, 'mentes')), falu = new Village(join(DATA, 'nyilvanos-farmok.json'), GOODS, code => rooms.get(code)?.deliver());
 // teszt alatt a küldés a szülőfolyamathoz megy, nem az internetre
-const notifier = new Notifier(join(DATA, 'ertesites-kulcs.json'), DEV && process.send ? async (s, body) => { process.send({ ert: JSON.parse(body), cim: s.endpoint }); } : null), BUNDLE = +(E.KOZOS_ERTESITES || 30000), REST = 10 * 60e3;
+const notifier = new Notifier(join(DATA, 'ertesites-kulcs.json'), DEV && process.send ? async (s, body) => { process.send({ ert: JSON.parse(body), cim: s.endpoint }); } : null), BUNDLE = +(E.KOZOS_ERTESITES || 30000), REST = 10 * 60e3, SOON = Math.min(BUNDLE, 5000), CALL = 60e3;
 const rooms = new Map(), loading = new Map(); let farms = readdirSync(DATA).filter(f => /^\w{6}\.json$/.test(f)).length, closing = false;
 
 // egyszerű korlát címenként: ennyi próbálkozás fér egy időablakba
@@ -64,11 +64,11 @@ class Room {
       for (let i = 0, l; (l = falu.jar[this.code]) && i < l.length && this.awake;) { if (!await this.ask(...l[i])) { i++; continue; } l.splice(i, 1); if (!l.length) delete falu.jar[this.code]; this.dirty = true; falu.save(); await this.save(); }
     })().finally(() => { this.delivering = null; });
   }
-  // értesítés azoknak, akik épp nincsenek itt; fél percig gyűlik, és egy játékos tíz percen belül csak egyet kap
+  // értesítés azoknak, akik épp nincsenek itt: a belépés híre pár másodperc múlva megy, a farm hírei fél percig gyűlnek, és tíz percen belül csak egy megy belőlük
   tellAway(kind, e, but) { const here = new Set([...this.conns].filter(c => !c.away).map(c => c.me.id)); for (const p of this.members) if (p.push?.length && p.id !== but && !here.has(p.id)) { const q = p.push.some(s => s.k[kind]) && ((this.mail ||= new Map()).get(p.id) || this.mail.set(p.id, { at: Date.now(), be: [], farm: [] }).get(p.id)); if (q && q[kind].length < 12) q[kind].push(e); } }
   flush() {
     const here = new Set([...this.conns].filter(c => !c.away).map(c => c.me.id)), now = Date.now();
-    for (const [id, q] of this.mail || []) { const p = this.members.find(m => m.id === id); if (!p || here.has(id)) { this.mail.delete(id); continue; } if (now - q.at < BUNDLE || now - (p.told || 0) < (E.KOZOS_ERTESITES ? 0 : REST)) continue; this.mail.delete(id); p.told = now; push(this, p, q); }
+    for (const [id, q] of this.mail || []) { const p = this.members.find(m => m.id === id); if (!p || here.has(id)) { this.mail.delete(id); continue; } if (q.be.length && now - q.at >= SOON) { push(this, p, { be: q.be, farm: [] }); q.be = []; q.at = now; } if (!q.farm.length) { if (!q.be.length) this.mail.delete(id); continue; } if (now - q.at < BUNDLE || now - (p.told || 0) < (E.KOZOS_ERTESITES ? 0 : REST)) continue; this.mail.delete(id); p.told = now; push(this, p, q); }
   }
   // visszalépés egy korábbi mentésre; a mostani állapot is megmarad, hogy ez is visszavonható legyen
   async restore(id, who) {
@@ -104,7 +104,7 @@ class Room {
 async function open(code) {
   if (rooms.has(code)) return rooms.get(code); if (loading.has(code)) return loading.get(code);
   if (!existsSync(file(code))) throw 'nincs'; if (rooms.size + loading.size >= MAX.rooms) throw 'sok';
-  const p = (async () => { const d = JSON.parse(await readFile(file(code), 'utf8')); if (d.dump && !d.dump.raw?.lands) await copyFile(file(code), join(DATA, code + '.regi.json'), constants.COPYFILE_EXCL).catch(e => { if (e.code !== 'EEXIST') throw e; });      // a nagy bővítés előtti farmról marad egy eredeti példány
+  const p = (async () => { const d = JSON.parse(await readFile(file(code), 'utf8')); for (const [when, end] of [[d.dump && !d.dump.raw?.lands, '.regi.json'], [d.dump?.raw && 'pieces' in d.dump.raw, '.szigetek.json']]) if (when) await copyFile(file(code), join(DATA, code + end), constants.COPYFILE_EXCL).catch(e => { if (e.code !== 'EEXIST') throw e; });      // nagy átalakítás előtt a farmról marad egy eredeti példány; ha a másolás nem sikerül, a farm nem nyílik meg
     const r = new Room(code, d); await r.ready; rooms.set(code, r); r.rest(); return r; })().finally(() => loading.delete(code)); loading.set(code, p); return p;
 }
 async function create(o) {
@@ -117,8 +117,8 @@ async function create(o) {
 // a gyűjtött hírekből egy értesítés, a készülék nyelvén
 async function push(room, p, q) {
   for (const s of [...p.push]) {
-    const T = LANGS[s.l].push, l = [s.k.be && q.be.length && T.be([...new Set(q.be)]), s.k.farm && T.farm(q.farm)].filter(Boolean); if (!l.length) continue;
-    if (!await notifier.send(s.s, { t: room.name || LANGS[s.l].ui.title, b: l.join('\n'), u: '#f=' + room.code, g: 'farm-' + room.code })) { p.push = p.push.filter(o => o !== s); room.dirty = true; }
+    const T = LANGS[s.l].push, l = [s.k.be && q.be.length && T.be([...new Set(q.be)], room.name), s.k.farm && T.farm(q.farm)].filter(Boolean); if (!l.length) continue;
+    if (!await notifier.send(s.s, { t: room.name || LANGS[s.l].ui.title, b: l.join('\n'), u: '#f=' + room.code, g: (q.be.length ? 'be-' : 'farm-') + room.code })) { p.push = p.push.filter(o => o !== s); room.dirty = true; }
   }
 }
 // egy épp alvó farm játékosai is értesülnek arról, hogy elkelt az árujuk
@@ -164,6 +164,11 @@ const EXTRA = {
     const me = c.me, rest = (me.push || []).filter(s => s.key !== c.key); if (m.s === undefined) return send(c, { t: 'ert', kulcs: notifier.keys.publicKey });
     if (m.s === null) { me.push = rest; r.dirty = true; return send(c, { t: 'ert', be: null }); } const s = subscription(m.s); if (!s) return send(c, { t: 'ert', hiba: 'cim' });
     const k = prefs(m.k); me.push = [...rest.filter(q => q.s.endpoint !== s.endpoint).slice(1 - MAX_DEVICES), { key: c.key, s, k, l: Object.hasOwn(LANGS, m.l) ? m.l : 'en' }]; r.dirty = true; send(c, { t: 'ert', be: k });
+  },
+  // egy távol lévő játékos hívása: az értesítésre koppintva egyenesen a farmra ér
+  hiv: async (r, c, m) => {
+    const p = r.members.find(q => q.id === m.id), say_ = how => send(c, { t: 'hiv', r: how, id: m.id }), now = Date.now(), calls = r.calls ||= new Map(); if (!p || p === c.me) return; if (!p.push?.length) return say_('nincs'); if (now - (calls.get(p.id) || 0) < CALL) return say_('var'); calls.set(p.id, now);
+    const l = await Promise.all([...p.push].map(async s => { const ok = await notifier.send(s.s, { t: r.name || LANGS[s.l].ui.title, b: LANGS[s.l].push.hiv(c.me.name, r.name), u: '#f=' + r.code, g: 'hiv-' + r.code }); if (!ok) { p.push = p.push.filter(o => o !== s); r.dirty = true; } return ok; })); say_(l.some(Boolean) ? 'ok' : 'nincs');
   },
   falu: async (r, c, m) => {
     const show = hiba => send(c, { t: 'falu', ...falu.view(r.code), ...(hiba ? { hiba } : {}) }), done = async () => { r.dirty = true; await Promise.all([r.save(), falu.save()]); show(); }; if (m.op === undefined) return show();

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
-import { CROPS, BUILDINGS, BREAK, SOIL, DIFF, GOALS, GOODS, PIECES, UPGRADE, CHAPTERS, FOLK, FRIEND, HAND, FAIR, DAY_SEC, PARTS } from '../js/data.js';
+import { CROPS, BUILDINGS, BREAK, SOIL, DIFF, GOALS, GOODS, UPGRADE, CHAPTERS, FOLK, FRIEND, HAND, FAIR, DAY_SEC, PARTS } from '../js/data.js';
 
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
 const run = (s, days, fl = new Fleet(s), each) => { for (let t = 0; t < days * DAY_SEC * 20 && !s.over; t++) { s.tick(0.05); fl.update(0.05); each?.(); } return s; };
@@ -59,7 +59,7 @@ const same = s => ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify
   ok(s.ledger['Biztosítás'] > 0, `biztosítás egyenlege ${s.ledger['Biztosítás']}`); same(s);
 }
 const upTo = (s, ch) => { s.done = GOALS.filter(g => g.ch < ch).map(g => g.id); return s; };
-const place = (s, t) => { for (let j = 3; j < 12; j++) for (let i = 9; i < 23; i++) if (s.checkBuilding(t, i, j)) return s.build(t, i, j); return null; };
+const place = (s, t) => { for (let j = 3; j < 54; j++) for (let i = 1; i < 27; i++) if (s.checkBuilding(t, i, j)) return s.build(t, i, j); return null; };
 { // feldolgozás: fejezethez kötött, alapanyagot fogyaszt, kikapcsolható
   ok(!place(rich(), 'orlo'), 'az őrlő az első fejezetben még nem építhető');
   const s = upTo(rich(), 3), b = place(s, 'orlo'); ok(b, 'őrlő'); delete b.left; s.stock.buza = 50; s.stock.paprika = 20; s.stock.liszt = 0; s.craft(); ok(s.stock.buza === 44 && s.stock.liszt === 5, `liszt ${s.stock.liszt}, búza ${s.stock.buza}`);
@@ -67,10 +67,10 @@ const place = (s, t) => { for (let j = 3; j < 12; j++) for (let i = 9; i < 23; i
   for (const t in BUILDINGS) for (const [k, r] of Object.entries(BUILDINGS[t].proc || {})) { const a = Object.entries(r.in).reduce((q, [g, n]) => q + n * GOODS[g].price, 0), z = r.out * GOODS[k].price; ok(z > a * 1.3, `${k}: a feldolgozás alig ér valamit (${a} → ${z})`); }
 }
 { // szőlőhegy, erdő, halastó
-  const s = upTo(rich(), 4); ok(!upTo(rich(), 3).buyPiece('erdo'), 'erdő túl korán'); for (const id in PIECES) ok(s.buyPiece(id), `${id} vásárlása`); ok(!s.buyPiece('to'), 'kétszer nem vehető'); same(s); run(s, 5); ok(Object.keys(PIECES).every(id => s.hasPiece(id)), 'nem értek a helyükre'); same(s);
-  ok(s.careVines() && s.stockPond(), 'metszés, telepítés'); s.money = 2e6; const fl = new Fleet(s); run(s, 49 - s.day, fl, () => { s.money = 2e6; s.stock.kukorica = 60; s.stock.ko = 0; s.stock.ronk = Math.min(s.stock.ronk || 0, 20); });
-  ok(s.stats.made.bor > 20, `bor: ${s.stats.made.bor}`); ok(s.stats.made.ronk > 40, `rönk: ${s.stats.made.ronk}`); ok(s.pieces.to.fish > 40, `hal: ${s.pieces.to.fish}`); ok(s.fishPond() > 40 && s.pieces.to.fish === 0, 'halászat'); ok(s.pieces.szolo.care === false, 'tavasszal újra metszeni kell'); same(s);
-  s.pieces.erdo.mode = 2; const h = s.pieces.erdo.health; run(s, 10, fl, () => { s.money = 2e6; s.stock.ronk = 0; }); ok(s.pieces.erdo.health < h - 10, 'az erős vágás nem fogyasztja az erdőt'); same(s);
+  const s = upTo(rich(), 4); ok(!place(rich(), 'erdo'), 'erdő túl korán'); for (let i = 0; i < 6; i++) { s.money = 2e6; s.buyLand(i); } s.money = 2e6; const [v, e, t] = ['szolo', 'erdo', 'to'].map(id => { const b = place(s, id); ok(b?.left, `${id} építése`); run(s, 5); s.money = 2e6; Object.assign(s.stock, { ronk: 100, ko: 100 }); return b; }); ok(place(s, 'to'), 'halastóból több is építhető'); ok([v, e, t].every(b => !b.left), 'nem készültek el'); same(s);
+  ok(s.careVines(v) && s.stockPond(t), 'metszés, telepítés'); s.money = 2e6; const fl = new Fleet(s); run(s, 49 - s.day, fl, () => { s.money = 2e6; s.stock.kukorica = 60; s.stock.ko = 0; s.stock.ronk = Math.min(s.stock.ronk || 0, 20); });
+  ok(s.stats.made.bor > 20, `bor: ${s.stats.made.bor}`); ok(s.stats.made.ronk > 40, `rönk: ${s.stats.made.ronk}`); ok(t.p.fish > 40, `hal: ${t.p.fish}`); ok(s.fishPond(t) > 40 && t.p.fish === 0, 'halászat'); ok(v.p.care === false, 'tavasszal újra metszeni kell'); same(s);
+  e.p.mode = 2; const h = e.p.health; run(s, 10, fl, () => { s.money = 2e6; s.stock.ronk = 0; }); ok(e.p.health < h - 10, 'az erős vágás nem fogyasztja az erdőt'); same(s);
 }
 { // gépfejlesztés
   const s = rich(), m = s.machines[0], c = s.upgradeCost(m, 'motor'), v = s.speedOf(m); ok(c > 0 && s.upgrade(m, 'motor') && !s.upgrade(m, 'kerek'), 'egyszerre egy alkatrész'); same(s); run(s, 1.1); ok(m.parts.motor === 2 && !m.up && s.upgradeCost(m, 'motor') > c && s.speedOf(m) > v, 'nagyobb motor, gyorsabb gép'); same(s);
@@ -101,8 +101,8 @@ const withYard = opt => { const s = rich(opt); return [s, s.buildings.find(b => 
   const s = upTo(rich(), 2); let seen = null; s.on('visit', () => seen ||= s.visit?.who); run(s, 12); ok(seen && s.folk[seen]?.on, 'nem jött vendég'); same(s);
   const t = upTo(rich(), 7); t.come('juli'); t.stock.tojas = 10; ok(t.askDone('juli') === 10 && !t.help('juli'), 'kevés tojással is elfogadta'); t.stock.tojas = 45; const m = t.money; ok(t.help('juli') && t.stock.tojas === 15 && t.money > m && t.helped === 1, 'kérés teljesítése'); ok(!t.help('juli'), 'kétszer nem adható át'); same(t);
   t.stats.hand.tojas = 50; t.come('juli'); ok(t.askDone('juli') === 0, 'a korábbi munka nem számít'); for (let i = 0; i < 8; i++) t.hand('tojas'); ok(t.help('juli'), 'kézi kérés teljesítése');
-  for (const id in FOLK) while (t.ask(id)) { t.come(id); const a = t.ask(id); if (a.act) for (let i = 0; i < a.n; i++) t.hand(a.act); else t.stock[a.good] = a.n; ok(t.help(id), `${id} ${t.folk[id].n}. kérése`); }
-  ok(Object.keys(FOLK).every(k => t.friend(k) && !t.ask(k)) && t.helped === 20, 'mind a húsz kérés'); same(t); run(t, 20); ok(!t.visit, 'kérés nélkül is jön');
+  for (const id in FOLK) while ((t.folk[id]?.n || 0) < 5) { t.come(id); const a = t.ask(id); if (a.act) for (let i = 0; i < a.n; i++) t.hand(a.act); else t.stock[a.good] = a.n; ok(t.help(id), `${id} ${t.folk[id].n}. kérése`); }
+  ok(Object.keys(FOLK).every(k => t.friend(k)) && t.helped === Object.keys(FOLK).length * 5, 'minden kérés'); same(t); for (const id in FOLK) { t.come(id); const a = t.ask(id); ok(a && a.n > 0 && (a.act || GOODS[a.good]), `${id} visszajáró kérése`); } run(t, 20); ok(Object.keys(FOLK).some(k => t.folk[k].on) || t.visit, 'később is visszajárnak');
   const u = upTo(rich(), 4), c = place(u, 'sajt'); delete c.left; u.folk.erzsi = { n: 2, on: true, base: 0 }; u.stock.tej = 41; u.stock.sajt = 0; u.craft(); ok(u.stock.tej >= 40, `a sajtüzem elhasználja a kért tejet: ${u.stock.tej}`); u.folk.erzsi.on = false; u.craft(); ok(u.stock.tej < 40, 'a sajtüzem áll');
   const g = t.machines[0]; g.broken = 10000; ok(t.repairCost(g) < 10000 && FRIEND === 3, 'Pista bácsi kedvezménye');
 }

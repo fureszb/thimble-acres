@@ -22,7 +22,7 @@ const call = f => f(...(f === hu.partName || f === en.partName ? ['motor', 'trak
 // minden adatnak van neve mindkét nyelven, és a név követi a nyelvváltást
 for (const c of ['hu', 'en']) {
   setLang(c);
-  for (const [t, keys] of [['CROPS', ['name', 'note']], ['PRODUCTS', ['name']], ['BUILDINGS', ['name', 'info']], ['FIXED', ['name', 'info']], ['MACHINES', ['name', 'info']], ['PIECES', ['name', 'info']], ['CRAFTS', ['name']], ['GOALS', ['text', 'hint']]]) for (const k in D[t]) for (const key of keys) ok(D[t][k][key], `${c} ${t}.${k}.${key} hiányzik`);
+  for (const [t, keys] of [['CROPS', ['name', 'note']], ['PRODUCTS', ['name']], ['BUILDINGS', ['name', 'info']], ['FIXED', ['name', 'info']], ['MACHINES', ['name', 'info']], ['CRAFTS', ['name']], ['GOALS', ['text', 'hint']]]) for (const k in D[t]) for (const key of keys) ok(D[t][k][key], `${c} ${t}.${k}.${key} hiányzik`);
   for (const k in D.FOLK) { ok(L.folk[k].asks.length === D.FOLK[k].asks.length, `${c} szomszéd kérései: ${k}`); for (const a of D.FOLK[k].asks) ok(a.act ? L.deeds[a.act] : D.GOODS[a.good], `${c} ${k}: ismeretlen kérés`); }
   for (const k in D.PARTS) for (const t of ['traktor', 'kombajn']) ok(L.partName(k, t) && L.partInfo[k], `${c} alkatrész: ${k}`);
   ok(L.story.length === D.CHAPTERS + 1, `${c} levelek száma`);

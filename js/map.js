@@ -150,7 +150,7 @@ const KEEP = [[11, 11, 14, 14], [16, 12, 21, 14], [11, 14, 13, 16], [13, 14, 28,
 function good() {
   const g = baseGrid(); const box = (p, w = 1, d = w) => [p[0], p[1], p[0] + (p[2] || w), p[1] + (p[3] || d)], S = map.start;
   for (const [a, b, c, d] of [...KEEP, box(S.ripe), box(S.bare), box(S.tyuk, 3), box(S.silo, 2), box(S.bala), box(S.viragos)]) for (let j = b; j < d; j++) for (let i = a; i < c; i++) if (['viz', 'domb'].includes(g[idx(i, j)])) return false;
-  for (const [x, z] of [[13.8, -3.2], [13.8, 6.5], [-13.8, 8.6]]) { const h = height(x, z); if (h < -0.05 || h > 0.5) return false; }      // ide csatlakoznak a megvehető makettdarabok
+  for (const [x, z] of [[13.8, -3.2], [13.8, 6.5], [-13.8, 8.6]]) { const h = height(x, z); if (h < -0.05 || h > 0.5) return false; }      // a makett szélének síknak kell maradnia: ettől lesz ugyanabból a kódból ma is ugyanaz a térkép
   return g.slice(0, N * N).filter(c => c === null).length > 430;
 }
 export const lands = Object.keys(LAND), landOf = seed => seed ? lands[mix(seed, 3) % lands.length] : 'patak';
@@ -169,31 +169,9 @@ export function roadMask(x, z) {
 export const PLOTS = Array.from({ length: 6 }, (_, p) => ({ i: p % 2 * 14, j: N + (p >> 1) * 9, w: 14, d: 9 }));
 export const plotOf = (i, j) => j < N ? -1 : Math.floor((j - N) / 9) * 2 + (i >= 14 ? 1 : 0);
 
-// --- a tanya mellé illeszthető makettdarabok -------------------------------
-// bz: itt vezet át a pallóhíd, side: melyik oldalon van
-export const PLOT = {
-  szolo: { x0: 16.3, x1: 26.7, z0: -13.8, z1: -0.9, side: 1, bz: -3.2 },
-  erdo:  { x0: 16.3, x1: 26.7, z0: 3.4, z1: 13.8, side: 1, bz: 6.5 },
-  to:    { x0: -26.7, x1: -16.3, z0: 4.2, z1: 13.8, side: -1, bz: 8.6 },
-};
-export const owned = new Set();           // a már a helyükön lévő darabok
 export const edge = { x0: -HALF, x1: HALF };   // meddig mehet a kamera
-export function own(ids) { owned.clear(); for (const id of ids) owned.add(id); edge.x0 = owned.has('to') ? PLOT.to.x0 : -HALF; edge.x1 = owned.has('szolo') || owned.has('erdo') ? PLOT.erdo.x1 : HALF; }
-export const terrace = (x, z) => smooth(0.13, 0.96, (x - PLOT.szolo.x0) / (PLOT.szolo.x1 - PLOT.szolo.x0) + (noise(z * 0.25, 4) - 0.5) * 0.14) * 5.4;
-export function plotHeight(id, x, z) {
-  const p = PLOT[id];
-  if (id === 'szolo') {                   // teraszos domb
-    const t = terrace(x, z), f = t - Math.floor(t);
-    return (Math.floor(t) + smooth(0.6, 1, f)) / 2 + noise(x * 0.9, z * 0.9) * 0.05;
-  }
-  if (id === 'erdo') return smooth(0.3, 3.2, x - p.x0) * noise(x * 0.3 + 5, z * 0.3) * 1.25;
-  const r = Math.hypot((x + 22) / 3.9, (z - 9.2) / 3.75) + (noise(x * 0.8, z * 0.8) - 0.5) * 0.16;
-  return lerp(0.02 + smooth(0.95, 1.25, r) * noise(x * 0.5, z * 0.5) * 0.25 * smooth(0, 2, p.x1 - x), -0.95, smooth(1, 0.6, r));
-}
-export const plotAt = (x, z) => { for (const id of owned) { const p = PLOT[id]; if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return id; } return null; };
-export const plank = (x, z) => { for (const id of owned) { const p = PLOT[id], a = p.side > 0 ? HALF - 0.25 : p.x1 - 0.15, b = p.side > 0 ? p.x0 + 0.15 : -HALF + 0.25; if (Math.abs(z - p.bz) < 0.5 && x > a && x < b) return 0.1; } return null; };
 // talajszint bárhol; null: a makett szélén túl
-export function ground(x, z) { if (Math.abs(x) <= HALF && z >= -HALF && z <= SOUTH) return plank(x, z) ?? height(x, z); const id = plotAt(x, z); return plank(x, z) ?? (id ? plotHeight(id, x, z) : null); }
+export function ground(x, z) { return Math.abs(x) <= HALF && z >= -HALF && z <= SOUTH ? height(x, z) : null; }
 // ahová a láb lép
 setMap(0);
 export const footing = (x, z) => bridgeHeight(x, z) ?? Math.max(-0.12, ground(x, z) ?? 0);

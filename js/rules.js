@@ -1,2 +1,2 @@
 // npm run pwa írja, kézzel ne módosítsd
-export const RULES = 'e8205e935c5a';
+export const RULES = '222b6319bdd8';

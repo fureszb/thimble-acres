@@ -1,9 +1,10 @@
 // Az élő tanya: szomszédok, róka, fészkek, és amit a gazda kézzel csinál (locsolás, horgászat, vezetés).
 import * as THREE from 'three';
-import { HALF, SOUTH, WATER_Y, waterField, plotAt, ground, footing, toTile, clamp } from './map.js';
+import { HALF, SOUTH, WATER_Y, waterField, footing, toTile, clamp } from './map.js';
 import { MACHINES, HAND } from './data.js';
 import { Kit, mesh, matProp } from './kit.js';
 import { person } from './models.js';
+import { inLake, LAKE_Y } from './estate.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const NESTS = [[-1.12, -0.1], [-0.42, -0.16], [1.16, -0.75], [1.1, 0.95], [-1.05, 1.12]];      // fészkek a tyúkudvar közepéhez képest
@@ -36,7 +37,7 @@ export class Folk {
   // --- vendég -------------------------------------------------------------
   greet() {
     const v = this.sim.visit, g = this.guest; if (g && (!v || g.id !== v.who)) { g.away = true; g.leg = Math.min(g.leg, 2); }
-    if (v && g?.id !== v.who) { if (g) this.scene.remove(g.mesh); const m = person(v.who); m.position.set(...[PATH[0][0], 0, PATH[0][1]]); this.scene.add(m); this.guest = { id: v.who, mesh: m, x: PATH[0][0], z: PATH[0][1], h: -Math.PI / 2, v: 0, phase: 0, leg: 1, wave: 0, k: v.who === 'bence' ? 1.25 : v.who === 'pista' ? 0.8 : 1 }; }
+    if (v && g?.id !== v.who) { if (g) this.scene.remove(g.mesh); const m = person(v.who); m.position.set(...[PATH[0][0], 0, PATH[0][1]]); this.scene.add(m); this.guest = { id: v.who, mesh: m, x: PATH[0][0], z: PATH[0][1], h: -Math.PI / 2, v: 0, phase: 0, leg: 1, wave: 0, k: { bence: 1.25, luca: 1.2, pista: 0.8, vali: 0.85, imre: 0.9 }[v.who] || 1 }; }
   }
   moveGuest(dt, fast) {
     const g = this.guest; if (!g) return; const f = this.life.f, u = g.mesh.userData; let want = 0, face = null; const goal = g.away ? PATH[Math.max(0, g.leg - 1)] : PATH[g.leg];
@@ -67,9 +68,11 @@ export class Folk {
   }
 
   // --- horgászat ------------------------------------------------------------
+  pond(x, z) { const c = this.sim.cell(toTile(x), toTile(z)); return c?.type === 'to' && !c.left ? c : null; }
+  wet(x, z) { const c = this.pond(x, z); return c ? inLake(x - (c.i - HALF + c.w / 2), z - (c.j - HALF + c.d / 2), 0.88) : Math.abs(x) < HALF - 0.3 && z > -HALF + 0.3 && z < SOUTH - 0.3 && waterField(x, z).w < -0.22; }
   shore(f) {                               // hová eshet az úszó; a hely ritkán változik, ezért megjegyzi
     if (this.sh && Math.hypot(this.sh.x - f.x, this.sh.z - f.z) < 0.12) return this.sh.at; let at = null;
-    if (Math.abs(f.x) > HALF || waterField(f.x, f.z).w < 1.5) for (const r of [1.5, 1.1, 0.8]) for (let i = 0; i < 12 && !at; i++) { const a = f.h + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5, x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r; if (plotAt(x, z) === 'to' ? ground(x, z) < WATER_Y - 0.12 : Math.abs(x) < HALF - 0.3 && z > -HALF + 0.3 && z < SOUTH - 0.3 && waterField(x, z).w < -0.22) at = [x, z]; }
+    if (waterField(f.x, f.z).w < 1.5 || [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => this.pond(f.x + a * 1.2, f.z + b * 1.2))) for (const r of [1.5, 1.1, 0.8]) for (let i = 0; i < 12 && !at; i++) { const a = f.h + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5, x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r; if (this.wet(x, z)) at = [x, z, this.pond(x, z) ? LAKE_Y : WATER_Y]; }
     this.sh = { x: f.x, z: f.z, at }; return at;
   }
   get bites() { const s = this.sim; return s.bites > 0 || s.raceFish(s.me ?? 1); }      // horgászversenyen nem fogy a napi kapás
@@ -78,11 +81,11 @@ export class Folk {
     if (!c.up) { this.cast = null; return 'be'; }
     this.splash(c.at, 14); Object.assign(c, { t: 0, bite: 1.8 + Math.random() * 3.6, up: false }); this.send('horgasz', [], kg => { if (!this.bites) this.cast = null; caught?.(kg); }); return 'huz';
   }
-  splash([x, z], n) { for (let i = 0; i < n; i++) this.fx.spawn('viz', x, WATER_Y + 0.05, z, (Math.random() - 0.5) * 0.9, 1 + Math.random() * 0.9, (Math.random() - 0.5) * 0.9, 1.2); }
+  splash([x, z, y = WATER_Y], n) { for (let i = 0; i < n; i++) this.fx.spawn('viz', x, y + 0.05, z, (Math.random() - 0.5) * 0.9, 1 + Math.random() * 0.9, (Math.random() - 0.5) * 0.9, 1.2); }
   moveLine(dt, run) {
     const c = this.cast, f = this.life.f, on = !!c; this.rod.visible = this.bob.visible = this.line.visible = on; if (!on) return; if (!this.life.walking || f.v > 0.25 || this.life.driving || this.life.horse) { this.cast = null; return; }
     c.t += dt * run; if (!c.up && c.t > c.bite) { c.up = true; c.t = 0; this.splash(c.at, 6); this.onBite?.(); } else if (c.up && c.t > 1.5) { Object.assign(c, { up: false, t: 0, bite: 1.5 + Math.random() * 3 }); this.onMiss?.(); }
-    const s = Math.sin(f.h), k = Math.cos(f.h), x = f.x - k * 0.13 + s * 0.14, z = f.z + s * 0.13 + k * 0.14, y = f.y + 0.36, tip = [x + s * 0.52, y + 0.42 - (c.up ? 0.07 + Math.sin(this.t * 40) * 0.02 : 0), z + k * 0.52], by = WATER_Y + (c.up ? -0.02 + Math.sin(this.t * 26) * 0.035 : 0.03 + Math.sin(this.t * 2.4) * 0.012);
+    const s = Math.sin(f.h), k = Math.cos(f.h), x = f.x - k * 0.13 + s * 0.14, z = f.z + s * 0.13 + k * 0.14, y = f.y + 0.36, tip = [x + s * 0.52, y + 0.42 - (c.up ? 0.07 + Math.sin(this.t * 40) * 0.02 : 0), z + k * 0.52], by = (c.at[2] ?? WATER_Y) + (c.up ? -0.02 + Math.sin(this.t * 26) * 0.035 : 0.03 + Math.sin(this.t * 2.4) * 0.012);
     this.rod.position.set(x, y, z); this.rod.rotation.set(c.up ? 0.12 : 0, f.h, 0, 'YXZ'); this.bob.position.set(c.at[0], by, c.at[1]); const p = this.line.geometry.attributes.position; for (let i = 0; i < 9; i++) { const t = i / 8; p.setXYZ(i, tip[0] + (c.at[0] - tip[0]) * t, tip[1] + (by + 0.07 - tip[1]) * t - (c.up ? 0 : Math.sin(t * Math.PI) * 0.1), tip[2] + (c.at[1] - tip[2]) * t); } p.needsUpdate = true;
     f.mesh.userData.ra.rotation.x = -1.15;
   }
@@ -101,7 +104,7 @@ export class Folk {
   }
   driving() {                              // vezetés közbeni teendők
     const m = this.life.driving, s = this.sim, f = s.fieldAt(toTile(m.x), toTile(m.z)) || s.fieldAt(toTile(m.x + Math.sin(m.h) * 0.9), toTile(m.z + Math.cos(m.h) * 0.9)), out = [{ kind: 'leszall' }];
-    if (f && !f.job) { if (MACHINES[m.type].does === 'sow' ? ['ures', 'tarlo'].includes(f.stage) : false) out.unshift({ kind: 'tabla', f }); if (MACHINES[m.type].does === 'harvest' && f.stage === 'erett') out.unshift({ kind: 'arat', f }); } return out;
+    if (f && !s.taken(f)) { if (MACHINES[m.type].does === 'sow' ? ['ures', 'tarlo'].includes(f.stage) : false) out.unshift({ kind: 'tabla', f }); if (MACHINES[m.type].does === 'harvest' && f.stage === 'erett') out.unshift({ kind: 'arat', f }); } return out;
   }
   water(q) { this.can--; this.pour = 0.75; this.send('locsol', [q.id]); const f = this.life.f; for (let i = 0; i < 26; i++) this.fx.spawn('viz', f.x + Math.sin(f.h) * 0.3 + (Math.random() - 0.5) * 0.12, f.y + 0.36, f.z + Math.cos(f.h) * 0.3 + (Math.random() - 0.5) * 0.12, Math.sin(f.h) * (0.5 + Math.random() * 0.7) + (Math.random() - 0.5) * 0.7, 0.3 + Math.random() * 0.5, Math.cos(f.h) * (0.5 + Math.random() * 0.7) + (Math.random() - 0.5) * 0.7, 1.1); }
 

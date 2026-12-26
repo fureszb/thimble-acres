@@ -102,7 +102,7 @@ function workTrack(f, from, todo) {
   let len = 0;
   const push = p => { const a = pts[pts.length - 1]; if (a) len = q6(len + Math.hypot(p[0] - a[0], p[1] - a[1])); pts.push(p); };
   const rowDir = corners.er ? -1 : 1;
-  const active = rows.filter(r => { for (let a = 0; a < L; a++) if (f.tiles[tile(a, r)] === todo) return true; return false; });
+  const active = rows.filter(r => { for (let a = 0; a < L; a++) if (todo(tile(a, r))) return true; return false; });
   active.forEach((r, n) => {
     const seq = [...Array(L).keys()]; if (!fwd) seq.reverse();
     const e0 = fwd ? -0.45 : L - 0.55, e1 = fwd ? L - 0.55 : -0.45;
@@ -132,9 +132,9 @@ export class Fleet {
     if (m.refill) { if ((m.refill -= dt / DAY_SEC) > 0) { m.v = 0; m.work = false; return; } m.refill = 0; m.tank = sim.tankOf(m); }      // kihozzák neki az üzemanyagot
     if (m.state === 'kezi') return this.drive(m, dt);
     if (m.state === 'all' || m.state === 'haza') {
-      const f = sim.fields.filter(f => f.job === M.does && !f.busy && !f.hold && !f.man && !sim.machines.some(q => q.by && q.on === f && q.type === m.type)).sort((a, b) => this.dist(m, a) - this.dist(m, b))[0];
+      const f = sim.fields.filter(f => f.job === M.does && !f.busy && !f.hold && !sim.machines.some(q => q.by && q.on === f && q.type === m.type)).sort((a, b) => this.dist(m, a) - this.dist(m, b))[0];
       if (f) {
-        const w = workTrack(f, [m.x, m.z], sim.jobTiles(f));
+        const w = workTrack(f, [m.x, m.z], t => sim.todo(f, t));
         if (!w) { sim.jobDone(f); return; }
         f.busy = true; m.field = f; m.next = w;
         this.go(m, 'uton', new Track(roundPath([...findPath(sim, [m.x, m.z], w.p[0]), w.p[1]])));
@@ -182,11 +182,11 @@ export class Fleet {
     const s = Math.sin(m.h), c = Math.cos(m.h), d = m.v * dt, e = Math.sign(d) * 0.42, x = q6(m.x + s * d), z = q6(m.z + c * d), stuck = !this.open(m.x, m.z);
     if (d && (stuck || (this.open(x, z) && this.open(x + s * e, z + c * e)))) { m.x = clamp(x, -HALF + 0.35, HALF - 0.35); m.z = clamp(z, -HALF + 0.35, SOUTH - 0.35); sim.drove(m, Math.abs(d)); } else if (d) m.v = 0;
     // a vetőgép hátul, az aratóasztal elöl dolgozik, három csempényi ponton
-    const r = m.type === 'traktor' ? -0.5 : 0.5, wx = m.x + s * r, wz = m.z + c * r, f = sim.fieldAt(toTile(wx), toTile(wz)) || sim.fieldAt(toTile(m.x), toTile(m.z)); m.waiting = false;
+    const r = m.type === 'kombajn' ? 0.5 : -0.5, wx = m.x + s * r, wz = m.z + c * r, f = sim.fieldAt(toTile(wx), toTile(wz)) || sim.fieldAt(toTile(m.x), toTile(m.z)); m.waiting = false;
     if (f) m.on = f; else if (m.on && !sim.fields.includes(m.on)) m.on = null; m.work = !!f && f.job === M.does;
-    if (!m.work || !m.v) return; const todo = sim.jobTiles(f);
-    for (const o of [-0.4, 0, 0.4]) { const i = toTile(wx + c * o) - f.i, j = toTile(wz - s * o) - f.j; if (i < 0 || j < 0 || i >= f.w || j >= f.d || f.tiles[j * f.w + i] !== todo) continue; if (!sim.workTile(f, j * f.w + i, true, m)) { m.waiting = true; m.v = 0; return; } }
-    if (!f.busy && !f.tiles.includes(todo)) { sim.jobDone(f); m.work = false; }
+    if (!m.work || !m.v) return;
+    for (const o of [-0.4, 0, 0.4]) { const i = toTile(wx + c * o) - f.i, j = toTile(wz - s * o) - f.j; if (i < 0 || j < 0 || i >= f.w || j >= f.d || !sim.todo(f, j * f.w + i)) continue; if (!sim.workTile(f, j * f.w + i, true, m)) { m.waiting = true; m.v = 0; return; } }
+    if (!f.busy && !sim.left(f)) { sim.jobDone(f); m.work = false; }
   }
   go(m, state, track) { m.state = state; m.track = track; m.s = 0; m.mark = 0; }
   home(m) { this.go(m, 'haza', new Track(roundPath(findPath(this.sim, [m.x, m.z], m.home)))); }

@@ -5,6 +5,15 @@ const low = s => s.toLowerCase(), s = (n, one, more = one + 's') => (n === 1 ? o
 
 // of: the name as it reads after "sacks of"
 const goods = {
+  zab: { name: 'Oats', note: 'Cheap, and the straw can be baled. Makes muesli.' },
+  repce: { name: 'Rapeseed', note: 'Can be sown in autumn and survives winter. Gives oil.' },
+  cukorrepa: { name: 'Sugar beet', note: 'A big crop that can be boiled into sugar.' },
+  paradicsom: { name: 'Tomatoes', note: 'Pays well but drinks a lot.' },
+  hagyma: { name: 'Onions', note: 'Easy to grow, and lecho needs it.' },
+  kaposzta: { name: 'Cabbage', note: 'Copes with the cold and is good for pickling.' },
+  borso: { name: 'Peas', note: 'Quick, and restores the soil.' },
+  dinnye: { name: 'Watermelon', note: 'Loves heat, yields more next to bees.' },
+  eper: { name: 'Strawberries', note: 'Perennial: pick it several times. Cakes need it.' },
   buza: { name: 'Wheat', note: 'Survives winter and needs little water.' },
   kukorica: { name: 'Corn', note: 'Also the best animal feed.' },
   napraforgo: { name: 'Sunflowers', of: 'sunflower seeds', note: 'Yields more next to an apiary.' },
@@ -15,15 +24,20 @@ const goods = {
   lucerna: { name: 'Alfalfa', note: 'Restores the soil and makes good feed.' },
   tojas: { name: 'Eggs' }, tej: { name: 'Milk' }, gyapju: { name: 'Wool' }, mez: { name: 'Honey' },
   liszt: { name: 'Flour' }, kenyer: { name: 'Bread' }, orolt: { name: 'Ground paprika' }, sajt: { name: 'Cheese' }, szolo: { name: 'Grapes' }, bor: { name: 'Wine' }, ronk: { name: 'Timber' }, hal: { name: 'Fish' }, ko: { name: 'Stone' },
-  kecsketej: { name: 'Goat milk' }, gomba: { name: 'Truffles' }, barack: { name: 'Apricots' }, alma: { name: 'Apples' }, kecskesajt: { name: 'Goat cheese' }, lekvar: { name: 'Apple jam' }, baracklekvar: { name: 'Apricot jam' },
+  kecsketej: { name: 'Goat milk' }, gomba: { name: 'Truffles' }, barack: { name: 'Peaches' }, alma: { name: 'Apples' }, kecskesajt: { name: 'Goat cheese' }, lekvar: { name: 'Apple jam' }, baracklekvar: { name: 'Peach jam' },
+  kajszi: { name: 'Apricots' }, korte: { name: 'Pears' }, szilva: { name: 'Plums' }, cseresznye: { name: 'Cherries' }, meggy: { name: 'Sour cherries' }, dio: { name: 'Walnuts' }, malna: { name: 'Raspberries' }, ribizli: { name: 'Currants' },
+  kacsatojas: { name: 'Duck eggs' }, toll: { name: 'Goose down' }, angora: { name: 'Angora wool' }, bivalytej: { name: 'Buffalo milk' }, alpaka: { name: 'Alpaca wool' }, szalma: { name: 'Straw' },
+  kajszilekvar: { name: 'Apricot jam' }, szilvalekvar: { name: 'Plum jam' }, ribizlilekvar: { name: 'Currant jam' }, napraolaj: { name: 'Sunflower oil' }, repceolaj: { name: 'Rapeseed oil' }, cukor: { name: 'Sugar' }, muzli: { name: 'Muesli' }, teszta: { name: 'Pasta' }, suti: { name: 'Cookies' }, kifli: { name: 'Walnut crescents' }, torta: { name: 'Strawberry cakes' }, bivalysajt: { name: 'Buffalo cheese' },
+  fonal: { name: 'Wool yarn' }, angorafonal: { name: 'Angora yarn' }, parna: { name: 'Down pillows' }, alpakasal: { name: 'Alpaca scarves' }, almale: { name: 'Apple juice' }, meggyle: { name: 'Cherry juice' }, szorp: { name: 'Raspberry syrup' }, savkaposzta: { name: 'Sauerkraut' }, lecso: { name: 'Lecho' }, fusthal: { name: 'Smoked fish' }, deszka: { name: 'Planks' },
 };
-const KG = new Set(['gyapju', 'mez', 'orolt', 'sajt', 'hal', 'gomba', 'kecskesajt']), ONE = { barack: ['crate'], alma: ['crate'], lekvar: ['jar'], baracklekvar: ['jar'], lucerna: ['bale'], kenyer: ['loaf', 'loaves'], bor: ['bottle'], szolo: ['crate'] }, unitOf = (q, k) => ONE[k] ? s(q, ...ONE[k]) : k === 'tej' || k === 'kecsketej' ? 'L' : k === 'ronk' || k === 'ko' ? 'm³' : KG.has(k) ? 'kg' : s(q, 'sack');
-const amount = (q, k) => k === 'tojas' ? num(q) : `${num(q)} ${unitOf(q, k)}`;
-const qty = (q, k) => k === 'tojas' ? `${num(q)} ${s(q, 'egg')}` : `${amount(q, k)} of ${goods[k].of || low(goods[k].name)}`;
+const KG = new Set(['toll', 'angora', 'alpaka', 'dio', 'bivalysajt', 'fusthal', 'gyapju', 'mez', 'orolt', 'sajt', 'hal', 'gomba', 'kecskesajt']), ONE = { kajszi: ['crate'], korte: ['crate'], szilva: ['crate'], cseresznye: ['crate'], meggy: ['crate'], malna: ['crate'], ribizli: ['crate'], eper: ['crate'], szalma: ['bale'], kajszilekvar: ['jar'], szilvalekvar: ['jar'], ribizlilekvar: ['jar'], napraolaj: ['bottle'], repceolaj: ['bottle'], muzli: ['box', 'boxes'], teszta: ['pack'], fonal: ['ball'], angorafonal: ['ball'], almale: ['bottle'], meggyle: ['bottle'], szorp: ['bottle'], savkaposzta: ['jar'], lecso: ['jar'], barack: ['crate'], alma: ['crate'], lekvar: ['jar'], baracklekvar: ['jar'], lucerna: ['bale'], kenyer: ['loaf', 'loaves'], bor: ['bottle'], szolo: ['crate'] }, unitOf = (q, k) => ONE[k] ? s(q, ...ONE[k]) : ['tej', 'kecsketej', 'bivalytej'].includes(k) ? 'L' : ['ronk', 'ko', 'deszka'].includes(k) ? 'm³' : KG.has(k) ? 'kg' : s(q, 'sack');
+const EACH = { tojas: ['egg'], kacsatojas: ['duck egg'], suti: ['cookie'], kifli: ['walnut crescent'], torta: ['strawberry cake'], parna: ['down pillow'], alpakasal: ['alpaca scarf', 'alpaca scarves'] };      // counted one by one
+const amount = (q, k) => EACH[k] ? num(q) : `${num(q)} ${unitOf(q, k)}`;
+const qty = (q, k) => EACH[k] ? `${num(q)} ${s(q, ...EACH[k])}` : `${amount(q, k)} of ${goods[k].of || low(goods[k].name)}`;
 
 const T = {
   code: 'en', label: 'English', num, ft, amount, qty, goods,
-  per: (p, k) => `${ft(p)}${k === 'tojas' ? ' each' : '/' + unitOf(1, k)}`,
+  per: (p, k) => `${ft(p)}${EACH[k] ? ' each' : '/' + unitOf(1, k)}`,
   seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
   weather: { napos: 'Sunny', felhos: 'Cloudy', eso: 'Rain', vihar: 'Storm', hoseg: 'Heat wave', ho: 'Snow', jeg: 'Hail' },
   buildings: {
@@ -34,19 +48,59 @@ const T = {
     diszno: { name: 'Pigsty', info: 'Pigs sniff out truffles, which are rare and expensive.' },
     lo: { name: 'Riding yard', info: 'Visitors pay to ride. Hardly anyone comes in bad weather.' },
     mehes: { name: 'Apiary', info: 'Honey in spring and summer. Flowering fields and orchards nearby yield 20% more.' },
-    gyumolcsos: { name: 'Orchard', info: 'Apricots in summer, apples in autumn. No sowing needed.' },
+    kacsa: { name: 'Duck pond', info: 'Gives duck eggs, needed for pasta and cakes.' },
+    liba: { name: 'Goose yard', info: 'Gives soft down for pillows from the weaving shop.' },
+    nyul: { name: 'Angora hutch', info: 'Fits on two tiles and gives fine wool.' },
+    alpaka: { name: 'Alpaca pen', info: 'Gives rare wool for scarves.' },
+    bivaly: { name: 'Buffalo barn', info: 'Less milk than a cow, but much richer.' },
+    szolo: { name: 'Vineyard hill', info: 'A terraced hill with a press house. Grapes in autumn, wine by spring. Build as many as you like.' },
+    erdo: { name: 'Forest', info: 'Timber all year round, as long as you cut no more than grows back.' },
+    to: { name: 'Fish pond', info: 'Stock it, feed the fish, and harvest in winter when they sell best.' },
+    kert_alma: { name: 'Apple orchard', info: 'Bears fruit in autumn, no sowing needed. Good for jam and juice too.' },
+    kert_barack: { name: 'Peach orchard', info: 'Bears fruit in summer, no sowing needed. Great for jam too.' },
+    kert_kajszi: { name: 'Apricot orchard', info: 'Bears fruit in summer, no sowing needed. Makes the best jam.' },
+    kert_korte: { name: 'Pear orchard', info: 'Bears fruit in autumn, no sowing needed. Sells best fresh.' },
+    kert_szilva: { name: 'Plum orchard', info: 'Bears fruit in autumn, no sowing needed. Makes a thick jam.' },
+    kert_cseresznye: { name: 'Cherry orchard', info: 'Bears fruit in spring, no sowing needed. The first fruit of the year.' },
+    kert_meggy: { name: 'Sour cherry orchard', info: 'Bears fruit in summer, no sowing needed. The press turns it into juice.' },
+    kert_dio: { name: 'Walnut grove', info: 'Bears fruit in autumn, no sowing needed. Goes into muesli and walnut crescents.' },
+    kert_malna: { name: 'Raspberry patch', info: 'Bears fruit in summer, no sowing needed. You can press syrup from it.' },
+    kert_ribizli: { name: 'Currant patch', info: 'Bears fruit in summer, no sowing needed. A sour berry for jam.' },
     silo: { name: 'Granary', info: 'Room for 250 more sacks.' },
     szelkut: { name: 'Wind pump', info: 'Halves the daily cost of irrigation. One is enough.' },
     orlo: { name: 'Grinding mill', info: 'Turns wheat into flour and paprika into spice.' },
     kemence: { name: 'Bakery', info: 'Bakes bread from flour. Needs a mill for the flour.' },
     sajt: { name: 'Cheese dairy', info: 'Turns cow or goat milk into aged cheese.' },
     lekvaros: { name: 'Jam kitchen', info: 'Cooks jam from apples or apricots.' },
+    olajuto: { name: 'Oil mill', info: 'Presses oil from sunflower seeds or rapeseed.' },
+    pres: { name: 'Fruit press', info: 'Apple juice, cherry juice, or syrup from raspberries and sugar.' },
+    savanyito: { name: 'Pickling shed', info: 'Pickles cabbage or puts up lecho for the winter.' },
+    cukorfozo: { name: 'Sugar house', info: 'Boils sugar beet into sugar for the pastry shop and the press.' },
+    furesz: { name: 'Sawmill', info: 'Cuts timber into planks. Bigger buildings need planks too.' },
+    cukraszda: { name: 'Pastry shop', info: 'Cookies, walnut crescents and strawberry cakes: your most valuable goods.' },
+    szovoda: { name: 'Weaving shop', info: 'Yarn from wool, pillows from down, scarves from alpaca.' },
+    fustolo: { name: 'Smokehouse', info: 'Smokes the fish from your pond.' },
+    uveghaz: { name: 'Greenhouse', info: 'Tomatoes and strawberries all year, even in winter.' },
+    pajta: { name: 'Barn', info: 'A big store with room for 480 more sacks.' },
+    komposzt: { name: 'Compost heap', info: 'Gives manure every day, and you can keep more of it.' },
+    viztorony: { name: 'Water tower', info: 'Irrigation works twice as fast, and animals keep cool in a heat wave.' },
+    napelem: { name: 'Solar panel', info: 'Each one cuts the upkeep of your workshops by 8%, up to five.' },
+    itato: { name: 'Water trough', info: 'Animals nearby are in a better mood.' },
+    madarijeszto: { name: 'Scarecrow', info: 'Fields nearby yield 5% more.' },
+    kutyahaz: { name: 'Doghouse', info: 'The dog chases off almost every fox.' },
+    bolt: { name: 'Farm shop', info: 'Sells some of your surplus every day, a little above the market price.' },
+    vendeghaz: { name: 'Guest house', info: 'The more animals, decorations and reputation you have, the more guests pay.' },
     banya: { name: 'Quarry', info: 'Built of wood, gives 3.5 m³ of building stone a day.' },
     fa: { name: 'Tree', info: 'A sapling grows up in ten days, then you can cut it.' },
     szikla: { name: 'Boulder', info: 'Break it up for building stone.' },
     golya: { name: 'Stork nest', info: 'Home to a stork from spring to autumn.' },
     bala: { name: 'Straw bales', info: 'Three round bales in a stack.' },
     viragos: { name: 'Flower bed', info: 'Hollyhocks and tulips for the yard.' },
+    pad: { name: 'Bench', info: 'A place to rest under the trees.' },
+    lampa: { name: 'Garden lamp', info: 'It lights up at night.' },
+    hinta: { name: 'Swing', info: 'A wooden swing for the children.' },
+    kapu: { name: 'Farm gate', info: 'A carved gate over the road.' },
+    szokokut: { name: 'Fountain', info: 'The pride of the yard. Guests love it too.' },
     himes: { name: 'Painted egg', info: 'A giant Easter egg. Win it in the egg hunt.' },
     koszoru: { name: 'Harvest crown', info: 'A crown woven from wheat. Win it at the harvest ball.' },
     fenyo: { name: 'Christmas tree', info: 'It lights up at night. Win it at the Christmas market.' },
@@ -58,14 +112,12 @@ const T = {
     gemes: { name: 'Sweep well', info: 'An old well, but the dog still drinks from it.' },
     malom: { name: 'Windmill', info: 'It stands on top of the hill. On a walk, cross the footbridge to reach it.' },
   },
-  pieces: {
-    szolo: { name: 'Vineyard hill', info: 'A terraced hill with a press house. Grapes in autumn, wine by spring.' },
-    erdo: { name: 'Forest', info: 'Timber all year round, as long as you cut no more than grows back.' },
-    to: { name: 'Fish pond', info: 'Stock it, feed the fish, and harvest in winter when they sell best.' },
-  },
   machines: {
     traktor: { name: 'Tractor', info: 'Plows and sows. More tractors can work on more fields at once.' },
     kombajn: { name: 'Combine', info: 'Harvests ripe crops.' },
+    balazo: { name: 'Baler', info: 'Collects the straw after harvest: sell it, or use it as bedding in winter.' },
+    tragyaszoro: { name: 'Manure spreader', info: 'Improves worn-out fields by itself when you have enough manure.' },
+    permetezo: { name: 'Sprayer', info: 'Heals sick crops by itself.' },
   },
   customers: ['Furlong Bakery', 'Crooked Lane Inn', 'Three Poplars Mill', 'Crumb & Co.', 'Hillside School Kitchen', 'Chirpy Market', 'Plump Duck Tavern', 'Poppy Craft Shop'],
   goals: {
@@ -89,7 +141,7 @@ const T = {
     csorda: { text: 'Keep 60 animals at once', hint: 'Each level makes room for two more in a yard.' },
     kezi: { text: 'Work 24 tiles with a machine you drive yourself', hint: 'On a walk, get on the tractor or the combine.' },
     vasar: { text: 'Finish in the top three at the village fair', hint: 'It opens on day 6 of every autumn and lasts three days.' },
-    baratok: { text: 'Make friends with all four neighbors', hint: 'Do three favors for each of them.' },
+    baratok: { text: 'Make friends with four neighbors', hint: 'Do three favors for each of them.' },
     pecas: { text: 'Catch 25 fish with a rod', hint: 'On a walk, stand at the edge of the pond or the stream.' },
     gyoztes: { text: 'Win the village fair twice', hint: 'Wine, cheese and bread score the most points.' },
     fajta: { text: 'Harvest five different crops', hint: 'Each one needs its own season and amount of water.' },
@@ -100,7 +152,12 @@ const T = {
     kenyer: { text: 'Bake 600 loaves of bread', hint: 'You need wheat, a mill and a bakery.' },
     sajt: { text: 'Make 40 kg of cheese', hint: 'The cheese dairy uses milk from your cows.' },
     gep2: { text: 'Upgrade a machine to level 2', hint: 'Its level is the average of its parts. Upgrade them in the Machines window.' },
-    darab: { text: 'Buy a new diorama piece', hint: 'Bottom of the Build window: vineyard, forest or pond.' },
+    darab: { text: 'Build a vineyard, a forest or a fish pond', hint: 'You will find them on the Estate tab of the Build window.' },
+    muhely: { text: 'Run three kinds of workshops', hint: 'You will find them on the Workshops tab of the Build window.' },
+    gyumolcs: { text: 'Have three kinds of orchards', hint: 'Each one bears fruit in a different season.' },
+    vendeg: { text: 'Open a guest house and put out four kinds of decorations', hint: 'Guests like the decorations too.' },
+    kamra: { text: 'Produce eighteen kinds of goods', hint: 'Animal products, fruit and processed goods all count.' },
+    noe: { text: 'Keep nine kinds of animals', hint: 'They are on the Animals tab of the Build window.' },
     szuret: { text: 'Fill 200 bottles with wine', hint: 'Grapes are picked in autumn, the wine is ready by spring.' },
     ronk: { text: 'Cut 100 m³ of timber', hint: 'From the forest or from the trees on your farm.' },
     hal: { text: 'Catch 100 kg of fish', hint: 'Stock the pond in spring, harvest in winter.' },
@@ -113,7 +170,7 @@ const T = {
     unnep: { text: 'Win a holiday gift', hint: 'Easter, harvest ball, Christmas: the Journal shows which comes next.' },
     otallat: { text: 'Keep at least five kinds of livestock', hint: 'Any five of chickens, sheep, cows, goats, pigs and horses.' },
   },
-  ledger: { 'Szomszédok': 'Neighbors', 'Öntözés': 'Irrigation', 'Fenntartás': 'Upkeep', 'Gépek': 'Machines', 'Kamat': 'Interest', 'Takarmány': 'Feed', 'Eladás': 'Sales', 'Megrendelés': 'Orders', 'Beruházás': 'Investments', 'Vetés': 'Sowing', 'Visszabontás': 'Demolition', 'Jutalom': 'Rewards', 'Üzemanyag': 'Fuel', 'Javítás': 'Repairs', 'Trágyázás': 'Manure', 'Biztosítás': 'Insurance', 'Állatok': 'Animals', 'Építőanyag': 'Materials', 'Munkabér': 'Wages', 'Lovagoltatás': 'Horse rides', 'Kedvencek': 'Pets', 'Berendezés': 'Furniture', 'Farmok között': 'Farm trade' },
+  ledger: { 'Szomszédok': 'Neighbors', 'Öntözés': 'Irrigation', 'Fenntartás': 'Upkeep', 'Gépek': 'Machines', 'Kamat': 'Interest', 'Takarmány': 'Feed', 'Eladás': 'Sales', 'Megrendelés': 'Orders', 'Beruházás': 'Investments', 'Vetés': 'Sowing', 'Visszabontás': 'Demolition', 'Jutalom': 'Rewards', 'Üzemanyag': 'Fuel', 'Javítás': 'Repairs', 'Trágyázás': 'Manure', 'Biztosítás': 'Insurance', 'Állatok': 'Animals', 'Építőanyag': 'Materials', 'Munkabér': 'Wages', 'Lovagoltatás': 'Horse rides', 'Kedvencek': 'Pets', 'Berendezés': 'Furniture', 'Farmok között': 'Farm trade', 'Vendégek': 'Guests', 'Növényvédelem': 'Crop protection' },
 
   // Grandpa's letters, one per chapter; the last one closes the story
   story: [
@@ -142,13 +199,22 @@ const T = {
     bence: { name: 'Ben', role: 'The kid next door', perk: 'He picks up any eggs left in the nests.', last: 'Best summer of my life! You can have my piggy bank. Mom put some in too.', asks: [
       'Can I watch you water? You fill the can at the well. Water the fields eight times and I will count!', 'Dad says you know how to fish. Catch three and I will hold the bucket!', 'I want a sunflower maze for my school. With twenty sacks of seed it will be huge next year.',
       'The pumpkin lantern contest is coming! One out of ten sacks has to be scary.', 'I am running a fishing contest and you are the only grown-up in it. The goal is eight fish!'] },
+    vali: { name: 'Valerie', role: 'The village teacher', perk: 'Riding and the guest house earn 25% more.', last: 'The class drew you a picture of the farm. The parents put something in the envelope too.', asks: [
+      'We are painting eggs in class. Two dozen would do, white or brown.', 'We are having a wood exhibition at school. Would you cut down four trees for us by hand?', 'We carve pumpkins in the craft club. Twelve sacks would be enough for everybody.', 'It is apple day soon! Twenty-five crates would feed the whole school.', 'We are getting ready for the end-of-year party. Two dozen cookies from your shop would make everyone happy.'] },
+    gabor: { name: 'Gabriel', role: 'Cook at the inn', perk: 'Orders pay 5% more.', last: 'My guests ask for your farm by name now. This commission is yours.', asks: [
+      'There is no Sunday without potato soup. Could you bring twenty-five sacks?', 'Every stew starts with onions. Fifteen sacks would last me the month.', 'I need fresh fish on the menu. Would you catch five for me with a rod?', 'I am serving summer salad. Twenty sacks of tomatoes, and make them ripe!', 'Word of your lecho has reached my kitchen. I would put twelve jars on the counter.'] },
+    luca: { name: 'Lucy', role: 'Traveling pastry chef', perk: 'The pastry shop bakes 20% more.', last: 'I won the contest with your ingredients. Half of the prize is yours.', asks: [
+      'The road has worn me out. Let us pet five animals together, it always cheers me up!', 'I am baking sponge cake, a lot of it. Forty eggs would do.', 'I am out of flour. Twelve sacks would get me to the next village.', 'I promised a strawberry cake for a wedding. I need ten crates of strawberries.', 'No sugar, no pastry chef! Ten sacks would save me.'] },
+    imre: { name: 'Uncle Emery', role: 'Forester', perk: 'Cutting trees and the forest give 25% more timber.', last: 'I have walked these woods for forty years and rarely met a farmer like you. Put this money away.', asks: [
+      'A few old trees are about to fall. Cut down six by hand before the storm does it!', 'The deer need a new feeder. Eight cubic meters of timber should do it.', 'Boulders are blocking the trail. Would you break up three?', 'I am laying a plank walk over the stream. Ten cubic meters of planks should be enough.', 'The old folks need firewood for the winter. Twelve trees, by hand, like in the old days!'] },
   },
+  folkAgain: { good: 'I can always count on you! I could use a hand again: would you bring me some of this?', act: 'It is good to come back here. I have a small favor to ask, and I bet you will enjoy it.' },
   // things to do by hand
   deeds: { hajt: n => `${n} ${s(n, 'tile')} with a machine you drive`, locsol: n => `${n} ${s(n, 'watering')} with the can`, simogat: n => `${n} ${s(n, 'animal')} petted`, tojas: n => `${n} ${s(n, 'nest')} of eggs`, horgasz: n => `${n} fish with a rod`, roka: n => `${n} ${s(n, 'fox', 'foxes')} chased away`, favag: n => `${n} ${s(n, 'tree')} cut by hand`, kofejt: n => `${n} ${s(n, 'boulder')} broken by hand`, etet: n => `${n} ${s(n, 'feeding')}` },
   rivals: ['Birch Grove Farm', 'Thyme Hill Farm', 'Wild Pear Farm'],
-  hands: ['Marty', 'Sophie', 'Greg', 'Kate', 'Danny'],
+  hands: ['Marty', 'Sophie', 'Greg', 'Kate', 'Danny', 'Rachel', 'Walter'],
 
-  partName: (k, type) => ({ motor: 'Engine', kerek: 'Wheels', eszkoz: type === 'kombajn' ? 'Header' : 'Plow', tank: 'Fuel tank', alvaz: 'Chassis', fulke: 'Cab' })[k],
+  partName: (k, type) => ({ motor: 'Engine', kerek: 'Wheels', eszkoz: ({ kombajn: 'Header', balazo: 'Baler', tragyaszoro: 'Spreader', permetezo: 'Boom' })[type] || 'Plow', tank: 'Fuel tank', alvaz: 'Chassis', fulke: 'Cab' })[k],
   partInfo: { motor: 'Faster, and burns less fuel.', kerek: 'Copes better with grass.', eszkoz: 'Works faster and yields more.', tank: 'Stops to refuel less often.', alvaz: 'Wears more slowly, breaks down less often.', fulke: 'Keeps its pace in rain and snow, and yields more when you drive.' },
 
   msg: {
@@ -182,14 +248,17 @@ const T = {
   task: {
     arat: n => `Harvest ${num(n)} tiles`, vet: n => `Sow ${num(n)} tiles`, termes: (n, k) => `Bring in ${qty(n, k)}`, elad: n => `Sell goods worth ${T.ft(n)}`, locsol: n => `Water by hand ${num(n)} times`, horgasz: n => `Catch ${num(n)} fish`, hajt: n => `Work ${num(n)} tiles at the wheel yourself`,
     rendel: n => `Orders to deliver: ${num(n)}`, simogat: n => `Pet the animals ${num(n)} times`, etet: n => `Yards to feed by hand: ${num(n)}`, tojas: n => `Nests to empty: ${num(n)}`, favag: n => `Trees to chop by hand: ${num(n)}`, kofejt: n => `Rocks to break by hand: ${num(n)}`,
+    segit: n => `Favors to do for neighbors: ${num(n)}`, ultet: n => `Saplings to plant: ${num(n)}`, keszit: (n, k) => `Make ${qty(n, k)} in the workshops`, gyujt: (n, k) => `Collect ${qty(n, k)}`, epit: n => `Buildings or decorations to put up: ${num(n)}`, szint: n => `Buildings to upgrade: ${num(n)}`, szerviz: n => `Machines to repair or service: ${num(n)}`, halaszat: n => `Fish ponds to harvest: ${num(n)}`,
   },
 
   ui: {
     team: {
-      title: 'Together', tabs: { feladat: 'Tasks', mester: 'Trade', verseny: 'Races', kedvenc: 'Pet' }, chip: (n, max) => `Tasks ${n} / ${max}`,
-      day: 'Today\'s tasks', week: 'Weekly task', dayText: 'New ones arrive at midnight. The reward goes into the shared purse, and everyone who helped gets credit.', daySolo: 'New ones arrive at midnight. Finished tasks also unlock clothes for your character.', weekText: 'The next one comes on Monday.', pays: x => `Reward: ${x}`, done: 'Done!', nobody: 'Nobody has worked on it yet.', none: 'The tasks will arrive within minutes.', off: 'There are no tasks in the daily challenge.', gone: 'former player',
-      trade: 'Trade', tradeText: 'Pick one! The matching work trains you, and it pays off more and more. You can switch once a day and keep what you have learned.', tradeLevel: n => `Level ${n}`, tradeNext: n => `${num(n)} points to the next level`, tradeTop: 'This is the highest level.', tradePick: 'Choose this', tradeMine: 'This is your trade', tradeWait: 'You already switched today. Try again tomorrow.', tradeUp: (name, k, n) => `${name}: ${low(k)}, level ${n}`,
-      trades: { gepesz: ['Mechanic', 'Drive, repair, service and upgrade machines.', p => `${p}% cheaper repairs, service and parts, better yield when driving yourself`], allat: ['Animal keeper', 'Feed, pet, collect eggs, buy animals.', p => `${p}% more mood from feeding and petting, cheaper animals, more eggs from level 3`], keresk: ['Merchant', 'Sell at the market and deliver orders.', p => `${p}% better market prices, twice that on orders`] },
+      tabs: { celok: 'Goals', szomszed: 'Neighbors', esemeny: 'What happened?', feladat: 'Tasks', mester: 'Trade', verseny: 'Races', kedvenc: 'Pet' }, chip: (n, max) => `Tasks: ${n} / ${max}`,
+      day: 'Today\'s tasks', week: 'Weekly tasks', dayText: 'New ones arrive at midnight. The reward goes into the shared purse, and everyone who helped gets credit.', daySolo: 'New ones arrive at midnight. Finished tasks also unlock clothes for your character.', weekText: 'New ones come on Monday.', pays: x => `Reward: ${x}`, done: 'Done!', nobody: 'Nobody has worked on it yet.', none: 'The tasks will arrive within minutes.', off: 'There are no tasks in the daily challenge.', gone: 'former player',
+      trade: 'Trade', tradeText: 'Pick one! The matching work trains you, and it pays off more and more. You can switch any time and keep what you have learned.', tradeLevel: n => `Level ${n}`, tradeNext: n => `${num(n)} points to the next level`, tradeTop: 'This is the highest level.', tradePick: 'Choose this', tradeMine: 'This is your trade', tradeUp: (name, k, n) => `${name}: ${low(k)}, level ${n}`,
+      trades: { gepesz: ['Mechanic', 'Drive, repair, service and upgrade machines.', p => `${p}% cheaper repairs, service and parts, better yield when driving yourself`], allat: ['Animal keeper', 'Feed, pet, collect eggs, buy animals.', p => `${p}% more mood from feeding and petting, cheaper animals, more eggs from level 3`], keresk: ['Merchant', 'Sell at the market and deliver orders.', p => `${p}% better market prices, twice that on orders`],
+        noveny: ['Crop grower', 'Sow, harvest and water.', p => `${p}% bigger crop when you start the harvest, and seed is cheaper by twice that`], erdesz: ['Forester and gardener', 'Cut and plant trees, break rocks, prune the vines.', p => `${p}% cheaper pruning, and more timber and stone by hand`],
+        halasz: ['Fisher', 'Go fishing and harvest the ponds.', p => `${p}% bigger fish on your hook`], mester: ['Craftsman', 'Build and upgrade buildings.', p => `${p}% cheaper building, and workshops on the whole farm make that much more`] },
       race: 'Races', raceText: 'Anyone can start one, and the others have twenty seconds to join. The first race of each kind every day also earns money for the farm.', races: { keve: ['Sheaf hunt', 'Collect as many sheaves as you can on foot in one minute.'], traktor: ['Tractor race', 'Take a machine and drive through the gates in order.'], horgasz: ['Fishing contest', 'Catch as much fish as you can in ninety seconds. Daily bites are not used up.'] },
       raceStart: 'Start', raceJoin: 'Join', raceIn: 'You are in', raceGo: 'Go now', raceLeave: 'Leave', raceBest: 'Record', raceNone: 'No record yet', raceBusy: 'Another race is running.', raceCalled: (name, race) => `${name} called a race: ${low(race)}. Join in!`,
       raceSoon: n => `Starts in ${n} s`, raceLeft: n => `${n} s left`, raceEnd: 'Result', raceWin: name => `${name} won!`, raceZero: 'Nobody scored this time.', raceRec: 'New record!', racePay: x => `The farm earned ${x}`, raceTips: { keve: 'Run to the sheaves!', traktor: 'Take a machine and drive to the marked gate!', horgasz: 'Go to the water and fish!' }, racePaused: 'Time is paused, start the game!',
@@ -217,7 +286,8 @@ const T = {
       rules: 'Time only passes while somebody is here. Only the farm owner can demolish, take loans and rename the farm. The farm saves itself on the server.', hostOnly: 'Only the farm owner can do this.', waitHost: 'The money has run out. The farm owner can ask for a one-time rescheduling; work stops until then.', speedBy: (name, mode) => `${name}: ${mode}`,
       password: 'Your password for this farm', passwordWhy: 'With your nickname and this password you stay the same player on any phone or computer. At least six characters, so pick one you will remember.', passwordNew: 'Set a password', passwordChange: 'Change password', passwordSet: 'Your password is set.', passwordBad: 'The password could not be set. Try again a little later, or with another nickname.', save: 'Save', elsewhere: 'Playing on another device', safeText: 'You can come back from anywhere with your nickname, the farm code and your password.', unsafeText: 'Set a password, or you will join as a new player from another device.',
       errors: { jelszo: 'This nickname is already taken on this farm. If it is you, enter your password, otherwise pick another one.', rossz: 'Wrong password. Please try again.', rovid: 'The password must be at least six characters.', szerver: 'The shared farm server cannot be reached right now. Please try again a little later.', net: 'There seems to be no internet, or something is blocking the game. Check your connection and try again.', halo: 'The server is reachable, but something on this network blocks the live connection. Turn off any VPN or ad blocker, or try mobile data or another wifi.', regi: 'There is a new version, updating the game. If it does not reload by itself, open it again.', nincs: 'There is no farm with this code. Please check it again.', tele: 'This farm is full right now.', masik: 'You opened this farm in another tab or on another device.', nev: 'Please enter a nickname!', kod: 'A farm code is six letters and numbers.', sok: 'Too many attempts right now. Wait a little and try again.' },
-      did: { vezet: name => `is driving: ${name}`, vet: name => `sent the tractor to sow: ${name}`, arat: name => `ordered a harvest: ${name}`, elad: (name, v) => `sold: ${name}, ${v}`, tabla: (name, v) => `ploughed a new field, ${v} tiles`, epit: name => `is building: ${name}`, gepvesz: name => `bought a machine: ${name}`, fejleszt: name => `upgraded a machine: ${name}`, darabvesz: name => `bought a new piece: ${name}`, segit: name => `helped ${name}`, nevezes: (name, v) => `entered the fair, place ${v}`, ontoz: 'installed irrigation', ut: 'is building a road', bont: 'demolished a building', szunt: 'removed a field', utbont: 'removed a piece of road', teljesit: 'delivered an order', felvesz: 'took out a loan', torleszt: 'repaid some of the loan', mentoov: 'rescheduled the debt', roka: 'chased the fox away', javit: 'is having a machine repaired', szerviz: 'sent a machine for service', halasz: 'fished the pond', szint: name => `is upgrading: ${name}`, siet: name => `hurried the builders: ${name}`, allatvesz: name => `bought an animal: ${name}`, allatelad: name => `sold an animal: ${name}`, vesz: (name, v) => `bought materials: ${name}, ${v} m³`, fold: 'bought new land', irt: 'had a plot cleared', athelyez: 'moved something', allj: 'stopped or resumed work on a field', aratmind: (name, v) => `is harvesting everything, fields: ${v}`, felfogad: name => `hired a farmhand: ${name}`, munka: name => `gave a farmhand a new job: ${name}`, kirug: 'let a farmhand go', piacra: (name, v) => `Put up for sale: ${v}`, piacvesz: (name, v) => `Arrived from another farm: ${v}`, piacvissza: (name, v) => `Back from the market: ${v}`, piacpenz: (name, v) => `Bought by another farm: ${v}`, butor: name => `bought furniture for the house: ${name}`, mesterseg: name => `picked a trade: ${name}`, verseny: name => `joined a race: ${name}`, kedvenc: name => `went for a walk with a pet: ${name}`, dij: 'The farm won a prize in the weekly ranking', vissza: 'restored an earlier save' },
+      did: { vezet: name => `is driving: ${name}`, vet: name => `sent the tractor to sow: ${name}`, arat: name => `ordered a harvest: ${name}`, elad: (name, v) => `sold: ${name}, ${v}`, tabla: (name, v) => `ploughed a new field, ${v} tiles`, epit: name => `is building: ${name}`, gepvesz: name => `bought a machine: ${name}`, fejleszt: name => `upgraded a machine: ${name}`, darabvesz: name => `is building: ${name}`, segit: name => `helped ${name}`, nevezes: (name, v) => `entered the fair, place ${v}`, ontoz: 'installed irrigation', ut: 'is building a road', bont: 'demolished a building', szunt: 'removed a field', utbont: 'removed a piece of road', teljesit: 'delivered an order', felvesz: 'took out a loan', torleszt: 'repaid some of the loan', mentoov: 'rescheduled the debt', roka: 'chased the fox away', javit: 'is having a machine repaired', szerviz: 'sent a machine for service', halasz: 'fished the pond', szint: name => `is upgrading: ${name}`, siet: name => `hurried the builders: ${name}`, allatvesz: name => `bought an animal: ${name}`, allatelad: name => `sold an animal: ${name}`, vesz: (name, v) => `bought materials: ${name}, ${v} m³`, fold: 'bought new land', irt: 'had a plot cleared', athelyez: 'moved something', allj: 'stopped or resumed work on a field', aratmind: (name, v) => `is harvesting everything, fields: ${v}`, felfogad: name => `hired a farmhand: ${name}`, munka: name => `gave a farmhand a new job: ${name}`, kirug: 'let a farmhand go', piacra: (name, v) => `Put up for sale: ${v}`, piacvesz: (name, v) => `Arrived from another farm: ${v}`, piacvissza: (name, v) => `Back from the market: ${v}`, piacpenz: (name, v) => `Bought by another farm: ${v}`, butor: name => `bought furniture for the house: ${name}`, mesterseg: name => `picked a trade: ${name}`, verseny: name => `joined a race: ${name}`, kedvenc: name => `went for a walk with a pet: ${name}`, dij: 'The farm won a prize in the weekly ranking', vissza: 'restored an earlier save' },
+      hiv: 'Call to play', hivInfo: 'You can invite anyone who has notifications on with a single tap.', hivOk: name => `Invitation sent: ${name}`, hivNincs: name => `${name} has not turned on notifications yet.`, hivVar: name => `${name} was called just now. Wait a little!`,
       ertTitle: 'Phone notifications', ertText: 'We let you know when something happens while you are away. Time only passes while somebody is playing, so an empty farm sends no news.', ertOn: 'Turn on notifications', ertOff: 'Turn off on this device', ertBe: 'When somebody joins', ertFarm: 'When something is ripe, finished, broken or sold', ertDenied: 'Notifications are blocked in this browser. You can allow them in the settings of your phone or browser.', ertIos: 'On iPhone only the installed game can notify you. Add it to your home screen and enter the farm there.', ertNone: 'This browser cannot receive notifications. Try the installed game.', ertFail: 'Notifications could not be turned on. Please try again later.', ertDone: 'All set: we will let you know when something happens.',
       mentTitle: 'Earlier saves', mentText: 'The server keeps one save for every day you play, fourteen at most.', mentShow: 'Open saves', mentNone: 'There is no earlier save yet. The first one is made the next day.', mentBefore: 'Before the last restore', mentRow: (year, season, day, money) => `Year ${year}, ${low(season)} day ${day}, ${money}`, mentQ: 'Restore the farm?', mentAsk: when => `Everybody will get this state: ${when}. The present state stays in the list, so you can undo this.`, mentYes: 'Restore', mentDone: name => `${name} restored an earlier save.`, mentFail: 'This save could not be restored.',
       falu: 'Other farms', faluText: 'Weekly ranking, trade and visits. Nobody can be attacked.', faluSolo: 'You need a shared farm for the ranking and for trading. You can open one on your own under Multiplayer.', faluOpen: 'Our farm is public', faluOpenText: 'Other farms see your name and rank, can look around your farm and trade with you. The farm code stays secret.', faluHost: 'Only the farm owner can turn this on.', faluLoad: 'One moment…',
@@ -253,7 +323,7 @@ const T = {
     stages: { vetes: 'The tractor is plowing and sowing', no: 'Growing', erett: 'Ripe, ready to harvest', tele: 'The granary is full, the combine is waiting', aratas: 'Harvesting' },
     soFar: (q, k) => `${amount(q, k)} so far`,
     expected: (q, k, bees) => `Expected yield: ${amount(q, k)}${bees ? ', thanks to the bees' : ''}`,
-    matHint: 'Stone comes from a quarry or from breaking boulders, logs from felling trees. The market sells both.',
+    matHint: 'Stone comes from a quarry or from breaking boulders, logs from felling trees or from a forest, planks from a sawmill. The market sells all three.',
     youDrive: 'You are driving',
     stopWork: 'Stop', details: 'Details',
     stopHarvest: 'Stop harvesting', stopSow: 'Stop sowing', workOn: 'Carry on working', onHold: 'Work has stopped. What is done stays done, and you can carry on any time.',
@@ -267,7 +337,7 @@ const T = {
     openMachines: 'Open machines', animals: 'Animals', mood: 'Mood', moodHint: 'Happy animals give more and breed. Feed them and pet them!', moodCold: 'They are cold in winter: their mood drops fast and they eat more.', handFeed: 'Feed them', fedToday: 'Already fed today', herdOut: (out, feed) => `About ${out} a day for ${num(feed)} ${s(feed, 'sack')} of feed.`,
     buyAnimal: cost => `Buy one, ${cost}`, sellAnimal: price => `Sell one, +${price}`, herdFull: 'The yard is full. Upgrade it to make room.',
     timeLeft: (n, clock) => `${num(n)} ${s(n, 'day')} left (${clock})`, hurry: cost => `Hurry up, ${cost}`, raising: n => `Upgrading to level ${n}. It keeps working.`, builders: (free, n) => `Free builders: ${free} of ${n}`, topLevel: 'This is the highest level.', stockOf: 'Materials in the granary',
-    levelGain: { haz: 'Higher building levels, more builders and room for 100 more sacks.', gepszin: 'Stronger parts and faster work on machines.', tarol: '40% more room.', uzem: '35% bigger daily batches.', udvar: 'Room for two more animals and a warmer winter.', mehes: '35% more honey, and the bees fly farther.', szelkut: 'Even cheaper irrigation.', banya: '60% more stone.', gyumolcsos: '35% more fruit.' },
+    levelGain: { haz: 'Higher building levels, more builders and room for 100 more sacks.', gepszin: 'Stronger parts and faster work on machines.', tarol: '40% more room.', uzem: '35% bigger daily batches.', udvar: 'Room for two more animals and a warmer winter.', mehes: '35% more honey, and the bees fly farther.', szelkut: 'Even cheaper irrigation.', banya: '60% more stone.', kert: '35% more fruit.', szolo: '35% more grapes.', erdo: '35% more timber.', to: 'Room for 35% more fish, and they grow faster.', uveghaz: '35% bigger crop.', bolt: '35% more sales a day.', vendeghaz: '35% more income from guests.' },
     move: 'Move', movePick: 'Tap what you want to move: a building, field, tree, boulder or decoration.', movePaid: cost => `Move, ${cost}`, moveFixed: 'The house, the shed, the well and the windmill stay where they are.', field: 'Field',
     cutTree: cost => `Have it cut, ${cost}`, breakRock: cost => `Have it broken up, ${cost}`, gives: what => `It gives ${what}`, byHand: 'You can do it by hand on a walk: it is free and gives more.', sapling: n => `Still a sapling, fully grown in ${num(n)} ${s(n, 'day')}.`, chop: (n, m) => `Chop, ${n} of ${m}`, mine: (n, m) => `Break rock, ${n} of ${m}`,
     landForSale: 'Land for sale', landOwned: 'Your land', landInfo: 'A wild, rocky plot of 14×9 tiles. Buy it, clear it, then plow it or build on it.', landBuy: cost => `Buy it, ${cost}`, landFar: 'Buy a plot next to it first.', landWild: (trees, rocks) => `${trees} ${s(trees, 'tree')} and ${rocks} ${s(rocks, 'boulder')} stand on it.`, landClear: cost => `Clear everything, ${cost}`, landClean: 'The plot is clear: plow it or build on it.', landTax: tax => `Each plot costs ${tax} in tax a day.`, landShow: 'See the land for sale',
@@ -282,22 +352,26 @@ const T = {
     upkeep: 'Daily upkeep', demolish: back => `Demolish, +${back}`,
     build: 'Build', decor: 'Decoration', buildDays: n => `Takes ${num(n)} ${s(n, 'day')} to build`, buildLeft: n => `Under construction, ${num(n)} ${s(n, 'day')} left.`, progress: 'Progress', cancelBuild: back => `Stop building, +${back}`, cancelBuildText: back => `Construction stops and you get ${back} back.`,
     road: 'Road', perTile: cost => `${cost} per tile`, roadInfo: 'Machines are four times faster on roads and need a third of the fuel.', roadHelp: cost => `Drag a line on the grass. ${cost} per tile.`,
-    pieces: 'New diorama pieces', fromChapter: n => `From chapter ${n}`, owned1: 'Already yours', pieceBuy: days => `In place in ${days} days`,
+    buildTabs: { allat: 'Animals', kert: 'Fruit', uzem: 'Workshops', birtok: 'Estate', szolg: 'Services', disz: 'Decor' }, fromChapter: n => `From chapter ${n}`,
+    outDay: out => `About ${out} a day.`, guestDay: v => `About ${v} a day from guests.`, shopOpen: 'Open', shopSold: v => `Sold goods worth ${v} this morning.`, shopNone: 'It had nothing to sell this morning. Goods set aside for orders are not touched.', dungDay: (q, cap) => `${num(q)} units of manure a day. You can keep up to ${num(cap)} units.`,
+    chores: { bale: 'Baling straw', dung: 'Spreading manure', spray: 'Spraying' }, strawLeft: 'There is straw on the stubble. A baler can collect it.',
     recipe: (from, to) => `Per day: ${from} make ${to}.`, product: 'What should it make?', running: 'Running', idle: 'Stopped: too little to work with, or the granary is full.',
     level: n => `level ${n}`, upgrade: (n, cost) => `Upgrade to level ${n}, ${cost}`, upgradeHint: 'Choose which part to improve. Each one has five levels.',
     vines: 'Vine health', prune: cost => `Prune and tie up, ${cost}`, pruneHint: 'Without pruning you get half the crop. You have until the end of summer.', pruned: 'Pruned and growing well.', picking: 'The grapes are being picked.', unpruned: 'Not pruned this year, so it yields half.', vinesRest: 'The vines rest in winter.', must: n => `${num(n)} ${s(n, 'crate')} of grapes are fermenting in the cellar. Wine by spring.`, makeWine: 'Make wine from the grapes',
     forest: 'Density', logging: 'How much to cut?', forestModes: [['Let it rest', 'No logging, the forest grows denser.'], ['Thinning', '1.6 m³ of timber a day, which grows back.'], ['Heavy logging', '4.6 m³ of timber a day, but the forest shrinks.']],
+    fishMax: kg => `It holds up to ${num(kg)} kg of fish.`,
     fish: 'Fish stock', stockFish: cost => `Stock the pond, ${cost}`, catchFish: kg => `Harvest, ${num(kg)} kg`, fishHint: 'They eat 0.8 sacks of feed a day and grow fastest in summer. Harvest from 20 kg.', noFish: 'The pond is empty. It cannot be stocked in winter.',
     journal: 'Journal', chapter: (n, name) => `Chapter ${n}: ${name}`, sign: 'Grandpa', gotIt: 'Got it', reward: x => `Reward: ${x}`, storyDone: 'Story', freePlay: 'Every goal is done. Enjoy free play!',
     condition: 'Condition', readyIn: n => `Ready in ${num(n)} ${s(n, 'day')}`, repair: (days, cost) => `Repair: ${days} ${s(days, 'day')}, ${cost}`, repairFast: (days, cost) => `Rush: ${days} ${s(days, 'day')}, ${cost}`, service: cost => `Service, ${cost}`, wearHint: 'Worn machines break down more often. Driving on grass wears them out fastest, so build roads to your fields!',
     fixedCost: 'Fixed costs per day', fixedCostHint: 'Farm, land, machines, animals and interest. Fuel, feed and repairs come on top.',
     machines: 'Machines', machineStates: { all: 'Parked', haza: 'Heading home', uton: 'On its way to a field', munka: 'Working', var: 'Waiting: granary full', rossz: 'Broken down', javit: 'Being repaired', szerviz: 'Being serviced', kezi: 'Somebody is driving it', tankol: 'Refueling', fejleszt: 'Being upgraded' },
-    tapMachine: 'Tap a machine and the camera will follow it.', noRoom: 'No more room', owned: (n, max) => `${n} of ${max} owned`,
+    machineNo: (name, n) => `${name} ${n}`, machinePick: 'Tap a machine for details and upgrades.', allMachines: 'All machines', newMachines: 'Buy a machine', followIt: 'Follow with the camera', partsOf: 'Parts', noRoom: 'No more room', owned: (n, max) => `${n} of ${max} owned`,
 
     market: 'Market', granary: 'Granary', spark: (n, up) => `Price over the last ${n} days, now ${up ? 'rising' : 'falling'}`,
     dearer: p => `${p}% above average`, cheaper: p => `${p}% below average`, average: 'average price', glut: p => `, market glut: −${p}%`,
     sellHalf: total => `Half: ${total}`, sellAll: total => `All: ${total}`,
     nothing: 'You have nothing to sell yet. The first wheat field will be ripe soon.', otherPrices: 'Other prices',
+    fill: p => `${p}% full`, fillWords: ['Plenty of room.', 'Still some room.', 'Running out of room.', 'Almost full!', 'Full!'], storeList: 'What is inside?', storeEmpty: 'Still empty.', storeAll: 'All granaries and barns share their room, so every kind of goods fits in them together.',
     storage: (used, cap) => `${num(used)} of ${num(cap)} sacks. Sell a lot of one thing and its price stays low for days.`,
 
     orders: 'Orders', daysLeft: (who, n) => `${who}, ${n} ${s(n, 'day')} left`, inStock: (q, k) => `In stock: ${amount(q, k)}`,
@@ -309,6 +383,7 @@ const T = {
     difficulty: 'Difficulty', diff: { konnyu: ['Easy', 'More starting money, cheaper upkeep, mild storms.'], kozepes: ['Normal', 'Farm sensibly and your land will prosper.'], nehez: ['Hard', 'Little money, high costs, fierce storms. No savings means bankruptcy.'] }, begin: 'Let\'s go!',
     thisSeason: x => `This season: ${x}`, noMoves: 'No transactions yet.',
 
+    set: { jatekosok: ['Players', 'Who is here, invite, call'], ertes: ['Notifications', 'When your phone should tell you'], farm: ['Farm', 'Name, landscape, leaving'], hang: ['Sound and picture', 'Music, time of day, graphics'], nyelv: ['Language', 'Magyar / English'], ment: ['Saves', 'Save code, earlier days'], sugo: ['Help', 'Controls, news'] }, setBack: 'Settings', soundOn: 'Sounds',
     music: 'Music', dof: 'Miniature effect (depth of field)', cuts: 'Cinematic shots when idle',
     daytime: 'Time of day', daytimes: { auto: 'Changes by itself', nap: 'Always day', alkony: 'Always dusk', ej: 'Always night' },
     graphics: 'Graphics', levels: { auto: 'Automatic', magas: 'High', kozepes: 'Medium', alacsony: 'Low' },
@@ -354,19 +429,20 @@ const T = {
     harvestAll: n => `Harvest everything (${n})`, harvestAllDone: n => `Harvest started, fields: ${n}`,
     rideOut: (money, feed) => `About ${money} a day from rides for ${num(feed)} ${s(feed, 'sack')} of feed.`, fruitNow: 'Bearing fruit now.', fruitLater: 'No fruit in winter and spring.', fruitDay: (out, season) => `${season}: about ${out} a day.`,
     hands: 'Farmhands', handsText: 'They work on their own for a daily wage, as long as there is money. The farmhouse level sets how many you can have.', handsHave: (n, max) => `${n} of ${max} farmhands`, handHire: cost => `Hire, ${cost}`, handDay: wage => `${wage} a day`, handSwitch: 'Change job', handFire: 'Let go', handFireQ: name => `Let ${name} go?`, handFireText: cost => `Hiring somebody again later costs ${cost}.`, handsFull: 'Upgrade the farmhouse to hire more.', handsBroke: 'There is no money, so they are not working.',
-    jobs: { etet: ['Animal keeper', 'Feeds the animals every morning and collects the eggs.'], locsol: ['Waterer', 'Waters the driest fields with a can.'], arat: ['Reaper', 'Sends out the combine, or uses a scythe when it is busy.'] }, jobNow: { etet: 'Looking after the animals', locsol: 'Watering', arat: 'Reaping by hand', var: 'Nothing to do right now' },
+    jobs: { etet: ['Animal keeper', 'Feeds four yards every morning and collects the eggs.'], intezo: ['Steward', 'Harvests everything that is ripe and sows empty fields with the best crop.'], szerelo: ['Mechanic', 'Repairs broken machines and services worn ones at half price.'], kertesz: ['Gardener', 'Prunes the vines at half price, and orchards give 15% more.'], erdesz: ['Woodsman', 'The forest gives 20% more timber and grows denser faster.'], halasz: ['Pond keeper', 'Stocks the pond and harvests it when it is full.'], elado: ['Salesperson', 'Delivers finished orders and sells the surplus before the granary fills up.'], epito: ['Mason', 'One more building site at a time, and all of them are 15% faster.'] },
     fest: 'Holidays', festNames: { husvet: 'Easter egg hunt', aratobal: 'Harvest ball', karacsony: 'Christmas market' },
     festText: { husvet: need => `Painted eggs are hiding in the grass. Tap them: you need ${need} for the gift.`, aratobal: need => `Harvest ${need} tiles in all, with a machine, a farmhand or by hand.`, karacsony: need => `These sell for a quarter more right now. Sell ${need} worth of them for the gift.` },
     festLeft: n => `${n} more ${s(n, 'day')}.`, festPrize: (gift, money) => `Gift: ${gift} and ${money}`, festDone: 'The gift is yours!', festSoon: (season, day) => `${season}, day ${day}`, festOpen: name => `Open: ${name}`, eggFound: (n, need) => `Painted eggs: ${n} of ${need}`,
     gifts: 'Gifts', giftHave: n => `${n} ready to place`, giftNone: 'Not won yet', giftBack: 'Put it away',
     news: 'What is new', newsText: 'New in the game, plus a few things that are easy to miss.', newsGo: 'Show me',
-    newsList: { tasks: ['Daily and weekly tasks', 'Three new tasks every day and a big one every week, with a cash reward.'], signs: ['Signals', 'On a shared farm you can wave, dance, send a message and point at a place.'], home: ['Furnish the house', 'Walk up to the farmhouse and furnish it from the inside.'], race: ['Races', 'Sheaf hunt, tractor race and fishing, with records.'], trade: ['Trades and clothes', 'Pick a trade and unlock special clothes.'], pets: ['Riding and pets', 'Mount a horse while walking, or take a pet along.'], hands: ['Farmhands', 'They feed, water and harvest for you for a daily wage.'], animals: ['New animals and an orchard', 'Goats, pigs, horses, apricots, apples and jam. Find them under Build.'], fest: ['Holidays', 'Win a one-of-a-kind decoration at Easter, in summer and at Christmas.'], farms: ['Other farms', 'Weekly ranking, trade and visits between shared farms.'], notify: ['Notifications and saves', 'Your shared farm can message your phone, and you can go back to an earlier day.'], quarry: ['Short of stone?', 'Build a quarry: it only takes timber and money and gives stone every day.'], parts: ['Machine parts', 'Engine, wheels, plow, tank, chassis and cab can each be upgraded.'], land: ['Southern land', 'You can buy six plots south of the farm.'], move: ['Moving things', 'Buildings, fields and trees can be moved later.'] },
+    newsList: { tasks: ['Daily and weekly tasks', 'Four new tasks every day and three big ones every week, with a cash reward.'], signs: ['Signals', 'On a shared farm you can wave, dance, send a message and point at a place.'], home: ['Furnish the house', 'Walk up to the farmhouse and furnish it from the inside.'], race: ['Races', 'Sheaf hunt, tractor race and fishing, with records.'], trade: ['Trades and clothes', 'Pick a trade and unlock special clothes.'], pets: ['Riding and pets', 'Mount a horse while walking, or take a pet along.'], estate: ['Vineyard, forest, fish pond', 'They now stand on your own land. Move them, and build as many as you like.'], orchards: ['Ten orchards', 'Every fruit has its own orchard, from cherries to walnuts.'], shops: ['New workshops', 'Pastry shop, weaving shop, oil mill, sawmill and many more.'], animals: ['New animals', 'Ducks, geese, angora rabbits, alpacas and buffaloes.'], machines: ['New machines', 'The baler, the manure spreader and the sprayer work by themselves.'], hands: ['New farmhands', 'A steward, a mechanic, a salesperson and others take over the daily work.'], call: ['Call your friends', 'Under Settings, Players you can call the others to play with one tap.'], fest: ['Holidays', 'Win a one-of-a-kind decoration at Easter, in summer and at Christmas.'], farms: ['Other farms', 'Weekly ranking, trade and visits between shared farms.'], notify: ['Notifications and saves', 'Your shared farm can message your phone, and you can go back to an earlier day.'], quarry: ['Short of stone?', 'Build a quarry: it only takes timber and money and gives stone every day.'], parts: ['Machine parts', 'Engine, wheels, plow, tank, chassis and cab can each be upgraded.'], land: ['Southern land', 'You can buy six plots south of the farm.'], move: ['Moving things', 'Buildings, fields and trees can be moved later.'] },
   },
 };
-const name = k => (T.buildings[k] || T.fixed[k] || T.pieces[k] || T.machines[k]).name;
+const name = k => (T.buildings[k] || T.fixed[k] || T.machines[k]).name;
 // phone notifications, written by the server
 T.push = {
-  be: names => `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} joined the farm.`,
+  be: (names, farm) => `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} came to ${farm ? `the farm ${farm}` : 'your shared farm'}.`,
+  hiv: (name, farm) => `${name} is calling you to play! Come to ${farm || T.ui.title}.`,
   farm: events => { const g = k => [...new Set(events.filter(e => e[0] === k).map(e => e[1]))], l = [], add = (k, head, f = name) => { if (g(k).length) l.push(`${head}: ${g(k).map(x => low(f(x))).join(', ')}`); }; add('erett', 'Ripe', k => goods[k].name); add('kesz', 'Finished'); add('szint', 'Upgraded'); add('rossz', 'Broken down'); for (const [, k, q] of events.filter(e => e[0] === 'elkelt')) l.push(`Sold at the market: ${qty(q, k)}`); return l.join('\n'); },
 };
 export default T;

@@ -58,6 +58,11 @@ export class Sound {
       case 'kecske': { const v = this.tone(470, 0, 0.5, 0.06, 'sawtooth', 390); if (v) { const l = this.c.createOscillator(), g = this.c.createGain(); l.frequency.value = 17; g.gain.value = 0.035; l.connect(g).connect(v.gain); l.start(); l.stop(this.c.currentTime + 0.5); } break; }
       case 'diszno': for (const t of [0, 0.22, 0.4]) { this.tone(120, t, 0.13, 0.12, 'sawtooth', 85); this.hiss(t, 0.1, 0.07, 500); } break;
       case 'lo': [[900, 0.16, 1250], [1250, 0.3, 900], [900, 0.45, 520]].reduce((t, [f, d, to]) => (this.tone(f, t, d, 0.04, 'sawtooth', to), t + d), 0); break;
+      case 'kacsa': for (let i = 0; i < 3; i++) { this.tone(400 - i * 25, i * 0.17, 0.12, 0.06, 'sawtooth', 300); this.hiss(i * 0.17, 0.08, 0.05, 1200); } break;
+      case 'liba': for (let i = 0; i < 2; i++) this.tone(330, i * 0.26, 0.2, 0.08, 'sawtooth', 520); break;
+      case 'nyul': for (let i = 0; i < 3; i++) this.hiss(i * 0.09, 0.05, 0.08, 1500); this.tone(900, 0.28, 0.07, 0.02, 'sine', 1200); break;
+      case 'alpaka': this.tone(300, 0, 0.75, 0.05, 'triangle', 235); this.tone(604, 0.05, 0.6, 0.014, 'sine', 470); break;
+      case 'bivaly': this.tone(112, 0, 1.3, 0.17, 'sawtooth', 74); this.hiss(1.2, 0.3, 0.09, 420); break;
       case 'puli': this.tone(430, 0, 0.09, 0.16, 'square', 210); this.tone(430, 0.2, 0.1, 0.14, 'square', 200); break;
     }
   }

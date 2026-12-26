@@ -1,9 +1,8 @@
 // A makett maga: domborzat, metszett földrétegek, víz, fű, fák, táblák, felhők, csapadék, fények.
 import * as THREE from 'three';
 import { L } from './i18n.js';
-import { edge, owned, N, ROWS, SOUTH, PLOTS, plotOf, HALF, inMap, toTile, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, LAND, map, streamInfo } from './map.js';
+import { edge, N, ROWS, SOUTH, PLOTS, plotOf, HALF, inMap, toTile, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, LAND, map, streamInfo } from './map.js';
 import { NATURE } from './data.js';
-import { Plots } from './plots.js';
 import { T_RAW, T_SOWN, T_CUT } from './sim.js';
 import { Kit, U, mesh, patch, std, matProp, matTree, matCrop, matGrass, matGlow, depthTree, depthCrop, reseed, rnd } from './kit.js';
 import { building, treeGeo, farTree, rockGeo, cropGeo, CROP_GRID } from './models.js';
@@ -45,7 +44,7 @@ export class World {
     this.grass(); this.trees(); this.signs(); this.winter(); this.sky(); this.fieldsInit();
     this.buildings = new Map();
     for (const b of sim.buildings) this.addBuilding(b, true);
-    this.plots = new Plots(this); this.applySeason(1);
+    this.applySeason(1);
     sim.on('buildingNew', ({ b, quiet }) => this.addBuilding(b, quiet)).on('buildingGone', b => this.dropBuilding(b)).on('buildingDone', b => this.finish(b)).on('site', b => this.fence(b)).on('buildingUp', b => this.rebuild(b, 0.35)).on('moved', o => this.moved(o))
       .on('land', p => { this.paintLand(); this.signs(); }).on('day', () => { if (sim.buildings.some(b => b.type === 'fa' && b.left)) this.dirtyTrees = true; }).on('chop', b => { this.shaken = this.treeIx.get(b); if (this.shaken) this.shaken.t = 0.5; });
     const road = () => this.dirtyRoad = this.dirtyGrass = true; sim.on('road', road).on('roadNew', road); if (sim.roads.size || sim.roadJobs.length) road();
@@ -320,7 +319,7 @@ export class World {
   // --- épületek -----------------------------------------------------------
   addBuilding(b, quiet) {
     if (NATURE[b.type]) { if (this.buildings) this.dirtyTrees = true; return; }
-    const g = building(b.type, b.lvl, b.w, b.d), x = b.i - HALF + b.w / 2, z = b.j - HALF + b.d / 2;
+    const g = building(b.type, b.lvl, b.w, b.d, this.waterMat), x = b.i - HALF + b.w / 2, z = b.j - HALF + b.d / 2;
     let y = 0; if (b.type === 'malom') { y = 9; for (const [a, c] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) y = Math.min(y, height(x + a, z + c)); y += 0.06; }
     g.position.set(x, y, z); this.scene.add(g); this.buildings.set(b, g); this.dirtyGrass = true;
     if (b.left) this.scaffold(b, g); else if (!quiet) { g.userData.pop = 0; g.scale.setScalar(0.01); } if (b.up) this.fence(b);
@@ -393,7 +392,7 @@ export class World {
       }
     }
     if (kind) {
-      const g = f.growth, size = 0.07 + 0.93 * smooth(0, 0.85, g), hp = f.stage === 'tarlo' ? 1 : clamp(f.health / 100 * (f.moist < 12 ? 0.8 : 1), 0.15, 1), stub = kind === 'buza' || kind === 'kukorica' ? 0.17 : 0, a = v.st.array;
+      const g = f.growth, size = 0.07 + 0.93 * smooth(0, 0.85, g), hp = f.stage === 'tarlo' ? 1 : clamp(f.health / 100 * (f.moist < 12 ? 0.8 : 1), 0.15, 1), stub = ['buza', 'kukorica', 'zab'].includes(kind) ? f.straw ? 0.27 : 0.17 : 0, a = v.st.array;
       for (let t = 0, q = 0; t < f.tiles.length; t++) {
         const s = f.tiles[t], sz = s === T_SOWN ? size : s === T_CUT ? stub : 0, rp = s === T_CUT ? 1 : g;
         for (let n = 0; n < v.n; n++) { a[q++] = sz; a[q++] = rp; a[q++] = hp; }
@@ -492,8 +491,8 @@ export class World {
     }
     this.rain.visible = this.rainAmt > 0.02; this.rain.material.uniforms.uA.value = this.rainAmt; this.snow.visible = this.snowAmt > 0.02; this.snow.material.uniforms.uA.value = this.snowAmt; this.snow.material.uniforms.uPx.value = innerHeight / Math.tan(cam.fov * Math.PI / 360);
 
-    this.plots.update(dt, simDt, fx);
-    for (const g of this.buildings.values()) {
+    for (const [b, g] of this.buildings) {
+      if (!b.left) g.userData.live?.(b, this.sim, dt, simDt > 0, fx);
       const q = g.userData.site; if (q) { const p = 1 - q.b.left / this.sim.siteDays(q.b); q.plane.constant = q.base + 0.06 + (q.h - q.base) * clamp(p * 1.03, 0, 1); if (simDt > 0 && Math.random() < dt * 3) fx.spawn('por', q.b.i - HALF + Math.random() * q.b.w, q.plane.constant, q.b.j - HALF + Math.random() * q.b.d, 0, 0.1, 0, 0.8); }
       g.userData.anim?.(U.uTime.value, dt, U.uWind.value, this.sim.season);
       if (g.userData.pop !== undefined) { const p = g.userData.pop = g.userData.pop + dt * 2.2; const e = p >= 1 ? 1 : 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2; g.scale.set(1, Math.max(0.01, e), 1).multiplyScalar(Math.min(1, 0.6 + p * 0.4)); if (p >= 1) { g.scale.setScalar(1); delete g.userData.pop; } }

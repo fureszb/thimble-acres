@@ -7,7 +7,7 @@ if (W.dump) ({ sim, fleet } = revive(W.dump)); else { sim = new Sim(null, W.opt)
 for (const m of sim.machines) if (m.by) fleet.leave(m.by);      // betöltéskor még senki sem ül gépen
 // amiről érdemes hírt adni annak, aki nincs itt
 let ev = []; const told = (...e) => { if (ev.length < 12) ev.push(e); };
-const hook = () => sim.on('ripe', f => told('erett', f.crop)).on('buildingDone', b => { if (b.type !== 'fa') told('kesz', b.type); }).on('buildingUp', b => told('szint', b.type, b.lvl)).on('pieceDone', id => told('kesz', id)).on('broken', m => told('rossz', m.type)); hook();
+const hook = () => sim.on('ripe', f => told('erett', f.crop)).on('buildingDone', b => { if (b.type !== 'fa') told('kesz', b.type); }).on('buildingUp', b => told('szint', b.type, b.lvl)).on('broken', m => told('rossz', m.type)); hook();
 const state = () => ({ n, speed, dump: dump(sim) });
 
 port.on('message', m => {

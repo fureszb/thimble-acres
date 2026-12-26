@@ -6,7 +6,7 @@ import { Fleet } from '../js/fleet.js';
 import { run, SERVER } from '../js/commands.js';
 import { dump, revive, step, digest } from '../js/sync.js';
 import { clean, pack, unpack } from '../js/share.js';
-import { FURN, PETS, RACES, RACE, TRADES, PERK, TRADE_AT, roomSize, tradeLevel } from '../js/team.js';
+import { DAY, WEEK, FURN, PETS, RACES, RACE, TRADES, PERK, TRADE_AT, roomSize, tradeLevel } from '../js/team.js';
 import { PARTS, LOCK, unpack as look, pack as wear, basic, wearable, random, isOpen } from '../js/looks.js';
 import { N, tileX } from '../js/map.js';
 
@@ -14,21 +14,21 @@ const fresh = (o = {}) => { const s = new Sim(null, { map: 4711, diff: 'konnyu',
 
 // feladatok: naponta három, hetente egy; csak a szerver indíthat új napot
 {
-  const s = fresh(); assert.ok(SERVER.has('ujnap')); assert.equal(cmd(s, 1, 'ujnap', 20000), null, 'játékos nem kérhet új napot'); assert.ok(cmd(s, 0, 'ujnap', 20000)); const T = s.team; assert.equal(T.day.length, 3); assert.ok(T.week); assert.equal(new Set(T.day.map(t => t.k)).size, 3);
-  const first = JSON.stringify(T.day), week = T.week; assert.equal(cmd(s, 0, 'ujnap', 20000), null); assert.equal(JSON.stringify(T.day), first); for (const v of [0, -1, 1.5, NaN, '20001', null]) assert.equal(cmd(s, 0, 'ujnap', v), null);
+  const s = fresh(); assert.ok(SERVER.has('ujnap')); assert.equal(cmd(s, 1, 'ujnap', 20000), null, 'játékos nem kérhet új napot'); assert.ok(cmd(s, 0, 'ujnap', 20000)); const T = s.team; assert.equal(T.day.length, DAY); assert.equal(T.weeks.length, WEEK); assert.equal(new Set(T.day.map(t => t.k)).size, DAY); assert.equal(new Set(T.weeks.map(t => t.k)).size, WEEK);
+  const first = JSON.stringify(T.day), week = T.weeks; assert.equal(cmd(s, 0, 'ujnap', 20000), null); assert.equal(JSON.stringify(T.day), first); for (const v of [0, -1, 1.5, NaN, '20001', null]) assert.equal(cmd(s, 0, 'ujnap', v), null);
   T.day = [{ k: 'locsol', n: 3, q: 0, by: {}, pay: 4000, done: false }, { k: 'elad', n: 5000, q: 0, by: {}, pay: 1000, done: false }]; const f = s.fields[0], money = s.money;
   cmd(s, 1, 'locsol', f.id); cmd(s, 2, 'locsol', f.id); assert.deepEqual(T.day[0].by, { 1: 1, 2: 1 }); assert.ok(!T.day[0].done); cmd(s, 2, 'locsol', f.id); assert.ok(T.day[0].done); assert.equal(s.money, money + 4000); assert.equal(T.p[1].t, 1); assert.equal(T.p[2].t, 1);
   cmd(s, 2, 'locsol', f.id); assert.equal(s.money, money + 4000, 'kétszer fizetett'); assert.equal(T.day[0].q, 3);
   s.stock.buza = 200; cmd(s, 3, 'elad', 'buza', 200); assert.ok(T.day[1].done); assert.equal(T.day[1].by[3], 5000, 'a túlteljesítés nem számít bele');
-  cmd(s, 0, 'ujnap', 20001); assert.ok(T.day.every(t => t.q === 0)); let changed = 0; for (let d = 20002; d < 20009; d++) { cmd(s, 0, 'ujnap', d); if (T.week !== week) changed++; } assert.ok(changed > 0 && changed <= 7);
+  cmd(s, 0, 'ujnap', 20001); assert.ok(T.day.every(t => t.q === 0)); let changed = 0; for (let d = 20002; d < 20009; d++) { cmd(s, 0, 'ujnap', d); if (T.weeks !== week) changed++; } assert.ok(changed > 0 && changed <= 7);
   // aki elküldte a gépet, azé az aratás érdeme, akkor is, ha a gép később ér oda
   const q = fresh(); cmd(q, 0, 'ujnap', 20000); q.team.day = [{ k: 'arat', n: 500, q: 0, by: {}, pay: 1000, done: false }]; const g = q.fields.find(o => o.crop); g.growth = 1; g.stage = 'erett'; assert.ok(cmd(q, 4, 'arat', g.id)); for (let n = 0; n < 6000 && g.job; n++) step(q, q.fleet, 4, n); assert.equal(q.team.day[0].by[4], g.w * g.d); assert.equal(q.who, undefined);
   const daily = fresh({ daily: '2026-01-05' }); assert.equal(cmd(daily, 0, 'ujnap', 20000), null, 'a napi kihívásban nincs feladat');
-  for (let i = 1; i < 60; i++) { const r = fresh({ map: i * 77 }); cmd(r, 0, 'ujnap', 20000 + i); for (const t of [...r.team.day, r.team.week]) assert.ok(t.n > 0 && Number.isInteger(t.n) && t.pay > 0, JSON.stringify(t)); }
+  for (let i = 1; i < 60; i++) { const r = fresh({ map: i * 77 }); cmd(r, 0, 'ujnap', 20000 + i); for (const t of [...r.team.day, ...r.team.weeks]) assert.ok(t.n > 0 && Number.isInteger(t.n) && t.pay > 0, JSON.stringify(t)); }
 }
 // mesterségek
 {
-  const s = fresh(); assert.equal(cmd(s, 1, 'mesterseg', 'keresk'), null, 'nap nélkül nincs választás'); cmd(s, 0, 'ujnap', 20000); assert.equal(cmd(s, 1, 'mesterseg', 'toString'), null); assert.ok(cmd(s, 1, 'mesterseg', 'keresk')); assert.equal(cmd(s, 1, 'mesterseg', 'allat'), null, 'naponta egy váltás'); cmd(s, 0, 'ujnap', 20001); assert.ok(cmd(s, 1, 'mesterseg', 'allat')); cmd(s, 0, 'ujnap', 20002); assert.ok(cmd(s, 1, 'mesterseg', 'keresk'));
+  const s = fresh(); assert.equal(cmd(s, 1, 'mesterseg', 'keresk'), null, 'nap nélkül nincs választás'); cmd(s, 0, 'ujnap', 20000); assert.equal(cmd(s, 1, 'mesterseg', 'toString'), null); assert.ok(cmd(s, 1, 'mesterseg', 'keresk')); assert.equal(cmd(s, 1, 'mesterseg', 'keresk'), null, 'ugyanaz'); s.person(1).xp.keresk = 40; for (const k in TRADES) if (k !== 'keresk') assert.ok(cmd(s, 1, 'mesterseg', k), 'bármikor váltható'); assert.equal(s.person(1).xp.keresk, 40, 'a korábbi tudás megmarad'); assert.ok(cmd(s, 1, 'mesterseg', 'keresk'));
   s.team.p[1].xp.keresk = TRADE_AT[2]; s.me = 1; const mine = s.quote('buza', 50).total; s.me = 2; const other = s.quote('buza', 50).total; assert.ok(Math.abs(mine / other - (1 + 3 * PERK.sell)) < 0.01); s.stock.buza = 100; s.me = 1; assert.equal(cmd(s, 2, 'elad', 'buza', 50), other, 'a parancs gazdája számít, nem a gépé');
   const xp = s.team.p[1].xp.keresk; cmd(s, 1, 'elad', 'buza', 50); assert.ok(s.team.p[1].xp.keresk > xp); const m = s.machines[0]; m.broken = 10000; s.person(3).tr = 'gepesz'; s.team.p[3].xp.gepesz = 1e4; s.me = 3; assert.equal(tradeLevel(1e4), 5); assert.equal(s.repairCost(m), Math.round(10000 * (1 - 5 * PERK.fix) / 100) * 100); s.me = 9; assert.equal(s.repairCost(m), 10000);
   for (const k in TRADES) assert.ok(Object.values(TRADES[k]).every(v => v > 0));
@@ -64,7 +64,7 @@ const fresh = (o = {}) => { const s = new Sim(null, { map: 4711, diff: 'konnyu',
 }
 // régi farm és régi mentés: minden megmarad, és ott is működik
 for (const f of ['regi-kozos.json', 'regi-mentes.json']) {
-  const d = JSON.parse(readFileSync(new URL(f, import.meta.url))), D = d.dump || d, s = D.raw ? revive(D).sim : new Sim(D); if (!D.raw) new Fleet(s); const money = s.money, n = s.fields.length; assert.ok(s.team); assert.equal(s.money, money); assert.equal(s.fields.length, n); assert.ok(cmd(s, 0, 'ujnap', 20000), f); assert.equal(s.team.day.length, 3);
+  const d = JSON.parse(readFileSync(new URL(f, import.meta.url))), D = d.dump || d, s = D.raw ? revive(D).sim : new Sim(D); if (!D.raw) new Fleet(s); const money = s.money, n = s.fields.length; assert.ok(s.team); assert.equal(s.money, money); assert.equal(s.fields.length, n); assert.ok(cmd(s, 0, 'ujnap', 20000), f); assert.equal(s.team.day.length, DAY);
 }
 { const d = dump(fresh()); delete d.raw.team; assert.equal(revive(d).sim.team.day.length, 0); }
 

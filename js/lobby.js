@@ -3,7 +3,7 @@ import { L, ft } from './i18n.js';
 import { Net } from './net.js';
 import { RULES } from './rules.js';
 import { HOST } from './commands.js';
-import { CROPS, GOODS, BUILDINGS, FIXED, MACHINES, PIECES, WEEKLY, SEASON_DAYS } from './data.js';
+import { CROPS, GOODS, BUILDINGS, FIXED, MACHINES, WEEKLY, SEASON_DAYS } from './data.js';
 import { cleanName, isDay } from './share.js';
 import { blocked, allow, subscribe, current } from './notify.js';
 import { ico } from './ui.js';
@@ -21,7 +21,7 @@ const names = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { na
 export class Lobby {
   constructor(g) {
     this.g = g; this.mode = null; $('egy').onclick = () => { this.mode = 'egy'; g.title(); $(g.hasSave ? 'folytat' : 'ujjatek').focus(); }; $('vissza').onclick = () => { this.mode = null; g.nap = null; g.title(); $('egy').focus(); };
-    $('tobb').onclick = () => this.open(); $('tarsak').onclick = () => g.ui.open(g.ui.panel?.k === 'tarsak' ? null : 'tarsak');
+    $('tobb').onclick = () => this.open();
     document.addEventListener('visibilitychange', () => { const n = g.net; if (!n) return; n.away(document.hidden); if (!document.hidden && !n.live && !n.over) { n.tries = 0; n.connect(); } });
   }
   title() { const one = !!(this.g.visit || this.g.nap || this.mode === 'egy'); $('modok').hidden = one; $('egysor').hidden = !one; $('vissza').hidden = !one || this.g.visit; }
@@ -70,25 +70,27 @@ export class Lobby {
   }
   remember() { const n = this.g.net, o = load(); if (!n?.code) return; o.farms[n.code] = { ticket: n.ticket, name: n.sim.name, host: n.host, last: Date.now() }; for (const [c] of Object.entries(o.farms).sort((a, b) => (b[1].last || 0) - (a[1].last || 0)).slice(20)) delete o.farms[c]; keep(o); }
   link() { return `${location.origin}${location.pathname}#f=${this.g.net.code}`; }
-  bar() { const n = this.g.net, b = $('tarsak'); b.hidden = !n; if (!n) return; const K = L.ui.kozos, on = n.people.filter(p => p.on).length; b.classList.toggle('szakadt', !n.live); b.textContent = n.live ? K.online(on) : K.waiting; if (this.g.ui.panel?.k === 'tarsak') this.g.ui.refresh(); }
+  bar() { const u = this.g.ui; if (!u) return; u.menuBadge(); if (['menu', 'naplo'].includes(u.panel?.k)) u.refresh(); }
   // visszatérés vendégségből: ha ez az eszköz már tagja a farmnak, kérdés nélkül belép
   resume(code) { const jegy = kept(code), nev = load().nick; if (jegy && nev) this.connect({ nev, kod: code, jegy }); else this.open(code); }
   // mit csinált valaki: a napló egy sora
-  said([k, x, v]) { const K = L.ui.kozos, T = { vet: CROPS, arat: CROPS, elad: GOODS, epit: BUILDINGS, gepvesz: MACHINES, fejleszt: MACHINES, vezet: MACHINES, darabvesz: PIECES, vesz: GOODS, szint: HOUSES, siet: HOUSES, allatvesz: HOUSES, allatelad: HOUSES, felfogad: JOBS(), munka: JOBS(), butor: names(L.ui.team.furn), kedvenc: names(L.ui.team.pets), mesterseg: names(L.ui.team.trades), verseny: names(L.ui.team.races) }[k], f = K.did[k]; const name = k === 'segit' ? L.folk[x]?.name : T && Object.hasOwn(T, x) ? T[x].name : ''; return typeof f === 'function' ? f(name || '', k === 'elad' ? ft(v) : k.startsWith('piac') && Object.hasOwn(GOODS, x) ? L.qty(v, x) : v) : f || ''; }
+  said([k, x, v]) { const K = L.ui.kozos, T = { vet: CROPS, arat: CROPS, elad: GOODS, epit: BUILDINGS, gepvesz: MACHINES, fejleszt: MACHINES, vezet: MACHINES, darabvesz: BUILDINGS, vesz: GOODS, szint: HOUSES, siet: HOUSES, allatvesz: HOUSES, allatelad: HOUSES, felfogad: JOBS(), munka: JOBS(), butor: names(L.ui.team.furn), kedvenc: names(L.ui.team.pets), mesterseg: names(L.ui.team.trades), verseny: names(L.ui.team.races) }[k], f = K.did[k]; const name = k === 'segit' ? L.folk[x]?.name : T && Object.hasOwn(T, x) ? T[x].name : ''; return typeof f === 'function' ? f(name || '', k === 'elad' ? ft(v) : k.startsWith('piac') && Object.hasOwn(GOODS, x) ? L.qty(v, x) : v) : f || ''; }
   allowed(name) { const n = this.g.net, K = L.ui.kozos; if (!n.live) this.g.ui.toast({ text: K.waiting, kind: 'baj' }); else if (HOST.has(name) && !n.host) this.g.ui.toast({ text: K.hostOnly, kind: 'baj' }); else return true; return false; }
-  panel() {
-    const n = this.g.net, K = L.ui.kozos; if (!n) return null;
-    return { t: K.title, h: `<div class="farmkod"><small>${K.code}</small><b>${n.code}</b></div><button class="gomb" id="khiv" data-a="khiv">${K.invite}</button><p class="halk">${K.inviteText}</p><h3>${K.people}</h3><div class="tagok">${n.people.map(p => `<div class="${p.on ? 'itt' : ''}"><b>${esc(p.name)}</b><small>${[p.id === n.me && K.you, p.host && K.host, !p.on && K.offline].filter(Boolean).join(', ')}</small></div>`).join('')}</div>
-      <button class="gomb" id="figura2" data-a="figura">${ico('seta')}${K.fig}</button>
-      <button class="gomb m" id="tobbifarm" data-a="lap" data-v="farmok">${K.falu}</button>
-      <h3>${K.log}</h3>${n.log.length ? `<div class="naplo">${[...n.log].reverse().slice(0, 20).map(([who, , ...q]) => `<p>${who ? `<b>${esc(who)}</b> ` : ''}${esc(this.said(q))}</p>`).join('')}</div>` : `<p class="halk">${K.logEmpty}</p>`}<h3>${K.elsewhere}</h3><p class="halk">${n.safe ? K.safeText : K.unsafeText}</p><button class="gomb m" id="jelszogomb" data-a="jelszo">${n.safe ? K.passwordChange : K.passwordNew}</button>${this.notices()}${n.host ? `<h3>${K.mentTitle}</h3><p class="halk">${K.mentText}</p><button class="gomb m" id="mentesek" data-a="mentesek">${K.mentShow}</button>` : ''}<p class="halk">${K.rules}</p><button class="gomb m" id="kilep" data-a="kilep">${K.leave}</button>` };
+  // Beállítások, Játékosok: ki van itt, meghívás, hívás, a saját figura és jelszó
+  players() {
+    const n = this.g.net, K = L.ui.kozos, off = n.people.some(p => !p.on && p.id !== n.me);
+    return `<div class="tagok">${n.people.map(p => `<div class="${p.on ? 'itt' : ''}"><b>${esc(p.name)}</b><small>${[p.id === n.me && K.you, p.host && K.host, !p.on && K.offline].filter(Boolean).join(', ')}</small>${p.on || p.id === n.me ? '' : `<button class="gomb m" id="hiv-${p.id}" data-a="hiv" data-v="${p.id}">${ico('csengo')}${K.hiv}</button>`}</div>`).join('')}</div>${off ? `<p class="halk">${K.hivInfo}</p>` : ''}
+      <h3>${K.invite}</h3><div class="farmkod"><small>${K.code}</small><b>${n.code}</b></div><button class="gomb" id="khiv" data-a="khiv">${K.invite}</button><p class="halk">${K.inviteText}</p>
+      <h3>${K.you[0].toUpperCase() + K.you.slice(1)}</h3><button class="gomb m" id="figura2" data-a="figura">${ico('seta')}${K.fig}</button><p class="halk">${n.safe ? K.safeText : K.unsafeText}</p><button class="gomb m" id="jelszogomb" data-a="jelszo">${n.safe ? K.passwordChange : K.passwordNew}</button>`;
   }
+  events() { const n = this.g.net, K = L.ui.kozos; return n.log.length ? `<div class="naplo">${[...n.log].reverse().slice(0, 40).map(([who, , ...q]) => `<p>${who ? `<b>${esc(who)}</b> ` : ''}${esc(this.said(q))}</p>`).join('')}</div>` : `<p class="halk">${K.logEmpty}</p>`; }
 
   // válasz egy nem parancs jellegű kérésre
   got(m) {
     const g = this.g, n = g.net, K = L.ui.kozos, say = (text, kind) => g.ui.toast({ text, kind }), d = $('ablak'); if (!n) return; if (m.t === 'jel') return g.together.got(m);
     if (m.t === 'falu') { const { hiba, t, ...v } = m; if (v.rang) this.falu = { ...v, at: Date.now() }; if (hiba) say(K.faluErr[hiba] || K.faluErr.szerver, 'baj'); else if (this.sent) this.form = null; this.sent = false; }
     else if (m.t === 'ert') { if (m.kulcs) { this.key?.(m.kulcs); this.key = null; } else if (m.hiba) say(K.ertFail, 'baj'); else { if (m.be && !n.ert) say(K.ertDone, 'jo'); n.ert = m.be; } }
+    else if (m.t === 'hiv') { const who = n.nameOf(m.id) || L.ui.team.gone; say(m.hiba ? K.ertFail : (m.r === 'ok' ? K.hivOk : m.r === 'nincs' ? K.hivNincs : K.hivVar)(who), m.r === 'ok' ? 'jo' : 'hir'); }
     else if (m.t === 'mentesek') { if (m.l) this.saves?.(m.l); else say(K.mentFail, 'baj'); }
     else if (m.t === 'vissza') { d.onclose = null; if (d.open) d.close(); say(K.mentDone(m.ki), 'jo'); }
     g.ui.refresh();
@@ -96,7 +98,7 @@ export class Lobby {
   // --- értesítések ---
   notices() {
     const n = this.g.net, K = L.ui.kozos, on = n.ert, why = on ? null : blocked(), sw = (k, t) => `<button class="kapcs" id="ert-${k}" role="switch" aria-checked="${!!on[k]}" data-a="ertk" data-v="${k}">${t}</button>`;
-    return `<h3>${K.ertTitle}</h3><p class="halk">${K.ertText}</p>${why ? `<p>${K[why]}</p>` : on ? `${sw('be', K.ertBe)}${sw('farm', K.ertFarm)}<button class="gomb m" id="ertki" data-a="ertki">${K.ertOff}</button>` : `<button class="gomb" id="ertbe" data-a="ertbe">${K.ertOn}</button>`}`;
+    return `<p class="halk">${K.ertText}</p>${why ? `<p>${K[why]}</p>` : on ? `${sw('be', K.ertBe)}${sw('farm', K.ertFarm)}<button class="gomb m" id="ertki" data-a="ertki">${K.ertOff}</button>` : `<button class="gomb" id="ertbe" data-a="ertbe">${K.ertOn}</button>`}`;
   }
   async notify(k) {                        // k: mit kérek; null: semmit
     const n = this.g.net, K = L.ui.kozos; if (!k) return n.extra({ t: 'ert', s: null });
@@ -128,7 +130,7 @@ export class Lobby {
   do(a, v) {
     const n = this.g.net, x = (op, o) => n.extra({ t: 'falu', op, ...o }), blur = () => document.activeElement?.blur?.(), int = () => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
     ({
-      ertbe: () => this.notify({ be: true, farm: true }), ertki: () => this.notify(null), ertk: () => this.notify({ ...n.ert, [v]: !n.ert[v] }), mentesek: () => this.backups(), nyilvanos: () => x('nyilvanos', { v: !this.falu.nyilvanos }), latogat: () => this.g.visitFarm(v),
+      hiv: () => n.extra({ t: 'hiv', id: +v }), ertbe: () => this.notify({ be: true, farm: true }), ertki: () => this.notify(null), ertk: () => this.notify({ ...n.ert, [v]: !n.ert[v] }), mentesek: () => this.backups(), nyilvanos: () => x('nyilvanos', { v: !this.falu.nyilvanos }), latogat: () => this.g.visitFarm(v),
       piacaru: () => { blur(); this.form = { k: v }; }, piacmenny: () => { blur(); this.form = { k: this.form.k, q: int() }; }, piacar: () => { blur(); this.form.ar = int(); }, piacad: () => { const { f } = this.offer(); this.sent = true; x('felad', { k: f.k, q: f.q, ar: f.ar }); }, piacvesz: () => x('vesz', { id: v }), piacvissza: () => x('vissza', { id: v }),
     })[a]();
   }

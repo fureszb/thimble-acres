@@ -8,13 +8,13 @@ import { ico } from './ui.js';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const SIGN = { integet: '👋', tanc: '💃', sziv: '❤️', aratok: '🌾', fa: '🪵', ko: '🪨', gyere: '🙋', segits: '🆘', koszi: '🙏', szunet: '⏳' };
-const TAB = { feladat: 'lista', mester: 'csavar', verseny: 'kupa', kedvenc: 'mancs' }, RACE_ICO = { keve: 'sarlo', traktor: 'gep', horgasz: 'hal' }, M = new THREE.Matrix4();
+const TAB = { celok: 'cel', feladat: 'lista', szomszed: 'beszed', mester: 'csavar', verseny: 'kupa', kedvenc: 'mancs', esemeny: 'zaszlo' }, RACE_ICO = { keve: 'sarlo', traktor: 'gep', horgasz: 'hal' }, M = new THREE.Matrix4();
 const sheafGeo = () => { const k = new Kit(); for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.03 + (i % 3) * 0.022; k.rod([Math.cos(a) * r * 1.5, 0, Math.sin(a) * r * 1.5], [Math.cos(a) * r * 2, 0.34, Math.sin(a) * r * 2], 0.018, i % 2 ? '#e3b13f' : '#cf9a2b', { seg: 5 }); k.ball(0.028, '#f0c65a', Math.cos(a) * r * 2.1, 0.37, Math.sin(a) * r * 2.1, { s: [1, 1.9, 1], seg: 6, seg2: 5 }); } k.cyl(0.075, 0.075, 0.03, '#d3382b', 0, 0.15, 0, { seg: 12 }); return k.geo(); };
 const gate = () => { const k = new Kit(); for (const s of [-1, 1]) { k.cyl(0.05, 0.06, 1.5, '#f6f1e6', s * 0.95, 0, 0, { seg: 10 }); for (let i = 0; i < 3; i++) k.cyl(0.062, 0.062, 0.16, '#d3382b', s * 0.95, 0.2 + i * 0.45, 0, { seg: 10 }); } for (let i = 0; i < 10; i++) k.box(0.2, 0.26, 0.03, i % 2 ? '#22347a' : '#fbf6ea', -0.9 + i * 0.2, 1.24, 0, { vary: 0 }); return mesh(k.build()); };
 const arrow = () => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.62, 5), new THREE.MeshBasicMaterial({ color: '#ffb31a' })); m.rotation.x = Math.PI; return m; };
 
 export class Together {
-  constructor(g) { this.g = g; this.tab = 'feladat'; this.bub = new Map(); this.pings = []; this.sent = 0; $('feladat').onclick = () => g.ui.open(g.ui.panel?.k === 'egyutt' ? null : 'egyutt'); $('jelzes').onclick = () => g.ui.open(g.ui.panel?.k === 'jelzes' ? null : 'jelzes'); $('verseny').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { g.sound.play('click'); this.do(b.dataset.v, b.dataset.k); } }; }
+  constructor(g) { this.g = g; this.tab = 'celok'; this.bub = new Map(); this.pings = []; this.sent = 0; $('jelzes').onclick = () => g.ui.open(g.ui.panel?.k === 'jelzes' ? null : 'jelzes'); $('verseny').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { g.sound.play('click'); this.do(b.dataset.v, b.dataset.k); } }; }
   get me() { return this.g.net ? this.g.net.me : 1; }
   get on() { return !this.g.visit && !this.g.sim.daily; }
   // csak olvasásra: a lapot nem hozza létre, mert azt csak a szimuláció teheti
@@ -40,8 +40,7 @@ export class Together {
 
   // --- a fejléc gombjai ---------------------------------------------------------
   bar() {
-    const g = this.g, T = L.ui.team, l = g.sim.team.day, n = l.filter(t => t.done).length, f = $('feladat'), j = $('jelzes'), h = l.length ? `${ico('lista')}${T.chip(n, l.length)}` : `${ico('lista')}${T.title}`;
-    f.hidden = !this.on; j.hidden = !g.net; if (this.barH !== h) f.innerHTML = this.barH = h; if (this.barJ !== T.sign) j.innerHTML = `${ico('jelzes')}<span>${this.barJ = T.sign}</span>`;
+    const g = this.g, T = L.ui.team, j = $('jelzes'); j.hidden = !g.net; g.ui?.goal(); if (this.barJ !== T.sign) j.innerHTML = `${ico('jelzes')}<span>${this.barJ = T.sign}</span>`;
   }
 
   // --- jelzések -------------------------------------------------------------------
@@ -56,21 +55,23 @@ export class Together {
   where(id) { const g = this.g; if (id === this.me) { const f = g.life.f; return g.home.on ? null : [f.x, f.y + (g.life.driving ? 1.2 : g.life.horse ? 1.3 : 0.8), f.z]; } const q = g.peers?.all.get(id); return q && q.how !== 2 ? [q.x, q.y + 0.06, q.z] : null; }
 
   // --- panel ------------------------------------------------------------------------
+  // a napló: minden, ami a tennivalókról és a történtekről szól, egy helyen
   panel() {
-    const T = L.ui.team, s = this.g.sim, tabs = `<div class="fulek egyutt" role="tablist">${Object.keys(TAB).map(k => `<button role="tab" id="ef-${k}" data-a="e_tab" data-v="${k}" aria-selected="${this.tab === k}">${ico(TAB[k])}${T.tabs[k]}</button>`).join('')}</div>`;
-    return { t: T.title, h: tabs + { feladat: () => this.tasks(s, T), mester: () => this.trades(s, T), verseny: () => this.races(s, T), kedvenc: () => this.pets(s, T) }[this.tab]() };
+    const g = this.g, T = L.ui.team, s = g.sim, l = Object.fromEntries(Object.entries(TAB).filter(([k]) => k === 'esemeny' ? g.net : !s.daily || ['celok', 'szomszed'].includes(k))); if (!l[this.tab]) this.tab = 'celok';
+    const q = { celok: () => g.ui.goalsTab(), szomszed: () => g.ui.folkTab(), feladat: () => ({ h: this.tasks(s, T) }), mester: () => ({ h: this.trades(s, T) }), verseny: () => ({ h: this.races(s, T) }), kedvenc: () => ({ h: this.pets(s, T) }), esemeny: () => ({ h: g.lobby.events() }) }[this.tab]();
+    return { ...q, t: L.ui.journal, h: g.ui.tabs('ef', 'e_tab', l, T.tabs, this.tab) + q.h };
   }
   task(t, T) {
     const val = v => t.k === 'elad' ? ft(v) : L.num(Math.floor(v)), by = Object.entries(t.by).sort((a, b) => b[1] - a[1]);
     return `<div class="feladat ${t.done ? 'megvan' : ''}"><div>${ico(t.done ? 'pipa' : 'cel')}<b>${L.task[t.k](t.n, t.c)}</b></div><i class="csik"><u style="width:${(t.q / t.n * 100).toFixed(1)}%"></u></i><div class="adat"><span>${t.done ? T.done : `${val(t.q)} / ${val(t.n)}`}</span><b>${T.pays(ft(t.pay))}</b></div>${this.g.net ? `<p class="kik">${by.length ? by.map(([id, v]) => `<span class="${+id === this.me ? 'en' : ''}">${esc(this.name(+id))} <b>${val(v)}</b></span>`).join('') : T.nobody}</p>` : ''}</div>`;
   }
-  tasks(s, T) { const t = s.team; return s.daily ? `<p>${T.off}</p>` : !t.day.length ? `<p class="halk">${T.none}</p>` : `<h3>${T.day}</h3>${t.day.map(q => this.task(q, T)).join('')}<p class="halk">${this.g.net ? T.dayText : T.daySolo}</p>${t.week ? `<h3>${T.week}</h3>${this.task(t.week, T)}<p class="halk">${T.weekText}</p>` : ''}`; }
+  tasks(s, T) { const t = s.team; return s.daily ? `<p>${T.off}</p>` : !t.day.length ? `<p class="halk">${T.none}</p>` : `<h3>${T.day}</h3>${t.day.map(q => this.task(q, T)).join('')}<p class="halk">${this.g.net ? T.dayText : T.daySolo}</p>${t.weeks.length ? `<h3>${T.week}</h3>${t.weeks.map(q => this.task(q, T)).join('')}<p class="halk">${T.weekText}</p>` : ''}`; }
   trades(s, T) {
-    const p = this.mine, wait = p.tr && p.trd === s.team.nap, pc = { gepesz: PERK.fix, allat: PERK.mood, keresk: PERK.sell };
-    return `<p>${T.tradeText}</p>${Object.keys(TRADES).map(k => { const xp = p.xp[k] || 0, n = tradeLevel(xp), top = n >= TRADE_AT.length, a = TRADE_AT[n - 1], b = TRADE_AT[n], [name, how, perk] = T.trades[k], own = p.tr === k; return `<div class="gepsor mester ${own ? 'sajat' : ''}"><div class="adat"><span>${name}</span><b>${xp || own ? T.tradeLevel(n) : ''}</b></div><small>${how}</small><small><b>${T.tradeLevel(n)}:</b> ${perk(Math.round(pc[k] * n * 100))}</small>${xp || own ? `<i class="csik"><u style="width:${top ? 100 : ((xp - a) / (b - a) * 100).toFixed(1)}%"></u></i><small>${top ? T.tradeTop : T.tradeNext(Math.ceil(b - xp))}</small>` : ''}${own ? `<b class="enyem">${ico('pipa')}${T.tradeMine}</b>` : `<button class="gomb ${p.tr ? 'm' : ''}" id="me-${k}" data-a="e_mester" data-v="${k}" ${wait || !s.team.nap ? 'disabled' : ''}>${T.tradePick}</button>`}</div>`; }).join('')}${wait ? `<p class="halk">${T.tradeWait}</p>` : ''}`;
+    const p = this.mine, pc = { gepesz: PERK.fix, allat: PERK.mood, keresk: PERK.sell, noveny: PERK.crop, erdesz: PERK.care, halasz: PERK.fish, mester: PERK.build };
+    return `<p>${T.tradeText}</p>${Object.keys(TRADES).map(k => { const xp = p.xp[k] || 0, n = tradeLevel(xp), top = n >= TRADE_AT.length, a = TRADE_AT[n - 1], b = TRADE_AT[n], [name, how, perk] = T.trades[k], own = p.tr === k; return `<div class="gepsor mester ${own ? 'sajat' : ''}"><div class="adat"><span>${name}</span><b>${xp || own ? T.tradeLevel(n) : ''}</b></div><small>${how}</small><small><b>${T.tradeLevel(n)}:</b> ${perk(Math.round(pc[k] * n * 100))}</small>${xp || own ? `<i class="csik"><u style="width:${top ? 100 : ((xp - a) / (b - a) * 100).toFixed(1)}%"></u></i><small>${top ? T.tradeTop : T.tradeNext(Math.ceil(b - xp))}</small>` : ''}${own ? `<b class="enyem">${ico('pipa')}${T.tradeMine}</b>` : `<button class="gomb ${p.tr ? 'm' : ''}" id="me-${k}" data-a="e_mester" data-v="${k}" ${s.team.nap ? '' : 'disabled'}>${T.tradePick}</button>`}</div>`; }).join('')}`;
   }
   races(s, T) {
-    const R = s.team.race, live = R && R.st !== 'vege'; return `<p>${this.g.net ? T.raceText : ''}</p>${Object.keys(RACES).map(k => { const [name, how] = T.races[k], B = s.team.best[k], here = live && R.k === k, can = !live || (here && R.st === 'gyul' && !(this.me in R.l)); return `<div class="gepsor"><div class="adat"><span>${ico(RACE_ICO[k])}${name}</span></div><small>${how}</small><small>${B ? `${T.raceBest}: <b>${T.bestScore[k](B.v)}</b>, ${esc(this.name(B.who))}` : T.raceNone}</small><button class="gomb" id="ve-${k}" data-a="e_verseny" data-v="${k}" ${can ? '' : 'disabled'}>${here ? this.me in R.l ? T.raceIn : T.raceJoin : T.raceStart}</button></div>`; }).join('')}${live ? `<p class="halk">${T.raceBusy}</p>` : ''}${this.g.net ? this.wins(s, T) : ''}`;
+    const R = s.team.race, live = R && R.st !== 'vege'; return `<p>${this.g.net ? T.raceText : ''}</p>${Object.keys(RACES).map(k => { const [name, how] = T.races[k], B = s.team.best[k], here = live && R.k === k, can = !live || (here && R.st === 'gyul' && !(this.me in R.l)); return `<div class="gepsor"><div class="adat"><span>${ico(RACE_ICO[k])}${name}</span></div><small>${how}</small><small>${B ? `${T.raceBest}: <b>${T.bestScore[k](B.v)}</b>, ${esc(this.name(B.who))}` : T.raceNone}</small><button class="gomb" id="ve-${k}" data-a="e_verseny" data-v="${k}" ${can ? '' : 'disabled'}>${here ? this.me in R.l ? T.raceIn : T.raceJoin : T.raceStart}</button></div>`; }).join('')}${live ? `<p class="halk">${T.raceBusy}</p>` : ''}${this.g.net ? this.wins(s, T) : ''}<button class="gomb m" id="farmokba" data-a="lap" data-v="farmok">${ico('farmok')}${L.ui.kozos.rang}</button>`;
   }
   wins(s, T) { const l = Object.entries(s.team.p).filter(([, p]) => p.v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 8); return l.length ? `<h3>${T.raceEnd}</h3><ol class="rang">${l.map(([id, p]) => `<li class="${+id === this.me ? 'en' : ''}"><b>${esc(this.name(+id))}</b><span>${T.winsOf(p.v)}</span></li>`).join('')}</ol>` : ''; }
   pets(s, T) {
@@ -84,7 +85,7 @@ export class Together {
       verseny: () => c('verseny', [v], () => g.ui.open(null)), rajt: () => c('rajt', []), ki: () => c('versenyki', []), zar: () => { this.shut = 1; this.html = null; },
     })[a]?.();
   }
-  show(tab) { this.tab = tab; this.g.ui.open('egyutt'); }
+  show(tab) { this.tab = tab; this.g.ui.open('naplo'); }
 
   // --- képkockánként -------------------------------------------------------------------
   update(dt, show) {

@@ -2,16 +2,21 @@
 // Ez is a szimuláció része: a közös farmon mindenkinél ugyanúgy fut, ezért csak az állapottól és a paramétereitől függhet.
 import { N, ROWS, idx, mix, tileX, clamp } from './map.js';
 import { L } from './i18n.js';
-import { CROPS, NATURE, BUILDINGS } from './data.js';
+import { CROPS, BUILDINGS } from './data.js';
 
 export const TRADES = {                    // mi után jár tapasztalat, és mennyi
   gepesz: { hajt: 0.5, javit: 5, szerviz: 4, fejleszt: 8 },
   allat: { etet: 3, simogat: 1, tojas: 2, allat: 3 },
   keresk: { elad: 1 / 2500, rendel: 6 },
+  noveny: { vet: 0.06, arat: 0.06, locsol: 0.5 },
+  erdesz: { favag: 3, ultet: 2, metsz: 12, kofejt: 2 },
+  halasz: { horgasz: 3, halaszat: 10 },
+  mester: { epit: 5, szint: 8 },
 };
 export const TRADE_AT = [0, 25, 80, 180, 350];      // ennyi tapasztalattól jár az 1., 2., … szint
 // szintenként ennyi: olcsóbb gépek, több termés kézzel vezetve; nagyobb kedv, olcsóbb állat; jobb eladási és rendelési ár
-export const PERK = { fix: 0.04, hand: 0.015, mood: 0.1, herd: 0.03, sell: 0.01, order: 0.02 };
+// növénytermesztő: több termés, olcsóbb vetőmag; erdész-kertész: olcsóbb metszés, több rönk kézzel; halász: nagyobb fogás; mesterember: olcsóbb építkezés, és az egész tanyán termelékenyebb üzemek
+export const PERK = { fix: 0.04, hand: 0.015, mood: 0.1, herd: 0.03, sell: 0.01, order: 0.02, crop: 0.015, seed: 0.03, care: 0.1, fish: 0.15, build: 0.02, make: 0.02 };
 export const PETS = { macska: 6000, nyuszi: 4000, kacsa: 5000, malac: 9000, kiskutya: 12000 };
 // bútorok: szélesség, mélység, ár; a szőnyegre lehet állítani
 export const FURN = {
@@ -21,42 +26,55 @@ export const FURN = {
 };
 export const FURN_MAX = 60, WALLS = 6, FLOORS = 5, PAINT = 1500;
 export const RACES = { keve: { time: 60, n: 36 }, traktor: { time: 150, n: 8 }, horgasz: { time: 90, n: 0 } }, RACE = { gather: 20, show: 25, prize: 3000, near: 1.15 };
-const DAY = 3, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), r1 = v => Math.round(v * 10) / 10;
+export const DAY = 4, WEEK = 3;            // ennyi napi és heti feladat fut egyszerre
+const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), r1 = v => Math.round(v * 10) / 10;
 
-export const newTeam = () => ({ p: {}, nap: 0, het: 0, day: [], week: null, room: [], wall: 0, floor: 0, race: null, races: 0, best: {}, prize: {} });
+export const newTeam = () => ({ p: {}, nap: 0, het: 0, day: [], weeks: [], room: [], wall: 0, floor: 0, race: null, races: 0, best: {}, prize: {} });
+// korábbi állapotban még csak egy heti feladat volt
+export function freshTasks(T) { if (!T.weeks) T.weeks = T.week ? [T.week] : []; delete T.week; }
 export const tradeLevel = xp => TRADE_AT.filter(v => (xp || 0) >= v).length;
 export const roomSize = lvl => ({ w: 6 + lvl, d: 5 + Math.ceil(lvl / 2) });
 export const furnSize = (k, r) => r % 2 ? [FURN[k].d, FURN[k].w] : [FURN[k].w, FURN[k].d];
 
+const BIG = new Set(['arat', 'elad', 'hajt', 'termes', 'rendel', 'vet', 'keszit', 'gyujt', 'segit', 'simogat', 'horgasz', 'ultet', 'epit']);
+export const TASKS = ['arat', 'vet', 'termes', 'elad', 'locsol', 'horgasz', 'hajt', 'rendel', 'simogat', 'etet', 'tojas', 'favag', 'kofejt', 'segit', 'ultet', 'keszit', 'gyujt', 'epit', 'szint', 'szerviz', 'halaszat'], OF_GOOD = ['termes', 'keszit', 'gyujt'];      // az utóbbiak egy bizonyos áruról szólnak
 export const teamwork = {
   // egy játékos lapja; az egyjátékos gazda az 1-es
   person(who) { return this.team.p[who] ||= { tr: null, trd: 0, xp: {}, t: 0, w: 0, v: 0, kupa: 0, fest: {}, pets: [], pet: null, at: this.team.nap }; },
   // aki épp parancsot ad; a kezelőfelületen (parancson kívül) a saját gépünk játékosa
   perk(trade) { const p = this.team.p[this.who ?? this.me ?? 0]; return p?.tr === trade ? tradeLevel(p.xp[trade]) : 0; },
+  // a legjobb ilyen mester szintje, aki az elmúlt héten itt járt: ez az egész tanyának jár
+  best(trade) { let n = 0; for (const id in this.team.p) { const p = this.team.p[id]; if (p.tr === trade && this.team.nap - p.at < 8) n = Math.max(n, tradeLevel(p.xp[trade])); } return n; },
   // minden közösbe tett munka itt fut át: feladatok és tapasztalat
   credit(kind, n = 1, who = this.who, what) {
     if (!(n > 0) || !this.team.nap) return; const T = this.team, p = who ? this.person(who) : null;
     if (p) { p.at = T.nap; const x = p.tr && TRADES[p.tr][kind]; if (x) { const was = tradeLevel(p.xp[p.tr]); p.xp[p.tr] = Math.round(((p.xp[p.tr] || 0) + n * x) * 1000) / 1000; const now = tradeLevel(p.xp[p.tr]); if (now > was) this.emit('trade', { who, k: p.tr, n: now }); } }
-    for (const t of [...T.day, T.week]) if (t && !t.done && t.k === kind && (!t.c || t.c === what)) {
+    for (const t of [...T.day, ...T.weeks]) if (!t.done && t.k === kind && (!t.c || t.c === what)) {
       const add = Math.min(n, t.n - t.q); t.q = r1(t.q + add); if (who) t.by[who] = r1((t.by[who] || 0) + add); if (t.q < t.n) continue;
-      t.done = true; this.earn(t.pay, 'Jutalom'); for (const id in t.by) this.person(id)[t === T.week ? 'w' : 't']++; this.toast(L.msg.taskDone(L.task[t.k](t.n, t.c), L.ft(t.pay)), 'jo'); this.emit('task', t);
+      t.done = true; this.earn(t.pay, 'Jutalom'); for (const id in t.by) this.person(id)[T.weeks.includes(t) ? 'w' : 't']++; this.toast(L.msg.taskDone(L.task[t.k](t.n, t.c), L.ft(t.pay)), 'jo'); this.emit('task', t);
     }
   },
-  // új nap a naptár szerint: három napi feladat, hétfőnként egy heti
+  // új nap a naptár szerint: napi feladatok, hétfőnként hetiek
   newTasks(day) {
     const T = this.team; if (day === T.nap || this.daily) return false; T.nap = day; const roll = n => mix(this.base, day * 16 + n) >>> 0, pool = this.taskPool(), pick = (l, n) => l.splice(roll(n) % l.length, 1)[0];
     const crew = clamp(Object.values(T.p).filter(p => day - p.at < 7).length, 1, 5), k = 0.6 + 0.4 * crew, pay = 2500 + 1500 * Math.min(8, this.chapter);
     const make = ([kind, n, c], mul, sum) => { const step = n >= 1000 ? 5000 : n >= 30 ? 10 : 1; return { k: kind, ...(c ? { c } : {}), n: Math.max(step, Math.round(n * k * mul / step) * step), q: 0, by: {}, pay: Math.round(sum / 500) * 500, done: false }; };
     T.day = []; for (let i = 0; i < DAY && pool.length; i++) T.day.push(make(pick(pool, i), 1, pay));
-    const week = Math.floor((day + 3) / 7); if (week !== T.het) { T.het = week; const big = this.taskPool().filter(q => ['arat', 'elad', 'hajt', 'termes', 'rendel', 'vet'].includes(q[0])); T.week = make(pick(big, 9), 5, pay * 6); }
+    const week = Math.floor((day + 3) / 7); if (week !== T.het) { T.het = week; T.weeks = []; }
+    if (T.weeks.length < WEEK) { const big = this.taskPool().filter(q => BIG.has(q[0]) && !T.weeks.some(w => w.k === q[0])); for (let i = T.weeks.length; i < WEEK && big.length; i++) { const q = pick(big, 9 + i); for (let n = big.length; n--;) if (big[n][0] === q[0]) big.splice(n, 1); T.weeks.push(make(q, 5, pay * 5)); } }
     this.emit('tasks'); return true;
   },
   taskPool() {                             // csak olyan, ami ezen a tanyán most meg is csinálható
     const land = this.land || 16, count = t => this.buildings.filter(b => b.type === t && !b.left).length, crops = [...new Set([...this.fields.map(f => f.crop).filter(Boolean), ...this.stats.kinds, 'buza'])].filter(k => CROPS[k]), c = crops[(mix(this.base, this.team.nap) >>> 0) % crops.length];
-    const l = [['arat', clamp(land * 0.8, 20, 160)], ['vet', clamp(land * 0.7, 20, 140)], ['termes', clamp(CROPS[c].yield * land * 0.5, 40, 400), c], ['elad', 15000 + 10000 * Math.min(8, this.chapter)], ['locsol', 8], ['horgasz', 4], ['hajt', 30], ['rendel', 2]];
+    const l = [['arat', clamp(land * 0.8, 20, 160)], ['vet', clamp(land * 0.7, 20, 140)], ['termes', clamp(CROPS[c].yield * land * 0.5, 40, 400), c], ['elad', 15000 + 10000 * Math.min(8, this.chapter)], ['locsol', 8], ['horgasz', 4], ['hajt', 30], ['rendel', 2], ['segit', 1], ['ultet', 4]];
+    const has = fn => this.buildings.some(b => !b.left && BUILDINGS[b.type] && fn(BUILDINGS[b.type], b)), one = (l, n) => l[(mix(this.base, this.team.nap * 3 + n) >>> 0) % l.length], s = this.season;      // amit a tanya épületei adnak
+    const made = [...new Set(this.buildings.flatMap(b => !b.left && !b.off && BUILDINGS[b.type]?.proc ? [this.recipe(b).good] : []))], got = [...new Set(this.buildings.flatMap(b => { const B = BUILDINGS[b.type]; return !b.left && B?.out ? Object.keys(B.out).filter(k => k !== 'ko' && (!B.when || B.when[k] === s) && (!B.bee || s < 2)) : []; }))];
+    const daily = k => this.buildings.reduce((n, b) => { const B = BUILDINGS[b.type]; return n + (b.left || !B ? 0 : B.out?.[k] || (B.proc && !b.off && this.recipe(b).good === k ? this.recipe(b).out : 0)); }, 0);
+    if (made.length) { const k = one(made, 1); l.push(['keszit', Math.max(2, daily(k) * 2.5), k]); } if (got.length) { const k = one(got, 2); l.push(['gyujt', Math.max(2, daily(k) * 2.5), k]); }
+    l.push(['epit', 1]); if (this.sites.length < 9) l.push(['szint', 1]); if (this.machines.some(m => m.wear > 25 || m.broken)) l.push(['szerviz', 1]); if (has((B, b) => b.type === 'to')) l.push(['halaszat', 1]);
     if (this.buildings.some(b => 'mood' in b && !b.left)) l.push(['simogat', 8], ['etet', 3]); if (count('tyuk')) l.push(['tojas', 6]); if (count('fa') > 25) l.push(['favag', 5]); if (count('szikla') > 12) l.push(['kofejt', 3]); return l;
   },
-  chooseTrade(who, k) { if (!own(TRADES, k) || !this.team.nap) return false; const p = this.person(who); if (p.tr === k || (p.tr && p.trd === this.team.nap)) return false; p.tr = k; p.trd = this.team.nap; this.emit('team'); return true; },
+  chooseTrade(who, k) { if (!own(TRADES, k) || !this.team.nap) return false; const p = this.person(who); if (p.tr === k) return false; p.tr = k; this.emit('team'); return true; },      // bármikor váltható, a korábbi tudás megmarad
 
   // --- kedvencek ------------------------------------------------------------
   choosePet(who, k) {
