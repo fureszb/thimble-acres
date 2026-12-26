@@ -1,5 +1,5 @@
 // A gazdaság szimulációja. Nem ismeri a megjelenítést: eseményeket küld, amelyekre a nézet feliratkozik.
-import { N, ROWS, HALF, PLOTS, plotOf, idx, inMap, baseGrid, setMap, mix, map, LAND, lands, clamp, hash, tileX, PARK_I, PARK_J } from './map.js';
+import { N, ROWS, HALF, PLOTS, SIDES, WING, isSide, plotOf, idx, inMap, baseGrid, setMap, mix, map, LAND, lands, clamp, hash, tileX, PARK_I, PARK_J } from './map.js';
 import { L, LANGS } from './i18n.js';
 import {
   DAY_SEC, SEASON_DAYS, CROPS, GOODS, BULK, BUILDINGS, MACHINES, COST, GROUND, RUN, BREAK, ROAD_PACE, FIELD_MIN, FIELD_MAX,
@@ -94,20 +94,33 @@ export class Sim {
   }
   // a legutóbbi bővítés előtti közös farm állapota: ami hiányzik belőle, alapértéket kap
   extend() { for (const [k, v] of Object.entries(VILLAGE())) if (this[k] === undefined) this[k] = v; for (const k in GOODS) this.prices[k] ||= { f: 1, hist: [GOODS[k].price], s: 0 }; this.stats.gifts ||= 0; this.newGoals(3); }
-  // a szigetek beköltöztetése előtti tanya: a szőlőhegy, az erdő és a tó a birtokra kerül, minden más megmarad
+  // a szigetek beköltöztetése előtti tanya: a szőlőhegy, az erdő és a tó a tanya oldalához kerül, minden más megmarad
   settle(pieces) {
     for (const k in GOODS) this.prices[k] ||= { f: 1, hist: [GOODS[k].price], s: 0 }; freshTasks(this.team);
     for (const h of this.hands) if (OLD_JOBS[h.job]) { h.job = OLD_JOBS[h.job]; h.f = h.t = h.at = 0; } for (const f of this.fields) delete f.man;
     for (const id of Object.keys(PIECE_START)) {
-      const p = pieces?.[id]; if (!p) continue; const { left, ...state } = p, at = this.roomFor(id); if (!at) { this.gifts[id] = (this.gifts[id] || 0) + 1; if (p.must > 0) this.addStock('bor', Math.round(p.must * PIECES.szolo.wine)); if (p.fish > 0) this.addStock('hal', p.fish); continue; }      // ahol nincs hely, a gazda teheti le később, ingyen
-      const B = BUILDINGS[id]; for (let b = 0; b < B.d; b++) for (let a = 0; a < B.w; a++) { const c = this.cell(at[0] + a, at[1] + b); if (c) this.drop(c); } const b = this.putBuilding(id, ...at, true, left); b.p = { ...PIECE_START[id], ...state };
+      const p = pieces?.[id]; if (!p) continue; const { left, ...state } = p, b = this.putBuilding(id, ...(this.sideFor(id) || [0, 0]), true, left); b.p = { ...PIECE_START[id], ...state };
     }
     this.newGoals(4);
   }
-  roomFor(type) {                          // a házhoz legközelebbi hely, ahol csak fák és sziklák vannak útban
-    const { w, d } = BUILDINGS[type]; let best = null, s = 1e9;
-    for (let j = 1; j <= ROWS - d; j++) for (let i = 1; i < N - w; i++) { let n = 0; for (let b = 0; b < d && n < 1e6; b++) for (let a = 0; a < w; a++) n += this.isFree(i + a, j + b) ? 0 : this.open(i + a, j + b) ? 0.4 : 1e6; const q = n + Math.abs(i + w / 2 - 13) + Math.abs(j + d / 2 - 11) + (j + d > 13 && j < 18 ? 12 : 0); if (q < s && n < 1e6) { s = q; best = [i, j]; } }
-    return best;
+  // --- a tanya két oldala: ide illeszkedik a szőlőhegy, az erdő és a tó --------
+  // ahol a patak nem folyik ki és nem is választja el a tanyától: a felső két hely közül mindig csak az egyik ilyen
+  sideDry(i, j) { const wet = e => { for (let y = j; y < j + WING.d; y++) if (this.flat[idx(e, y)] === 'viz') return true; return false; }; return isSide(i, j) && !wet(i < 0 ? 0 : N - 1) && (i > 0 || j > 0 || wet(N - 1)); }
+  // a déli földek mellé csak akkor kerülhet, ha a szomszédos telek a gazdáé
+  sideFree(i, j, o, anyone) {
+    if (!this.sideDry(i, j) || this.buildings.some(b => b !== o && b.i === i && b.j === j && BUILDINGS[b.type]?.wing)) return false; let own = anyone || j < N;
+    for (let y = j; y < j + WING.d; y++) own ||= this.lands.includes(plotOf(i < 0 ? 0 : N - 1, y)); return own;
+  }
+  sideFor(type) {
+    const list = [...{ szolo: [0, 3], to: [1, 3], erdo: [2] }[type].map(k => SIDES[k]), ...SIDES]; return list.find(q => this.sideFree(...q)) || list.find(q => this.sideFree(...q, null, true)) || null;
+  }
+  // a korábbi, rácsra épített kis szőlő, erdő és tó is a tanya oldalához kerül, szintestül, mindenestül; ha végképp nincs hely, ajándékként újra lerakható
+  attach() {
+    const all = this.buildings.filter(b => BUILDINGS[b.type]?.wing), bad = all.filter((b, n) => !this.sideDry(b.i, b.j) || all.slice(0, n).some(q => q.i === b.i && q.j === b.j)); for (const b of bad) b.i = -99;
+    for (const b of bad) {
+      const at = this.sideFor(b.type), { w, d, cost } = BUILDINGS[b.type]; if (at) { Object.assign(b, { i: at[0], j: at[1], w, d }); continue; }
+      this.buildings.splice(this.buildings.indexOf(b), 1); this.gifts[b.type] = (this.gifts[b.type] || 0) + 1; for (let l = 1; l < (b.lvl || 1); l++) this.money += Math.round(cost * LEVEL.cost[l - 1]); if (b.p.must > 0) this.addStock('bor', Math.round(b.p.must * PIECES.szolo.wine)); if (b.p.fish > 0) this.addStock('hal', b.p.fish);
+    }
   }
   save() {
     const keep = ['map', 'base', ...['daily', 'result', 'seasons', 'name'].filter(k => this[k]?.length || (this[k] !== null && this[k] !== undefined && typeof this[k] === 'number')), 'seed', 'time', 'day', 'money', 'loan', 'negDays', 'rescued', 'over', 'stock', 'orders', 'nextId', 'reputation', 'done', 'letter', 'lands', 'ledger', 'lastLedger', 'nextOrder', 'stats', 'weather', 'forecast', 'prices', 'roadJobs', 'fuel', 'dogHappy', 'diff', 'dung', 'insured', ...Object.keys(VILLAGE())];
@@ -140,7 +153,7 @@ export class Sim {
     }
     for (const t of machines) { const [type, wear, broken, fix, lvl, up, tank] = Array.isArray(t) ? t : [t], m = this.addMachine(type), P = String(lvl || 1); Object.assign(m, { wear: wear || 0, broken: broken || null, fix: fix || 0 }); KEYS.forEach((k, i) => m.parts[k] = clamp(+P[P.length > 1 ? i : 0] || 1, 1, UPGRADE.top)); this.rate(m); m.tank = tank ?? this.tankOf(m); if (up && KEYS[up - 1]) m.up = KEYS[up - 1]; }   // régi mentés: csak a gép neve
     for (const q of this.orders) if (typeof q.who === 'string') q.who = Math.max(0, LANGS.hu.customers.indexOf(q.who));   // régi mentés: még névvel
-    this.nextId = Math.max(o.nextId, spare); if (!roads) this.firstRoad(); if (old) this.modernize(); if ((o.v || 1) < 5) this.settle(pieces);
+    this.nextId = Math.max(o.nextId, spare); if (!roads) this.firstRoad(); if (old) this.modernize(); if ((o.v || 1) < 5) this.settle(pieces); this.attach();
   }
 
   // --- idő ----------------------------------------------------------------
@@ -359,7 +372,8 @@ export class Sim {
   claim(f, part) { if (this.insured) this.payout = (this.payout || 0) + Math.round(f.w * f.d * CROPS[f.crop].yield * GOODS[f.crop].price * part * 0.8); }      // a kár négyötöde jár vissza
   farmCost() { return (COST.farmDay + this.land * COST.landTile + this.lands.length * LANDS.tax) * this.k.cost; }      // ház, adó, földbér
   dailyCost() { return this.farmCost() + this.loan * LOAN.daily + (this.insured ? this.premium() : 0) + this.k.cost * (this.machines.reduce((s, m) => s + MACHINES[m.type].upkeep, 0) + this.buildings.reduce((s, b) => s + (b.left ? 0 : this.upkeepOf(b)), 0)) + this.hands.reduce((s, h) => s + this.wage(h.job), 0); }
-  get capacity() { return BASE_STORAGE + (this.level('haz') - 1) * LEVEL.home + this.buildings.reduce((s, b) => s + (b.left ? 0 : (BUILDINGS[b.type]?.storage || 0) * (1 + ((b.lvl || 1) - 1) * LEVEL.store)), 0); }
+  get capacity() { return BASE_STORAGE + (this.level('haz') - 1) * LEVEL.home + this.buildings.reduce((s, b) => s + (b.left ? 0 : this.roomIn(b)), 0); }
+  roomIn(b, lvl = b.lvl || 1) { const B = BUILDINGS[b.type]; return Math.round((B?.storage || 0) * (1 + (lvl - 1) * (B?.grow || LEVEL.store))); }
   get used() { let s = 0; for (const k in this.stock) s += this.stock[k] * (BULK[k] || 1); return s; }
   addStock(k, q) {
     const room = Math.max(0, this.capacity - this.used) / (BULK[k] || 1);
@@ -624,13 +638,14 @@ export class Sim {
 
   // --- épületek, gépek ----------------------------------------------------
   checkBuilding(type, i, j) {
-    const B = BUILDINGS[type];
+    const B = BUILDINGS[type]; if (B.wing) return this.sideFree(i, j);
     for (let b = 0; b < B.d; b++) for (let a = 0; a < B.w; a++) if (!this.isFree(i + a, j + b)) return false;
     return true;
   }
+  full(type) { const m = BUILDINGS[type].max; return !!m && this.buildings.filter(b => b.type === type).length >= m; }      // amiből csak egy kell, azt fejleszteni lehet
   buildCost(type) { return this.gifts[type] > 0 ? 0 : Math.round(BUILDINGS[type].cost * (1 - PERK.build * this.perk('mester')) / 100) * 100; }
   build(type, i, j) {
-    const B = BUILDINGS[type], free = this.gifts[type] > 0; if (B.wild || (!free && (B.ch || 0) > this.chapter) || (B.gift && !free)) return null;
+    const B = BUILDINGS[type], free = this.gifts[type] > 0; if (B.wild || (!free && (B.ch || 0) > this.chapter) || (B.gift && !free)) return null; if (this.full(type)) { this.toast(L.msg.onlyOne(B.name), 'baj'); return null; }
     if (!this.checkBuilding(type, i, j)) { this.toast(L.msg.noFit, 'baj'); return null; }
     if (B.days && type !== 'fa' && !this.crewFree()) return null; if (!this.pay(this.buildCost(type), free ? {} : this.matOf(B))) return null; if (free) this.gifts[type]--; this.credit(type === 'fa' ? 'ultet' : 'epit');
     return this.putBuilding(type, i, j, false, BUILDINGS[type].days);
@@ -641,13 +656,13 @@ export class Sim {
   }
   putFixed(type, i, j) { const B = FIXED[type]; return this.place({ id: this.nextId++, type, i, j, w: B.w, d: B.d, fixed: true }, true); }
   place(b, quiet) {
-    for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) this.grid[idx(b.i + x, b.j + y)] = b;
+    if (!BUILDINGS[b.type]?.wing) for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) this.grid[idx(b.i + x, b.j + y)] = b;
     this.buildings.push(b); this.emit('buildingNew', { b, quiet });
     return b;
   }
   removeBuilding(b) {
     if (b.fixed) return false;
-    if (this.cell(b.i, b.j) !== b) return false; const Q = NATURE[b.type];
+    if (BUILDINGS[b.type].wing ? !this.buildings.includes(b) : this.cell(b.i, b.j) !== b) return false; const Q = NATURE[b.type];
     if (Q) { if (!this.afford(Q.cost)) return false; this.spend(Q.cost, 'Beruházás'); this.take(b); }
     else if (BUILDINGS[b.type].gift) this.gifts[b.type] = (this.gifts[b.type] || 0) + 1;      // az ajándék nem vész el, újra kitehető
     else { this.earn(this.salvage(b), 'Visszabontás'); const m = this.matOf(BUILDINGS[b.type], b.left ? 0.8 : 0.5); for (const k in m) this.addStock(k, m[k]); }
@@ -656,20 +671,20 @@ export class Sim {
   // ami a játékosé, az áttehető máshová; a fa átültetése és a szikla elgörgetése munkadíjba kerül
   moveCost(o) { return NATURE[o.type]?.cost || 0; }
   checkMove(o, i, j) {
-    if (o.fixed || (i === o.i && j === o.j)) return false;
+    if (o.fixed || (i === o.i && j === o.j)) return false; if (BUILDINGS[o.type]?.wing) return this.sideFree(i, j, o);
     for (let b = 0; b < o.d; b++) for (let a = 0; a < o.w; a++) { const c = this.cell(i + a, j + b); if (c !== null && c !== o) return false; }
     return true;
   }
   move(o, i, j) {
     if (SERVICE[o.job]) this.unjob(o);
     if (o.job || o.busy) { this.toast(L.msg.busy, 'baj'); return false; }
-    if (!this.checkMove(o, i, j)) { this.toast(L.msg.noFit, 'baj'); return false; } const c = this.moveCost(o); if (!this.afford(c)) return false; if (c) this.spend(c, 'Beruházás');
+    if (!this.checkMove(o, i, j)) { this.toast(L.msg.noFit, 'baj'); return false; } const c = this.moveCost(o); if (!this.afford(c)) return false; if (c) this.spend(c, 'Beruházás'); if (BUILDINGS[o.type]?.wing) { o.i = i; o.j = j; this.emit('moved', o); return true; }
     for (let y = 0; y < o.d; y++) for (let x = 0; x < o.w; x++) { const k = idx(o.i + x, o.j + y); this.grid[k] = this.flat[k]; }
     o.i = i; o.j = j; if (o.tiles) this.markField(o); else for (let y = 0; y < o.d; y++) for (let x = 0; x < o.w; x++) this.grid[idx(i + x, j + y)] = o;
     this.emit('moved', o); return true;
   }
   drop(b) {
-    for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) { const k = idx(b.i + x, b.j + y); this.grid[k] = this.flat[k]; }
+    if (!BUILDINGS[b.type]?.wing) for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) { const k = idx(b.i + x, b.j + y); this.grid[k] = this.flat[k]; }
     this.buildings.splice(this.buildings.indexOf(b), 1); this.emit('buildingGone', b);
   }
   salvage(b) { const c = BUILDINGS[b.type].cost; if (b.left) return c * 0.8; let n = 1; for (let i = 1; i < (b.lvl || 1); i++) n += LEVEL.cost[i - 1] * LEVEL.prod; return Math.round(c * n * 0.5); }

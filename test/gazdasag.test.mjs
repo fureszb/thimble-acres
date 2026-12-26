@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
 import { CROPS, BUILDINGS, BREAK, SOIL, DIFF, GOALS, GOODS, UPGRADE, CHAPTERS, FOLK, FRIEND, HAND, FAIR, DAY_SEC, PARTS } from '../js/data.js';
+import { SIDES } from '../js/map.js';
 
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
 const run = (s, days, fl = new Fleet(s), each) => { for (let t = 0; t < days * DAY_SEC * 20 && !s.over; t++) { s.tick(0.05); fl.update(0.05); each?.(); } return s; };
@@ -59,7 +60,7 @@ const same = s => ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify
   ok(s.ledger['Biztosítás'] > 0, `biztosítás egyenlege ${s.ledger['Biztosítás']}`); same(s);
 }
 const upTo = (s, ch) => { s.done = GOALS.filter(g => g.ch < ch).map(g => g.id); return s; };
-const place = (s, t) => { for (let j = 3; j < 54; j++) for (let i = 1; i < 27; i++) if (s.checkBuilding(t, i, j)) return s.build(t, i, j); return null; };
+const place = (s, t) => { if (BUILDINGS[t].wing) { const at = s.sideFor(t); return at && s.build(t, ...at); } for (let j = 3; j < 54; j++) for (let i = 1; i < 27; i++) if (s.checkBuilding(t, i, j)) return s.build(t, i, j); return null; };
 { // feldolgozás: fejezethez kötött, alapanyagot fogyaszt, kikapcsolható
   ok(!place(rich(), 'orlo'), 'az őrlő az első fejezetben még nem építhető');
   const s = upTo(rich(), 3), b = place(s, 'orlo'); ok(b, 'őrlő'); delete b.left; s.stock.buza = 50; s.stock.paprika = 20; s.stock.liszt = 0; s.craft(); ok(s.stock.buza === 44 && s.stock.liszt === 5, `liszt ${s.stock.liszt}, búza ${s.stock.buza}`);
@@ -68,6 +69,9 @@ const place = (s, t) => { for (let j = 3; j < 54; j++) for (let i = 1; i < 27; i
 }
 { // szőlőhegy, erdő, halastó
   const s = upTo(rich(), 4); ok(!place(rich(), 'erdo'), 'erdő túl korán'); for (let i = 0; i < 6; i++) { s.money = 2e6; s.buyLand(i); } s.money = 2e6; const [v, e, t] = ['szolo', 'erdo', 'to'].map(id => { const b = place(s, id); ok(b?.left, `${id} építése`); run(s, 5); s.money = 2e6; Object.assign(s.stock, { ronk: 100, ko: 100 }); return b; }); ok(place(s, 'to'), 'halastóból több is építhető'); ok([v, e, t].every(b => !b.left), 'nem készültek el'); same(s);
+  { const free = SIDES.find(q => s.checkMove(v, ...q)), was = [v.i, v.j]; ok(free && s.move(v, ...free) && v.i === free[0] && v.j === free[1] && s.sideFree(...was), 'a szőlőhegy nem tehető át'); ok(!s.checkMove(v, 3, 3) && !s.checkMove(v, t.i, t.j) && !s.checkBuilding('to', 3, 3) && s.build('silo', 1, 1) === null, 'rossz helyre is mehet'); same(s); }
+  { const p = rich(), m = p.buildings.find(b => b.type === 'silo'), c = p.capacity; ok(p.full('silo'), 'második magtár'); m.lvl = 3; ok(p.capacity === c + 500, 'a magtár szintje nem ad helyet'); p.putBuilding('silo', 1, 1, true); ok(p.capacity === c + 750, 'a régi második magtár helye elveszett'); }
+  { const p = rich(); ok(p.sideFor('to') && !p.sideFree(28, 30) && SIDES.filter(q => p.sideFree(...q)).length === 3, 'déli hely föld nélkül'); }
   ok(s.careVines(v) && s.stockPond(t), 'metszés, telepítés'); s.money = 2e6; const fl = new Fleet(s); run(s, 49 - s.day, fl, () => { s.money = 2e6; s.stock.kukorica = 60; s.stock.ko = 0; s.stock.ronk = Math.min(s.stock.ronk || 0, 20); });
   ok(s.stats.made.bor > 20, `bor: ${s.stats.made.bor}`); ok(s.stats.made.ronk > 40, `rönk: ${s.stats.made.ronk}`); ok(t.p.fish > 40, `hal: ${t.p.fish}`); ok(s.fishPond(t) > 40 && t.p.fish === 0, 'halászat'); ok(v.p.care === false, 'tavasszal újra metszeni kell'); same(s);
   e.p.mode = 2; const h = e.p.health; run(s, 10, fl, () => { s.money = 2e6; s.stock.ronk = 0; }); ok(e.p.health < h - 10, 'az erős vágás nem fogyasztja az erdőt'); same(s);

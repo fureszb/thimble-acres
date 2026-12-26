@@ -1,11 +1,12 @@
 // A makett maga: domborzat, metszett földrétegek, víz, fű, fák, táblák, felhők, csapadék, fények.
 import * as THREE from 'three';
 import { L } from './i18n.js';
-import { edge, N, ROWS, SOUTH, PLOTS, plotOf, HALF, inMap, toTile, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, LAND, map, streamInfo } from './map.js';
-import { NATURE } from './data.js';
+import { edge, setWings, wings, N, ROWS, SOUTH, PLOTS, plotOf, HALF, inMap, toTile, WATER_Y, height, waterField, roadMask, noise, hash, clamp, lerp, smooth, idx, tileX, BRIDGE, LAND, map, streamInfo } from './map.js';
+import { NATURE, BUILDINGS } from './data.js';
 import { T_RAW, T_SOWN, T_CUT } from './sim.js';
 import { Kit, U, mesh, patch, std, matProp, matTree, matCrop, matGrass, matGlow, depthTree, depthCrop, reseed, rnd } from './kit.js';
 import { building, treeGeo, farTree, rockGeo, cropGeo, CROP_GRID } from './models.js';
+import { wing } from './wings.js';
 
 const col = h => new THREE.Color(h);
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -42,7 +43,7 @@ export class World {
     this.look = { ...this.lookNow(), first: true };
     this.lights(); this.backdrop(); this.terrain(); this.skirt(); this.water(); this.plinth(); this.bridge();
     this.grass(); this.trees(); this.signs(); this.winter(); this.sky(); this.fieldsInit();
-    this.buildings = new Map();
+    this.buildings = new Map(); setWings([]);
     for (const b of sim.buildings) this.addBuilding(b, true);
     this.applySeason(1);
     sim.on('buildingNew', ({ b, quiet }) => this.addBuilding(b, quiet)).on('buildingGone', b => this.dropBuilding(b)).on('buildingDone', b => this.finish(b)).on('site', b => this.fence(b)).on('buildingUp', b => this.rebuild(b, 0.35)).on('moved', o => this.moved(o))
@@ -319,12 +320,13 @@ export class World {
   // --- épületek -----------------------------------------------------------
   addBuilding(b, quiet) {
     if (NATURE[b.type]) { if (this.buildings) this.dirtyTrees = true; return; }
-    const g = building(b.type, b.lvl, b.w, b.d, this.waterMat), x = b.i - HALF + b.w / 2, z = b.j - HALF + b.d / 2;
+    const side = BUILDINGS[b.type]?.wing; if (side && !wings.includes(b)) setWings([...wings, b]); else if (side) setWings([...wings]);
+    const g = side ? wing(this, b) : building(b.type, b.lvl, b.w, b.d), x = b.i - HALF + b.w / 2, z = b.j - HALF + b.d / 2;
     let y = 0; if (b.type === 'malom') { y = 9; for (const [a, c] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) y = Math.min(y, height(x + a, z + c)); y += 0.06; }
     g.position.set(x, y, z); this.scene.add(g); this.buildings.set(b, g); this.dirtyGrass = true;
-    if (b.left) this.scaffold(b, g); else if (!quiet) { g.userData.pop = 0; g.scale.setScalar(0.01); } if (b.up) this.fence(b);
+    if (b.left) this.scaffold(b, g); else if (!quiet && !side) { g.userData.pop = 0; g.scale.setScalar(0.01); } if (b.up) this.fence(b);
   }
-  rebuild(b, pop) { this.dropBuilding(b); this.addBuilding(b, true); const g = this.buildings.get(b); if (g && pop !== undefined && !b.left) g.userData.pop = pop; }
+  rebuild(b, pop) { this.dropBuilding(b); this.addBuilding(b, true); const g = this.buildings.get(b); if (g && pop !== undefined && !b.left && !g.userData.hut) g.userData.pop = pop; }
   fence(b) { const g = this.buildings.get(b); if (!g || g.userData.rig) return; g.updateMatrixWorld(true); g.userData.rig = this.rig(b, g, new THREE.Box3().setFromObject(g).max.y); }      // szintlépés alatt csak állvány áll a ház körül
   moved(o) {
     this.dirtyGrass = true; if (NATURE[o.type]) { this.dirtyTrees = true; return; } if (!o.tiles) return this.rebuild(o, 0.35);
@@ -332,11 +334,12 @@ export class World {
   }
   // építkezés: a ház alulról fölfelé készül el, körülötte állvány és faanyag
   scaffold(b, g) {
-    g.updateMatrixWorld(true); const h = new THREE.Box3().setFromObject(g).max.y, plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
-    g.traverse(o => { if (!o.isMesh) return; const m = o.material.clone(); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; m.clippingPlanes = [plane]; m.clipShadows = true; m.side = THREE.DoubleSide; o.userData.done = o.material; o.material = m; });
+    const part = g.userData.stuff || g; g.updateMatrixWorld(true); const h = new THREE.Box3().setFromObject(part).max.y, plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+    part.traverse(o => { if (!o.isMesh) return; const m = o.material.clone(); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; m.clippingPlanes = [plane]; m.clipShadows = true; m.side = THREE.DoubleSide; o.userData.done = o.material; o.material = m; });
     g.userData.site = { b, plane, h, s: this.rig(b, g, h), base: g.position.y };
   }
   rig(b, g, h) {
+    const hut = g.userData.hut; if (hut) b = { i: b.i, j: b.j, w: hut.w + 0.6, d: hut.d + 0.4 };      // a birtokrészen csak a ház köré kerül állvány
     const k = new Kit(), W = b.w / 2 - 0.12, D = b.d / 2 - 0.12, H = Math.min(1.7, Math.max(0.7, h * 0.8)); reseed(b.i * 31 + b.j * 7 + 3);
     const nx = Math.max(1, Math.round(b.w / 1.4)), nz = Math.max(1, Math.round(b.d / 1.4));
     for (let a = 0; a <= nx; a++) for (const s of [-1, 1]) k.rod([-W + 2 * W * a / nx, 0, s * D], [-W + 2 * W * a / nx, H, s * D], 0.022, '#c7a36c', { vary: 0.1 });
@@ -344,15 +347,15 @@ export class World {
     for (const y of [0.45, 0.92, 1.4]) if (y < H) { for (const s of [-1, 1]) { k.box(2 * W + 0.12, 0.025, 0.16, '#b98f5a', 0, y, s * D, { vary: 0.12 }); k.box(0.16, 0.025, 2 * D + 0.12, '#b98f5a', s * W, y, 0, { vary: 0.12 }); } }
     k.rod([-W + 0.1, 0, D + 0.1], [-W + 0.35, H, D + 0.02], 0.014, '#8a6242'); k.rod([-W + 0.24, 0, D + 0.1], [-W + 0.49, H, D + 0.02], 0.014, '#8a6242'); for (let i = 1; i < H * 7; i++) { const t = i / (H * 7); k.rod([-W + 0.1 + 0.25 * t, H * t, D + 0.1 - 0.08 * t], [-W + 0.24 + 0.25 * t, H * t, D + 0.1 - 0.08 * t], 0.01, '#8a6242', { seg: 4 }); }
     for (let i = 0; i < 6; i++) k.box(0.75, 0.05, 0.1, '#cfa771', W * 0.45 + (i % 2) * 0.05, 0.03 + (i / 3 | 0) * 0.055, D * 0.55 + (i % 3) * 0.12, { vary: 0.14 }); k.add(new THREE.ConeGeometry(0.24, 0.2, 10), '#d9c08c', { p: [-W * 0.4, 0.1, D * 0.6] });
-    const s = mesh(k.build()); s.position.copy(g.position); this.scene.add(s); return s;
+    const s = mesh(k.build()); s.position.copy(g.position); if (hut) s.position.add(V.set(hut.x, hut.y, hut.z)); this.scene.add(s); return s;
   }
   finish(b) {
     const g = this.buildings.get(b), q = g?.userData.site; if (!q) return; this.scene.remove(q.s); q.s.traverse(o => o.geometry?.dispose()); delete g.userData.site;
-    g.traverse(o => { if (o.userData.done) { o.material.dispose(); o.material = o.userData.done; delete o.userData.done; } }); g.userData.pop = 0.35;
+    g.traverse(o => { if (o.userData.done) { o.material.dispose(); o.material = o.userData.done; delete o.userData.done; } }); if (!g.userData.hut) g.userData.pop = 0.35;
   }
   dropBuilding(b) {
     if (NATURE[b.type]) { this.dirtyTrees = true; return; }
-    const g = this.buildings.get(b); if (g) { for (const s of [g.userData.site?.s, g.userData.rig]) if (s) { this.scene.remove(s); s.traverse(o => o.geometry?.dispose()); } this.scene.remove(g); this.buildings.delete(b); } this.dirtyGrass = true;
+    const g = this.buildings.get(b); if (g) { for (const s of [g.userData.site?.s, g.userData.rig]) if (s) { this.scene.remove(s); s.traverse(o => o.geometry?.dispose()); } this.scene.remove(g); this.buildings.delete(b); if (g.userData.hut) { setWings(this.sim.buildings.filter(q => wings.includes(q))); this.plates.splice(this.plates.indexOf(g.userData.plate), 1); } } this.dirtyGrass = true;
   }
 
   // --- táblák -------------------------------------------------------------

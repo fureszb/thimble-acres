@@ -48,7 +48,7 @@ export const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">$
 
 const TOOLS = ['szant', 'epit', 'gep', 'piac', 'rendel', 'bank', 'bont'], SPEEDS = { all: 0, x1: 1, x2: 2, x4: 4 };
 // melyik épület mit nyer egy szinttel
-const gain = b => { const B = BUILDINGS[b.type] || {}; return L.ui.levelGain[B.storage ? 'tarol' : B.proc ? 'uzem' : B.animal ? 'udvar' : B.fruit ? 'kert' : b.type]; };
+const gain = b => { const B = BUILDINGS[b.type] || {}; if (B.grow) return L.ui.roomGain(B.storage * B.grow); return L.ui.levelGain[B.storage ? 'tarol' : B.proc ? 'uzem' : B.animal ? 'udvar' : B.fruit ? 'kert' : b.type]; };
 // az Építés ablak fülei: melyik épület hová való
 const BUILD_TABS = { allat: 'mancs', kert: 'level', uzem: 'csavar', birtok: 'mag', szolg: 'epit', disz: 'unnep' }, tabOf = (k, B) => B.deco || B.gift ? 'disz' : B.animal ? 'allat' : B.fruit ? 'kert' : B.proc ? 'uzem' : PIECES[k] || B.bee || ['uveghaz', 'banya'].includes(k) ? 'birtok' : 'szolg';
 const SETTINGS = { jatekosok: 'seta', ertes: 'csengo', farm: 'epit', hang: 'hang', nyelv: 'beszed', ment: 'lista', sugo: 'cel' };
@@ -181,7 +181,7 @@ export class UI {
       const k = s.herdK(b), buy = s.herdPrice(b, true), full = b.n >= s.room(b); m.kedv = [b.mood, b.mood < 40];
       h += `<div class="adat"><span>${U.animals}</span><b>${b.n} / ${s.room(b)}</b></div>${meter('kedv', U.mood)}<p>${B.ride ? U.rideOut(ft(s.rideOf(b)), s.feedOf(b)) : U.herdOut(Object.entries(B.out).map(([g, q]) => L.qty(Math.round(q * k * 10) / 10, g)).join(', '), s.feedOf(b))}</p><button class="gomb" id="etet" data-a="etet" ${b.fed ? 'disabled' : ''}>${ico('sziv')}${b.fed ? U.fedToday : U.handFeed}</button><div class="ket"><button class="gomb m" id="allatvesz" data-a="allatvesz" ${full || s.money < buy ? 'disabled' : ''}>${U.buyAnimal(ft(buy))}</button><button class="gomb m" id="allatelad" data-a="allatelad" ${b.n > 2 ? '' : 'disabled'}>${U.sellAnimal(ft(s.herdPrice(b)))}</button></div><p class="halk">${full ? U.herdFull : s.season === 3 ? U.moodCold : U.moodHint}</p>`;
     }
-    if (B.storage) { h += this.store(true); Object.assign(m, this.storeMeter()); }
+    if (B.storage) { h += `<p>${U.storeHere(s.roomIn(b))}</p>${this.store(true)}`; Object.assign(m, this.storeMeter()); }
     if (b.p) h += this.piece(b, m);
     if (B.out && !B.animal && !B.when) h += `<p>${U.outDay(Object.entries(B.out).map(([g, q]) => L.qty(Math.round(q * s.fruitK(b) * 10) / 10, g)).join(', '))}</p>`;
     if (B.guests) h += `<p>${U.guestDay(ft(s.guestPay(b)))}</p>`; if (B.dung) h += `<p>${U.dungDay(B.dung, s.dungCap)}</p>${this.g.visit ? '' : `<p class="halk">${U.dungHint(s.dung)}</p>`}`;
@@ -280,7 +280,7 @@ export class UI {
   }
   letter(n, then) { const S = L.story[n - 1], U = L.ui; this.ask(S.title, `${S.text}</p><p class="alairas">${U.sign}`, U.gotIt, () => { this.g.read(n); then?.(); }, '', null, true); }
   p_epit() {
-    const s = this.sim, ch = s.chapter, U = L.ui, tab = this.btab, card = ([k, B]) => { const free = s.gifts[k] > 0, lock = !free && (B.ch || 0) > ch, c = s.buildCost(k), n = s.buildings.filter(b => b.type === k).length; return `<button class="kartya" id="b-${k}" data-a="epit" data-v="${k}" ${s.money < c || lock || (B.gift && !free) ? 'disabled' : ''}>${this.img('b_' + k)}<b>${B.name}${n && !B.deco ? ` <i class="darab">${n}</i>` : ''}</b><span class="ar">${free ? U.giftHave(s.gifts[k]) : B.gift ? U.giftNone : lock ? U.fromChapter(B.ch) : ft(c)}</span>${lock || free || B.gift ? '' : this.mats(s.matOf(B))}<small>${B.info}</small>${B.days && !free ? `<small>${U.buildDays(B.days)}</small>` : ''}</button>`; };
+    const s = this.sim, ch = s.chapter, U = L.ui, tab = this.btab, card = ([k, B]) => { const free = s.gifts[k] > 0, full = s.full(k), lock = !free && (B.ch || 0) > ch, c = s.buildCost(k), n = s.buildings.filter(b => b.type === k).length; return `<button class="kartya" id="b-${k}" data-a="epit" data-v="${k}" ${s.money < c || lock || full || (B.gift && !free) ? 'disabled' : ''}>${this.img('b_' + k)}<b>${B.name}${n && !B.deco ? ` <i class="darab">${n}</i>` : ''}</b><span class="ar">${full ? U.haveOne : free ? U.giftHave(s.gifts[k]) : B.gift ? U.giftNone : lock ? U.fromChapter(B.ch) : ft(c)}</span>${lock || full || free || B.gift ? '' : this.mats(s.matOf(B))}<small>${B.info}</small>${B.days && !free ? `<small>${U.buildDays(B.days)}</small>` : ''}</button>`; };
     const E = Object.entries(BUILDINGS).filter(([k, B]) => !B.wild && tabOf(k, B) === tab), grid = l => `<div class="racs">${l.join('')}</div>`, road = `<button class="kartya" id="b-ut" data-a="ut">${this.img('b_ut')}<b>${U.road}</b><span class="ar">${U.perTile(ft(COST.roadTile))}</span><small>${U.roadInfo}</small></button>`;
     return { t: U.build, h: `${this.tabs('epf', 'btab', BUILD_TABS, U.buildTabs, tab)}${this.stockLine()}${grid([...(tab === 'szolg' ? [road] : []), ...E.filter(e => !e[1].gift).map(card)])}${tab === 'disz' ? `<h3>${U.gifts}</h3>${grid(E.filter(e => e[1].gift).map(card))}` : ''}<p class="halk">${U.matHint}</p><div class="ket"><button class="gomb m" id="mozgatas" data-a="mozgatas">${ico('mozgat')}${U.move}</button><button class="gomb m" id="foldek" data-a="foldek">${ico('elado')}${U.landForSale}</button></div>` };
   }
@@ -391,9 +391,9 @@ export class UI {
       for (const f of s.fields) { const kind = f.hold ? 'szunet' : f.full ? 'tele' : f.stage === 'erett' ? 'sarlo' : f.stage === 'no' && f.moist < 14 && s.season !== 3 ? 'csepp' : ['ures', 'tarlo'].includes(f.stage) && !s.taken(f) && s.season !== 3 ? 'mag' : null; if (kind) want.set(f, { kind, y: 0.75, at: at(f), go: () => this.g.select(f) }); }
       for (const b of s.sites) want.set(b, { kind: b.up ? 'fejl' : 'epul', y: 1.5, at: at(b), go: () => this.g.select(b), p: (1 - (b.left || b.up) / s.siteDays(b)) * 100 });
       for (const [p, P] of PLOTS.entries()) if (s.chapter > 1 && s.canLand(p) && !s.daily) want.set(P, { kind: 'elado', y: 1, at: at(P), go: () => this.g.selectLand(p) });
-      const Q = this.storeMood(); for (const b of s.buildings) {
-        if (b.left) continue; const B = BUILDINGS[b.type], p = b.p; if (B?.storage) want.set(b, { kind: `${Q.face} ${Q.p}%`, y: b.type === 'silo' ? 2 : 1.7, at: at(b), title: `${L.ui.granary}: ${L.ui.fill(Q.p)}`, wide: true, go: () => this.g.select(b) });
-        const kind = !p || b.up ? null : b.type === 'szolo' && !p.care && s.season < 2 ? 'ollo' : b.type === 'to' && p.fish >= s.fishMax(b) * 0.9 ? 'hal' : b.type === 'to' && !p.fish && s.season < 2 ? 'mag' : null; if (kind) want.set(b, { kind, y: 1.6, at: at(b), go: () => this.g.select(b) });
+      const Q = this.storeMood(); let store = s.buildings.find(b => BUILDINGS[b.type]?.storage && !b.left); for (const b of s.buildings) {
+        if (b.left) continue; const B = BUILDINGS[b.type], p = b.p; if (b === store) want.set(b, { kind: `${Q.face} ${Q.p}%`, y: b.type === 'silo' ? 2 : 1.7, at: at(b), title: `${L.ui.granary}: ${L.ui.fill(Q.p)}`, wide: true, go: () => this.g.select(b) });
+        const kind = !p || b.up ? null : b.type === 'szolo' && !p.care && s.season < 2 ? 'ollo' : b.type === 'to' && p.fish >= s.fishMax(b) * 0.9 ? 'hal' : b.type === 'to' && !p.fish && s.season < 2 ? 'mag' : null; if (kind) want.set(b, { kind, y: b.type === 'szolo' ? 2.9 : 1.6, at: at(b), go: () => this.g.select(b) });
       }
       const F = this.g.life.folk; if (F.guest && !F.guest.away) want.set(F.guest, { kind: 'beszed', y: 0.85, at: [F.guest.x, F.guest.z], go: () => this.g.interact({ kind: 'beszel', id: F.guest.id }) }); if (F.fox && !F.fox.flee) want.set(F.fox, { kind: 'roka', y: 0.5, at: [F.fox.x, F.fox.z], go: () => this.g.interact({ kind: 'uz' }) });
       if (s.fest && !s.fest.done) want.set(s.fest, { kind: 'unnep', y: 1.6, at: [-2.6, 0.5], go: () => this.open('unnep') });

@@ -5,7 +5,7 @@ import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
 import { dump, revive, digest, step } from '../js/sync.js';
 import { NATURE, DAY_SEC, PARTS, GOODS, BUILDINGS } from '../js/data.js';
-import { N } from '../js/map.js';
+import { N, isSide } from '../js/map.js';
 
 const farms = JSON.parse(readFileSync(new URL('./regi-szigetes.json', import.meta.url))), copy = o => structuredClone(o), ISLES = ['szolo', 'erdo', 'to'];
 const kept = (what, was, s) => {
@@ -28,11 +28,20 @@ for (const [n, was] of farms.entries()) for (const [what, make] of [[`közös fa
   const t = make(); assert.equal(digest(s), digest(t)); assert.deepEqual(new Sim(JSON.parse(JSON.stringify(s.save()))).save(), s.save()); const a = revive(copy(JSON.parse(JSON.stringify(dump(s))))), b = revive(copy(dump(s))); assert.equal(digest(a.sim), digest(s)); assert.equal(a.sim.buildings.length, s.buildings.length);
   for (let i = 1; i < DAY_SEC * 20; i++) { step(a.sim, a.fleet, 4, i); step(b.sim, b.fleet, 4, i); } assert.equal(digest(a.sim), digest(b.sim)); assert.ok(a.sim.day >= s.day + 3 && Number.isFinite(a.sim.money));
 }
-{ // teleépített tanya: a sziget nem ront le semmit, hanem ingyen lerakható marad, a termése a raktárba kerül
+{ // teleépített tanya: a szőlőhegy, az erdő és a tó a tanya mellé kerül, a rácson semmit sem ront le
   const was = farms[1], d = copy(was.dump), q = revive(copy(d)).sim, id = () => d.raw.nextId++; const before = new Set(d.buildings.map(b => b.id)); d.buildings = d.buildings.filter(b => !NATURE[b.type]); Object.assign(d.raw.pieces.szolo, { must: 5 }); Object.assign(d.raw.pieces.to, { fish: 30 }); d.raw.stock = {}; const taken = new Set(q.grid.flatMap((c, k) => c && !(typeof c === 'object' && (!before.has(c.id) || NATURE[c.type])) ? [k] : []));
   for (let k = 0; k < q.grid.length; k++) if (!taken.has(k) && k % N % 3 === 0) d.buildings.push({ id: id(), type: 'pad', i: k % N, j: Math.floor(k / N), w: 1, d: 1 }); const count = d.buildings.length + d.buildings.filter(b => b.type === 'gyumolcsos').length, { sim: s } = revive(d);
-  assert.equal(s.buildings.length, count, 'eltűnt vagy lett valami'); for (const k of ISLES) assert.equal(s.gifts[k], 1, k); assert.equal(s.stock.bor, 20); assert.equal(s.stock.hal, 30);
-  const m = s.money; for (const b of s.buildings.filter(b => b.type === 'pad')) s.drop(b); assert.ok(s.build('to', ...s.roomFor('to')), 'az ajándék tó nem rakható le'); assert.equal(s.money, m); assert.equal(s.gifts.to, 0);
+  assert.equal(s.buildings.length, count + ISLES.length, 'eltűnt vagy lett valami'); for (const k of ISLES) { const [b] = s.pieces(k); assert.ok(isSide(b.i, b.j), k); } assert.equal(s.pieces('szolo')[0].p.must, 5); assert.equal(s.pieces('to')[0].p.fish, 30);
+}
+// a kis, rácsra épített szőlők, erdők és tavak mind megmaradnak: a tanya oldalához kerülnek, a szintjük, a termésük és minden más változatlan
+for (const [n, was] of JSON.parse(readFileSync(new URL('./regi-kicsik.json', import.meta.url))).entries()) for (const [what, make] of [[`kicsi, közös ${n}`, () => revive(copy(was.dump)).sim], [`kicsi, mentés ${n}`, () => new Sim(copy(was.save))]]) {
+  const s = make(), D = was.dump, side = b => ISLES.includes(b.type), spots = new Set(); assert.equal(s.buildings.length, D.buildings.length, what); assert.equal(s.money, D.raw.money, what); assert.deepEqual(s.stock, D.raw.stock, what); assert.deepEqual(s.gifts, D.raw.gifts, what); assert.equal(s.fields.length, D.fields.length);
+  for (const b of D.buildings) { const q = s.buildings.find(q => q.id === b.id); assert.ok(q, `${what}: ${b.type}`); for (const k of ['type', 'lvl', 'n', 'mood', 'rec', 'cub', ...(side(b) ? [] : ['i', 'j', 'w', 'd'])]) assert.deepEqual(q[k] || 0, b[k] || 0, `${what}: ${b.type}.${k}`); assert.ok(Math.abs((q.left || 0) - (b.left || 0)) < 0.01); if (b.p) assert.deepEqual(q.p, b.p); if (side(b)) { assert.ok(isSide(q.i, q.j) && q.w === 10 && q.d === 12, what); spots.add(q.i + ',' + q.j); for (const [i, j] of [[b.i, b.j], [b.i + 4, b.j + 3]]) assert.equal(s.cell(i, j), null, `${what}: a régi helye szabad`); } }
+  assert.equal(spots.size, D.buildings.filter(side).length, what); assert.equal(s.buildings.filter(b => b.type === 'silo').length, D.buildings.filter(b => b.type === 'silo').length); assert.ok(s.capacity >= 300 + 250 * s.buildings.filter(b => b.type === 'silo').length);
+  const t = make(); assert.equal(digest(s), digest(t)); assert.deepEqual(new Sim(JSON.parse(JSON.stringify(s.save()))).save(), s.save()); const a = revive(copy(dump(s))), b = revive(copy(dump(s))); assert.equal(digest(a.sim), digest(s)); for (let i = 1; i < DAY_SEC * 10; i++) { step(a.sim, a.fleet, 4, i); step(b.sim, b.fleet, 4, i); } assert.equal(digest(a.sim), digest(b.sim));
+}
+{ // ha már egyetlen hely sincs, a kimaradó ajándékként újra lerakható, a termése és a szintje ára megvan
+  const d = copy(farms[0].dump), s0 = revive(d).sim, e = dump(s0), b = e.buildings.find(b => b.type === 'szolo'); for (let n = 0; n < 9; n++) e.buildings.push({ ...copy(b), id: e.raw.nextId++, i: 3, j: 3, lvl: 2, p: { ...b.p, must: 2 } }); e.raw.stock = {}; const all = e.buildings.filter(b => ISLES.includes(b.type)).length, s = revive(e).sim, put = s.buildings.filter(b => ISLES.includes(b.type)).length; assert.ok(put >= 6 && put <= 8); assert.equal(s.gifts.szolo, all - put); assert.equal(s.money, e.raw.money + (all - put) * 144000); assert.equal(s.stock.bor, (all - put) * 8);
 }
 for (const k in GOODS) assert.ok(new Sim(copy(farms[0].save)).prices[k], k); for (const k of ISLES) assert.ok(BUILDINGS[k]);
 console.log('A régi tanyák minden eredménye megmarad.');

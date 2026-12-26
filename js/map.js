@@ -169,9 +169,27 @@ export function roadMask(x, z) {
 export const PLOTS = Array.from({ length: 6 }, (_, p) => ({ i: p % 2 * 14, j: N + (p >> 1) * 9, w: 14, d: 9 }));
 export const plotOf = (i, j) => j < N ? -1 : Math.floor((j - N) / 9) * 2 + (i >= 14 ? 1 : 0);
 
-export const edge = { x0: -HALF, x1: HALF };   // meddig mehet a kamera
+// --- nagy birtokrészek a tanya két oldalán: szőlőhegy, erdő, tó -----------------
+// Az építési rácson kívül, a szélükkel a tanyához illeszkednek. SIDES: a lehetséges helyek bal felső csempéje, a megszokottak elöl.
+export const WING = { w: 10, d: 12 }, SIDES = [[N, 0], [-WING.w, 18], [N, 18], [-WING.w, 0], [N, 30], [-WING.w, 30], [N, 42], [-WING.w, 42]];
+export const isSide = (i, j) => SIDES.some(([a, b]) => a === i && b === j);
+// u: a tanya szélétől kifelé, v: dél felé. HUT: a ház helye és mérete, JETTY: a stég u és v határai
+export const LAKE_AT = [5.7, 5.9], LAKE_R = [3.9, 4.4], JETTY = [1.6, 3.72, 4.95, 5.65], HUT = { szolo: [0.95, 8.3, 2, 2.4], erdo: [2.2, 4.8, 2.2, 2], to: [1, 5.3, 1.2, 1.8] };
+export const terrace = (u, z) => smooth(0.13, 0.96, u / WING.w + (noise(z * 0.25, 4) - 0.5) * 0.14) * 5.4;
+export const wingU = (b, x) => b.i < 0 ? -HALF - x : x - HALF, wingV = (b, z) => z + HALF - b.j;
+export function wingHeight(b, x, z) {
+  const u = wingU(b, x), v = wingV(b, z), side = height(b.i < 0 ? -HALF : HALF, z) * (1 - smooth(0, 4, u));      // a tanya széle magasságából simul ki
+  if (b.type === 'szolo') { const t = terrace(u, z), f = t - Math.floor(t); return side + (Math.floor(t) + smooth(0.6, 1, f)) / 2 + noise(x * 0.9, z * 0.9) * 0.05 * smooth(0, 1, u); }
+  if (b.type === 'erdo') return side + smooth(0.3, 3.2, u) * noise(x * 0.3 + 5, z * 0.3) * 1.25;
+  const r = Math.hypot((u - LAKE_AT[0]) / LAKE_R[0], (v - LAKE_AT[1]) / LAKE_R[1]) + (noise(x * 0.8, z * 0.8) - 0.5) * 0.16;
+  return side + lerp(smooth(0.95, 1.25, r) * noise(x * 0.5, z * 0.5) * 0.25 * smooth(0, 2, u), -0.95, smooth(1, 0.6, r));
+}
+export const wings = [], edge = { x0: -HALF, x1: HALF };   // a képen lévő tanya birtokrészei; edge: meddig mehet a kamera
+export function setWings(list) { wings.splice(0, wings.length, ...list); edge.x0 = list.some(b => b.i < 0) ? -HALF - WING.w : -HALF; edge.x1 = list.some(b => b.i > 0) ? HALF + WING.w : HALF; }
+// melyik birtokrészen áll; k: ennyivel a tanya szélén belülről is
+export const wingAt = (x, z, k = 0) => Math.abs(x) <= HALF - k ? undefined : wings.find(b => { const u = wingU(b, x), v = wingV(b, z); return u > -k - 1e-9 && u <= WING.w && v >= 0 && v <= WING.d; });
 // talajszint bárhol; null: a makett szélén túl
-export function ground(x, z) { return Math.abs(x) <= HALF && z >= -HALF && z <= SOUTH ? height(x, z) : null; }
+export function ground(x, z) { if (Math.abs(x) <= HALF) return z >= -HALF && z <= SOUTH ? height(x, z) : null; const b = wingAt(x, z); return b ? wingHeight(b, x, z) : null; }
 // ahová a láb lép
 setMap(0);
 export const footing = (x, z) => bridgeHeight(x, z) ?? Math.max(-0.12, ground(x, z) ?? 0);

@@ -1,7 +1,7 @@
 // Az összes makettdarab: épületek, gépek, állatok, növények. Minden kódból épül, külső modell nélkül.
 import * as THREE from 'three';
 import { Kit, mesh, matProp, matMetal, matTree, matAnimal, reseed, rnd } from './kit.js';
-import { ANIMALS, KERT, PIECES } from './data.js';
+import { ANIMALS, KERT } from './data.js';
 import { WORKS } from './works.js';
 import { BASE, dress, inOrchard } from './estate.js';
 import { flora, FLORA_GRID } from './flora.js';
@@ -215,7 +215,7 @@ export const rockGeo = () => { const k = new Kit(); rock(k); return k.geo(); };
 
 // épületszintek: minden szint kap valami láthatót
 const SIZE = { haz: [2.62, 1.72, 1.5], gepszin: [4.8, 1.8, 1.05] };
-function adorn(type, lvl, w, d, h) {
+export function adorn(type, lvl, w, d, h) {
   const k = new Kit(), x = w / 2 - 0.1, z = d / 2 - 0.1; reseed(lvl * 31 + type.length);
   if (type === 'haz') {
     if (lvl >= 2) { k.box(0.62, 0.66, 0.62, C.meszelt, -1.12, 0.05, 0.5); k.box(0.66, 0.14, 0.66, C.kek, -1.12, 0.05, 0.5); k.window(0.24, 0.26, -1.12, 0.3, 0.82, 0, C.kek); k.add(new THREE.ConeGeometry(0.52, 0.42, 4), C.cserep, { p: [-1.12, 0.91, 0.5], r: [0, PI / 4, 0] }); }
@@ -236,14 +236,14 @@ const sails = () => { const k = new Kit(); for (let i = 0; i < 4; i++) { const a
 const rotor = () => { const k = new Kit(); for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2; k.box(0.075, 0.26, 0.01, i % 2 ? '#eef1f2' : '#cfd6da', 0, 0.09, 0, { r: [0, 0.4, 0] }); const g = k.parts.pop(); g.rotateZ(a); k.parts.push(g); } k.ball(0.045, C.piros); k.add(new THREE.TorusGeometry(0.34, 0.008, 4, 28), '#8b9196'); return mesh(k.build()); };
 
 const cache = {};
-const FLAT = new Set([...ANIMALS, 'mehes', 'uveghaz', ...Object.keys(PIECES), ...Object.keys(KERT)]);
-export function building(type, lvl = 1, w, d, waterMat) {
+const FLAT = new Set([...ANIMALS, 'mehes', 'uveghaz', ...Object.keys(KERT)]);
+export function building(type, lvl = 1, w, d) {
   if (!cache[type]) { reseed(type.length * 7919 + 13); const k = new Kit(); B[type](k); cache[type] = k.build(); }
   const g = mesh(cache[type], type === 'silo' || type === 'szelkut' || type === 'kupa' ? matMetal : matProp);
   if (type === 'malom') { const s = sails(); s.position.set(0, 1.53, 0.7); g.add(s); g.userData.anim = (t, dt, wind) => { s.rotation.z -= dt * (0.25 + wind * 0.9); }; }
   if (type === 'szelkut') { const s = rotor(); s.position.set(0, 1.75, 0.18); g.add(s); g.userData.anim = (t, dt, wind) => { s.rotation.z -= dt * (0.8 + wind * 3); }; }
   if (type === 'golya') { const s = stork(); s.position.set(0, 1.74, 0); s.scale.setScalar(1.1); g.add(s); g.userData.anim = (t, dt, w, season) => { s.visible = season !== 3; s.rotation.y = Math.sin(t * 0.13) * 1.5; s.userData.head.rotation.x = Math.max(0, Math.sin(t * 0.7)) * -0.9; }; }
-  if (BASE[type]) dress(g, type, { treeGeo, farTree, vineGeo, grapeGeo }, waterMat);
+  if (BASE[type]) dress(g, type, treeGeo);
   if (lvl > 1) {
     const [W, D, H] = SIZE[type] || [w, d, new THREE.Box3().setFromObject(g).max.y];
     if (!SIZE[type] && !FLAT.has(type)) { const y = 1 + 0.07 * (lvl - 1); for (const c of g.children) c.scale.y = y; }      // magasabb falak, nagyobb tárolók

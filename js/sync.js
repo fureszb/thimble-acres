@@ -3,6 +3,7 @@ import { Sim, splitOrchard } from './sim.js';
 import { Fleet, Track } from './fleet.js';
 import { setMap, baseGrid, idx } from './map.js';
 import { newTeam, freshTasks } from './team.js';
+import { BUILDINGS } from './data.js';
 
 export const RATE = 20, STEP = 1 / RATE;     // képkocka másodpercenként; a sebesség a képkockánkénti lépések száma
 const SKIP = new Set(['handlers', 'flat', 'grid', 'fields', 'buildings', 'machines', 'roads', 'mine', 'shared', 'who', 'me']);
@@ -25,9 +26,9 @@ export function revive(d) {
   d = structuredClone(d); const s = Object.create(Sim.prototype), full = (setMap(...d.raw.map), baseGrid()), old = isOld(d); if (old) d.flat.push(...full.slice(d.flat.length)); const far = 'pieces' in d.raw, pieces = far ? islands(d) : null;
   Object.assign(s, { handlers: {}, flat: d.flat, grid: [...d.flat] }, d.raw, { roads: new Set(d.roads), fields: d.fields.map(field), buildings: d.buildings });
   for (const k of d.roads) s.grid[k] = 'ut'; for (const k of s.roadJobs) s.grid[k] = 'utalap';
-  for (const b of s.buildings) for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) s.grid[idx(b.i + x, b.j + y)] = b;
+  for (const b of s.buildings) if (!BUILDINGS[b.type]?.wing) for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) s.grid[idx(b.i + x, b.j + y)] = b;
   for (const f of s.fields) s.markField(f);
-  s.machines = d.machines.map(m => machine(m, s.fields)); const late = !d.raw.hands; if (late) s.extend(); s.team ||= newTeam(); if (old) s.modernize(); if (far) s.settle(pieces); freshTasks(s.team); return { sim: s, fleet: new Fleet(s) };
+  s.machines = d.machines.map(m => machine(m, s.fields)); const late = !d.raw.hands; if (late) s.extend(); s.team ||= newTeam(); if (old) s.modernize(); if (far) s.settle(pieces); s.attach(); freshTasks(s.team); return { sim: s, fleet: new Fleet(s) };
 }
 
 // ha a táblák, épületek, utak és gépek ugyanazok, elég a számokat helyben átírni; különben hamis, és újra kell építeni a jelenetet

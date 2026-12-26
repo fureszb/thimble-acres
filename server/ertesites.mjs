@@ -21,10 +21,10 @@ export class Notifier {
     if (this.pair) return this.pair; try { return this.pair = JSON.parse(readFileSync(this.file, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     const pair = webpush.generateVAPIDKeys(); writeFileSync(this.file, JSON.stringify(pair), { mode: 0o600, flag: 'wx' }); return this.pair = pair;
   }
-  // hamis: ez az eszköz már nem él, a feliratkozás törölhető
-  async send(sub, message) {
-    if (!this.site) return true;
-    try { await this.post(sub, JSON.stringify(message), { TTL: 6 * 3600, timeout: 10000, urgency: 'normal', vapidDetails: { subject: this.site, ...this.keys } }); return true; }
-    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) return false; if (Date.now() - this.quiet > 3600e3) { this.quiet = Date.now(); console.error('értesítés', e.statusCode || e.code || e.message); } return true; }
+  // hamis: ez az eszköz már nem él, a feliratkozás törölhető; null: most nem sikerült elküldeni; urgent: az alvó telefon is azonnal jelez
+  async send(sub, message, urgent) {
+    if (!this.site) return null;
+    try { await this.post(sub, JSON.stringify(message), { TTL: 6 * 3600, timeout: 10000, urgency: urgent ? 'high' : 'normal', vapidDetails: { subject: this.site, ...this.keys } }); return true; }
+    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) return false; if (Date.now() - this.quiet > 3600e3) { this.quiet = Date.now(); console.error('értesítés', e.statusCode || e.code || e.message); } return null; }
   }
 }

@@ -1,6 +1,6 @@
 // A felfogadott munkások figurái. A munkát a szimuláció végzi, itt csak az látszik, ki merre jár.
 import * as THREE from 'three';
-import { HALF, tileX } from './map.js';
+import { HALF, HUT, WATER_Y, tileX } from './map.js';
 import { KERT } from './data.js';
 import { Kit, mesh } from './kit.js';
 import { farmer } from './models.js';
@@ -28,7 +28,8 @@ export class Crew {
     const list = { etet: () => of(b => b.n), intezo: () => of(b => ['haz', 'silo', 'pajta', 'gepszin'].includes(b.type)), szerelo: () => { const bad = s.machines.filter(q => q.broken || q.fix); return bad.length ? bad.map(q => q.gate ||= { at: q }) : of(b => b.type === 'gepszin'); }, kertesz: () => [...s.fields.filter(f => f.stage === 'no'), ...of(b => KERT[b.type] || b.type === 'szolo' || b.type === 'uveghaz')], erdesz: () => of(b => b.type === 'erdo'), halasz: () => of(b => b.type === 'to'), elado: () => of(b => b.type === 'bolt'), epito: () => s.buildings.filter(b => b.left || b.up) }[h.job]();
     if (!list.length) { m.yard = null; return rest; } if (!list.includes(m.yard) || m.wait <= 0) { const b = m.yard = list[Math.floor(Math.random() * list.length)]; m.wait = 12 + Math.random() * 12; m.near = 1e9; m.u = Math.random(); }
     const b = m.yard; if (b.at) return [b.at.x + Math.cos(b.at.h) * 0.6, b.at.z - Math.sin(b.at.h) * 0.6, true]; const cx = b.i - HALF + b.w / 2, cz = b.j - HALF + b.d / 2; if (b.tiles) return [tileX(b.i + Math.floor(m.u * b.w)), tileX(b.j + Math.floor(m.u * 7.3 % 1 * b.d)), true];
-    const q = { to: [0.9, 0.75], erdo: [1.5, -0.45], szolo: [-1.55 + Math.floor(m.u * 4) * 0.78, -0.4], bolt: [0, 0.5], haz: [0.6, 1.1], uveghaz: [0, 0.95] }[b.type] || (KERT[b.type] ? [-1 + m.u * 2, 0.02] : null); return q ? [cx + q[0], cz + q[1], true] : [b.i - HALF + b.w * 0.72, b.j - HALF + b.d + (b.left || b.up ? 0.15 : 0.25), true];
+    if (HUT[b.type]) { const w = m.u * 7.3 % 1, [u, v] = b.left ? [-0.5, 5.3] : b.up ? [HUT[b.type][0], HUT[b.type][1] + 1.3] : { to: [3.3, 5.3], erdo: [2 + m.u * 6, 2.2 + w * 0.8], szolo: [2.4 + m.u * 5, 1.5 + w * 9] }[b.type]; return [(b.i < 0 ? -1 : 1) * (HALF + u), b.j - HALF + v, true]; }
+    const q = { bolt: [0, 0.5], haz: [0.6, 1.1], uveghaz: [0, 0.95] }[b.type] || (KERT[b.type] ? [-1 + m.u * 2, 0.02] : null); return q ? [cx + q[0], cz + q[1], true] : [b.i - HALF + b.w * 0.72, b.j - HALF + b.d + (b.left || b.up ? 0.15 : 0.25), true];
   }
   step(m, gx, gz, dt, sp) {
     if (Math.hypot(gx - m.x, gz - m.z) < 0.14) { m.v += (0 - m.v) * Math.min(1, dt * 9); m.stuck = 0; m.path = null; return true; } let [tx, tz] = this.life.via(m.x, m.z, gx, gz); if (tx !== m.vx || tz !== m.vz) { m.vx = tx; m.vz = tz; m.near = 1e9; m.path = null; }
@@ -47,7 +48,7 @@ export class Crew {
       if (run) m.wait -= dt; const [tx, tz, work] = poor ? [-2.3 + i * 0.45, 1.2, false] : this.goal(h, m, i); if (m.tx !== tx || m.tz !== tz) { m.tx = tx; m.tz = tz; m.near = 1e9; }
       const there = run ? this.step(m, tx, tz, dt, 1.3 * fast) : (m.v = 0, true), busy = there && work && run; m.phase += m.v * dt * 9.5; const sw = Math.sin(m.phase) * Math.min(0.75, m.v * 0.5), y = this.life.floor(m.x, m.z);
       m.mesh.position.set(m.x, y + 0.02 + Math.abs(Math.sin(m.phase)) * Math.min(1, m.v) * 0.018, m.z); m.mesh.rotation.y = m.h; u.ll.rotation.x = sw; u.rl.rotation.x = -sw; u.la.rotation.x = -sw * 0.8; u.ra.rotation.x = sw * 0.5; u.ra.rotation.z = 0.1; u.body.rotation.y = 0; if (m.tool) m.tool.rotation.x = -u.ra.rotation.x;
-      if (busy && h.job === 'halasz') { const b = m.yard; m.h += wrap(Math.PI + 0.25 - m.h) * Math.min(1, dt * 4); u.ra.rotation.x = -1.15 + Math.sin(this.t * 0.9 + i) * 0.08; if (m.tool) m.tool.rotation.x = -u.ra.rotation.x; if (b && Math.random() < dt * 0.4) this.fx.spawn('viz', m.x + Math.sin(m.h) * 0.7, 0.14, m.z + Math.cos(m.h) * 0.7, 0, 0.5, 0, 0.8); }
+      if (busy && h.job === 'halasz') { const b = m.yard; m.h += wrap(Math.PI + 0.25 - m.h) * Math.min(1, dt * 4); u.ra.rotation.x = -1.15 + Math.sin(this.t * 0.9 + i) * 0.08; if (m.tool) m.tool.rotation.x = -u.ra.rotation.x; if (b && Math.random() < dt * 0.4) this.fx.spawn('viz', m.x + Math.sin(m.h) * 0.7, WATER_Y + 0.03, m.z + Math.cos(m.h) * 0.7, 0, 0.5, 0, 0.8); }
       else if (busy && ['erdesz', 'epito', 'szerelo', 'kertesz'].includes(h.job)) { const a = Math.sin(this.t * 6 * Math.min(1.5, fast) + i); u.body.rotation.y = a * 0.12; u.ra.rotation.x = -1.3 + a * 0.75; if (m.tool) m.tool.rotation.x = 0.5; if (a < -0.97 && Math.random() < dt * 20) this.fx.spawn(h.job === 'erdesz' ? 'pelyva' : 'por', m.x + Math.sin(m.h) * 0.3, y + 0.12, m.z + Math.cos(m.h) * 0.3, (Math.random() - 0.5) * 0.5, 0.4, (Math.random() - 0.5) * 0.5); }
       else if (busy) { m.h += wrap((h.job === 'elado' ? 0 : Math.PI) - m.h) * Math.min(1, dt * 4); u.ra.rotation.x = -0.9 + Math.sin(this.t * 3 + i) * 0.35; }
     }

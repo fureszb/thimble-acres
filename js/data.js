@@ -1,5 +1,6 @@
 // A játék összes hangolható adata egy helyen. A nevek és leírások a js/lang fájlokban vannak.
 import { L } from './i18n.js';
+import { WING } from './map.js';
 
 export const DAY_SEC = 24;                // egy játéknap másodpercben, 1× sebességnél
 export const SEASON_DAYS = 12;
@@ -119,11 +120,11 @@ export const BUILDINGS = {
   alpaka:  { w: 4, d: 3, cost: 120000, days: 7, ronk: 30, ko: 16, upkeep: 130, animal: 'alpaka', count: 4, out: { alpaka: 1.7 }, feed: 1.7 },
   bivaly:  { w: 4, d: 4, cost: 165000, days: 9, ronk: 42, ko: 30, upkeep: 180, animal: 'bivaly', count: 4, out: { bivalytej: 13 }, feed: 3.4 },
   // a tanya nagy darabjai: a művelésük szabályai a PIECES táblában vannak
-  szolo:   { w: 5, d: 4, cost: 240000, days: 4, ronk: 20, ko: 20, upkeep: 260, ch: 4 },
-  erdo:    { w: 5, d: 4, cost: 160000, days: 3, ronk: 0,  ko: 5,  upkeep: 120, ch: 4 },
-  to:      { w: 5, d: 4, cost: 150000, days: 4, ronk: 10, ko: 25, upkeep: 110, ch: 4 },
+  szolo:   { ...WING, wing: true, cost: 240000, days: 4, ronk: 20, ko: 20, upkeep: 260, ch: 4 },
+  erdo:    { ...WING, wing: true, cost: 160000, days: 3, ronk: 0,  ko: 5,  upkeep: 120, ch: 4 },
+  to:      { ...WING, wing: true, cost: 150000, days: 4, ronk: 10, ko: 25, upkeep: 110, ch: 4 },
   mehes:   { w: 2, d: 1, cost: 24000,  days: 2, ronk: 8,  ko: 0,  upkeep: 20,  range: 6, out: { mez: 0.9 }, bee: true },
-  silo:    { w: 2, d: 2, cost: 45000,  days: 5, ronk: 15, ko: 25, upkeep: 40,  storage: 250 },
+  silo:    { w: 2, d: 2, cost: 45000,  days: 5, ronk: 15, ko: 25, upkeep: 40,  storage: 250, grow: 1, max: 1 },
   szelkut: { w: 1, d: 1, cost: 36000,  days: 3, ronk: 10, ko: 8,  upkeep: 20,  pump: true },
   orlo:    { w: 3, d: 2, cost: 52000,  days: 6, ronk: 25, ko: 20, upkeep: 90,  ch: 3, proc: { liszt: { in: { buza: 6 }, out: 5 }, orolt: { in: { paprika: 4 }, out: 14 }, muzli: { in: { zab: 4, mez: 0.5, dio: 0.5 }, out: 9 } } },
   kemence: { w: 3, d: 2, cost: 85000,  days: 7, ronk: 20, ko: 35, upkeep: 150, ch: 3, proc: { kenyer: { in: { liszt: 4 }, out: 42 }, teszta: { in: { liszt: 3, kacsatojas: 5 }, out: 9 } } },

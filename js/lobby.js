@@ -68,7 +68,7 @@ export class Lobby {
     const d = $('ablak'), K = L.ui.kozos; d.innerHTML = `<div class="fej"><h2>${K.password}</h2></div><form class="test" id="jform"><p>${K.passwordWhy}</p><input type="text" autocomplete="username" value="${esc(load().nick)}" hidden><label for="ujjelszo">${K.passwordNew}<input id="ujjelszo" type="password" minlength="6" maxlength="64" required autocomplete="new-password"></label><div class="ket"><button type="button" class="gomb m" id="nem">${L.ui.cancel}</button><button class="gomb">${K.save}</button></div></form>`;
     $('nem').onclick = () => d.close(); $('jform').onsubmit = e => { e.preventDefault(); this.g.net.send({ t: 'jelszo', v: $('ujjelszo').value }); d.close(); }; d.onclose = null; d.showModal(); $('ujjelszo').focus();
   }
-  remember() { const n = this.g.net, o = load(); if (!n?.code) return; o.farms[n.code] = { ticket: n.ticket, name: n.sim.name, host: n.host, last: Date.now() }; for (const [c] of Object.entries(o.farms).sort((a, b) => (b[1].last || 0) - (a[1].last || 0)).slice(20)) delete o.farms[c]; keep(o); }
+  remember() { const n = this.g.net, o = load(); if (!n?.code) return; o.farms[n.code] = { ...o.farms[n.code], ticket: n.ticket, name: n.sim.name, host: n.host, last: Date.now() }; for (const [c] of Object.entries(o.farms).sort((a, b) => (b[1].last || 0) - (a[1].last || 0)).slice(20)) delete o.farms[c]; keep(o); }
   link() { return `${location.origin}${location.pathname}#f=${this.g.net.code}`; }
   bar() { const u = this.g.ui; if (!u) return; u.menuBadge(); if (['menu', 'naplo'].includes(u.panel?.k)) u.refresh(); }
   // visszatérés vendégségből: ha ez az eszköz már tagja a farmnak, kérdés nélkül belép
@@ -78,8 +78,8 @@ export class Lobby {
   allowed(name) { const n = this.g.net, K = L.ui.kozos; if (!n.live) this.g.ui.toast({ text: K.waiting, kind: 'baj' }); else if (HOST.has(name) && !n.host) this.g.ui.toast({ text: K.hostOnly, kind: 'baj' }); else return true; return false; }
   // Beállítások, Játékosok: ki van itt, meghívás, hívás, a saját figura és jelszó
   players() {
-    const n = this.g.net, K = L.ui.kozos, off = n.people.some(p => !p.on && p.id !== n.me);
-    return `<div class="tagok">${n.people.map(p => `<div class="${p.on ? 'itt' : ''}"><b>${esc(p.name)}</b><small>${[p.id === n.me && K.you, p.host && K.host, !p.on && K.offline].filter(Boolean).join(', ')}</small>${p.on || p.id === n.me ? '' : `<button class="gomb m" id="hiv-${p.id}" data-a="hiv" data-v="${p.id}">${ico('csengo')}${K.hiv}</button>`}</div>`).join('')}</div>${off ? `<p class="halk">${K.hivInfo}</p>` : ''}
+    const n = this.g.net, K = L.ui.kozos, gone = n.people.filter(p => p.id !== n.me && (!p.on || p.el)), can = gone.filter(p => p.ert);
+    return `${can.length > 1 ? `<button class="gomb" id="hivmind" data-a="hiv" data-v="0">${ico('csengo')}${K.hivAll}</button>` : ''}<div class="tagok">${n.people.map(p => `<div class="${p.on && !p.el ? 'itt' : ''}"><b>${esc(p.name)}</b><small>${[p.id === n.me && K.you, p.host && K.host, (!p.on || p.el) && K.offline, gone.includes(p) && !p.ert && K.hivNo].filter(Boolean).join(', ')}</small>${!can.includes(p) ? '' : `<button class="gomb m" id="hiv-${p.id}" data-a="hiv" data-v="${p.id}">${ico('csengo')}${K.hiv}</button>`}</div>`).join('')}</div>${gone.length ? `<p class="halk">${K.hivInfo}</p>` : ''}
       <h3>${K.invite}</h3><div class="farmkod"><small>${K.code}</small><b>${n.code}</b></div><button class="gomb" id="khiv" data-a="khiv">${K.invite}</button><p class="halk">${K.inviteText}</p>
       <h3>${K.you[0].toUpperCase() + K.you.slice(1)}</h3><button class="gomb m" id="figura2" data-a="figura">${ico('seta')}${K.fig}</button><p class="halk">${n.safe ? K.safeText : K.unsafeText}</p><button class="gomb m" id="jelszogomb" data-a="jelszo">${n.safe ? K.passwordChange : K.passwordNew}</button>`;
   }
@@ -90,7 +90,7 @@ export class Lobby {
     const g = this.g, n = g.net, K = L.ui.kozos, say = (text, kind) => g.ui.toast({ text, kind }), d = $('ablak'); if (!n) return; if (m.t === 'jel') return g.together.got(m);
     if (m.t === 'falu') { const { hiba, t, ...v } = m; if (v.rang) this.falu = { ...v, at: Date.now() }; if (hiba) say(K.faluErr[hiba] || K.faluErr.szerver, 'baj'); else if (this.sent) this.form = null; this.sent = false; }
     else if (m.t === 'ert') { if (m.kulcs) { this.key?.(m.kulcs); this.key = null; } else if (m.hiba) say(K.ertFail, 'baj'); else { if (m.be && !n.ert) say(K.ertDone, 'jo'); n.ert = m.be; } }
-    else if (m.t === 'hiv') { const who = n.nameOf(m.id) || L.ui.team.gone; say(m.hiba ? K.ertFail : (m.r === 'ok' ? K.hivOk : m.r === 'nincs' ? K.hivNincs : K.hivVar)(who), m.r === 'ok' ? 'jo' : 'hir'); }
+    else if (m.t === 'hiv') { const who = m.id ? n.nameOf(m.id) || L.ui.team.gone : K.hivMany(m.n); say(m.hiba || m.r === 'hiba' ? K.hivFail : !m.id && m.r === 'var' ? K.hivWait : (m.r === 'ok' ? K.hivOk : m.r === 'nincs' ? K.hivNincs : K.hivVar)(who), m.r === 'ok' ? 'jo' : 'hir'); }
     else if (m.t === 'mentesek') { if (m.l) this.saves?.(m.l); else say(K.mentFail, 'baj'); }
     else if (m.t === 'vissza') { d.onclose = null; if (d.open) d.close(); say(K.mentDone(m.ki), 'jo'); }
     g.ui.refresh();
@@ -100,8 +100,15 @@ export class Lobby {
     const n = this.g.net, K = L.ui.kozos, on = n.ert, why = on ? null : blocked(), sw = (k, t) => `<button class="kapcs" id="ert-${k}" role="switch" aria-checked="${!!on[k]}" data-a="ertk" data-v="${k}">${t}</button>`;
     return `<p class="halk">${K.ertText}</p>${why ? `<p>${K[why]}</p>` : on ? `${sw('be', K.ertBe)}${sw('farm', K.ertFarm)}<button class="gomb m" id="ertki" data-a="ertki">${K.ertOff}</button>` : `<button class="gomb" id="ertbe" data-a="ertbe">${K.ertOn}</button>`}`;
   }
+  // belépéskor magától felajánlja; a böngésző csak koppintásra kérdezhet, ezért előbb a játék kérdez. Aki most nem kéri, attól három nap múlva újra megkérdezi, aki kikapcsolta, attól soha
+  offerNotices(then) {
+    const g = this.g, n = g.net, K = L.ui.kozos, why = blocked(), last = load().farms[n.code]?.ert; if (n.ert || (why && why !== 'ertIos') || last === 'ki' || Date.now() - (last || 0) < 3 * 864e5) return then();
+    const d = $('ablak'), app = why === 'ertIos'; let next = then; g.ui.ask(K.ertAsk, app ? K.ertIos : K.ertAskText, app ? L.ui.app.title : K.ertYes, () => { if (app) { this.noticed(Date.now()); next = () => $('letolt').click(); } else this.notify({ be: true, farm: true }); }, K.ertLater, () => this.noticed(Date.now()));
+    d.onclose = () => { if (!d.open) next(); };
+  }
+  noticed(v) { const o = load(), c = this.g.net?.code; if (!o.farms[c]) return; o.farms[c].ert = v; keep(o); }
   async notify(k) {                        // k: mit kérek; null: semmit
-    const n = this.g.net, K = L.ui.kozos; if (!k) return n.extra({ t: 'ert', s: null });
+    const n = this.g.net, K = L.ui.kozos; if (!k) { this.noticed('ki'); return n.extra({ t: 'ert', s: null }); }
     try {
       if (!n.ert && !await allow()) { this.g.ui.refresh(); return this.g.ui.toast({ text: K[blocked()] || K.ertFail, kind: 'baj' }); }
       const s = n.ert && await current() || await subscribe(await new Promise((ok, no) => { this.key = ok; n.extra({ t: 'ert' }); setTimeout(no, 8000, new Error('nincs válasz')); })); n.extra({ t: 'ert', s, k, l: L.code });

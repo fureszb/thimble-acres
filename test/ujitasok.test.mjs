@@ -7,7 +7,7 @@ import { BUILDINGS, FEST, WORK, WEEKLY, GOODS, DAY_SEC, SEASON_DAYS, RAINY } fro
 
 let bad = 0, nth = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
 const make = () => { const s = new Sim(null, { map: 0 }); s.seed = 4242 + ++nth; s.money = 2e6; Object.assign(s.stock, { ronk: 100, ko: 100 }); return s; }, house = (s, l) => { s.buildings.find(b => b.type === 'haz').lvl = l; };
-const run = (s, days, fl = new Fleet(s)) => { for (let t = 0; t < days * DAY_SEC * 20; t++) { s.tick(0.05); fl.update(0.05); } }, put = (s, type) => { for (let i = 1; i < 27; i++) for (let j = 1; j < 27; j++) if (s.checkBuilding(type, i, j)) return s.putBuilding(type, i, j, true); throw new Error('nincs hely: ' + type); };
+const run = (s, days, fl = new Fleet(s)) => { for (let t = 0; t < days * DAY_SEC * 20; t++) { s.tick(0.05); fl.update(0.05); } }, put = (s, type) => { if (BUILDINGS[type].wing) return s.putBuilding(type, ...s.sideFor(type), true); for (let i = 1; i < 27; i++) for (let j = 1; j < 27; j++) if (s.checkBuilding(type, i, j)) return s.putBuilding(type, i, j, true); throw new Error('nincs hely: ' + type); };
 const ripen = s => { for (const f of s.fields) Object.assign(f, { crop: 'buza', stage: 'erett', growth: 1, job: null }), f.tiles.fill(1); }, at = (s, id) => { s.day = FEST[id].season * SEASON_DAYS + FEST[id].from - 2; s.fest = null; s.newDay(); };
 const same = (s, m) => { ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify(s.save()), 'mentés-betöltés eltér: ' + m); ok(digest(revive(dump(s)).sim) === digest(s), 'pillanatkép eltér: ' + m); };
 

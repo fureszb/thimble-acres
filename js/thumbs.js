@@ -4,6 +4,7 @@ import { Kit, mesh, matProp, matCrop, matTree, matAnimal, reseed, rnd } from './
 import { building, vehicle, cropGeo, treeGeo, person, CROP_GRID } from './models.js';
 import { CROPS, BUILDINGS, MACHINES, FOLK, FRUITS, KERT } from './data.js';
 import { GOODS3D } from './goods.js';
+import { wingIcon } from './wings.js';
 
 const goods = { ...GOODS3D,
   tojas: k => { for (const [x, z, c] of [[-0.12, 0, '#f6e4cc'], [0.12, 0.04, '#e9c9a2'], [0, 0.16, '#fbf4e8']]) k.ball(0.11, c, x, 0.13, z, { s: [0.85, 1.12, 0.85] }); k.cyl(0.32, 0.26, 0.09, '#a9835a', 0, 0, 0.05, { seg: 18 }); },
@@ -51,7 +52,7 @@ export async function makeThumbs(r, tick, list) {
   const jobs = []; if (list) { for (const id in list) shot(id, list[id](), 0.55, 0.4, 0.9); quad.geometry.dispose(); quad.material.dispose(); r.setClearColor(old, oa); a.dispose(); b.dispose(); return out; }
   for (const id in CROPS) jobs.push(() => shot(id, crop(id), 0.5, 0.36, id === 'tok' || id === 'krumpli' ? 0.95 : 0.9));
   for (const id in goods) jobs.push(() => { reseed(5); const k = new Kit(); goods[id](k); shot(id, mesh(k.build()), 0.35, 0.4); });
-  for (const id in BUILDINGS) jobs.push(() => { if (id === 'fa') { reseed(400); shot(id, new THREE.Mesh(treeGeo.akac(), matTree), 0.5, 0.2); } else if (KERT[id]) orchard(id, KERT[id]); else shot('b_' + id, building(id), 0.55, 0.42, 0.86); });
+  for (const id in BUILDINGS) jobs.push(() => { if (id === 'fa') { reseed(400); shot(id, new THREE.Mesh(treeGeo.akac(), matTree), 0.5, 0.2); } else if (KERT[id]) orchard(id, KERT[id]); else shot('b_' + id, BUILDINGS[id].wing ? wingIcon(id) : building(id), 0.55, 0.42, 0.86); });
   jobs.push(() => { reseed(7); const k = new Kit(); k.box(2.4, 0.1, 1.5, '#86ab4c', 0, 0, 0); k.box(2.4, 0.03, 0.62, '#b08a5c', 0, 0.09, 0); for (const z of [-0.16, 0.16]) k.box(2.4, 0.012, 0.09, '#8f6d47', 0, 0.115, z); for (let i = 0; i < 26; i++) k.blob(0.03, '#cbb18a', (i / 26 - 0.5) * 2.3, 0.12, (i % 2 ? 1 : -1) * (0.27 + (i % 5) * 0.012), { det: 1 }); shot('b_ut', mesh(k.build()), 0.75, 0.5, 0.86); });
   for (const id in FOLK) jobs.push(() => shot('f_' + id, person(id, true), 0.3, 0.08, 0.5, 0.14));
   for (const id in MACHINES) jobs.push(() => shot('m_' + id, vehicle(id), 0.75, 0.32, 0.9));

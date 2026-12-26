@@ -1,12 +1,12 @@
 // Ami mozog: gépek, teherautó, állatok, a gazda és a kutyája, gólya.
 import * as THREE from 'three';
-import { HALF, SOUTH, BRIDGE, bridgeHeight, bridgeEnds, streamInfo, footing, edge, toTile, clamp, waterField, inMap } from './map.js';
+import { HALF, SOUTH, BRIDGE, bridgeHeight, bridgeEnds, streamInfo, footing, ground, edge, wingAt, wingU, wingV, HUT, JETTY, WATER_Y, toTile, clamp, waterField, inMap } from './map.js';
 import { BUILDINGS, NATURE, ANIMALS } from './data.js';
 import { matAnimal, depthAnimal } from './kit.js';
 import { figure, drop, gesture, seat } from './figure.js';
 import { vehicle, animalGeo, petGeo, farmer, stork, inOrchard } from './models.js';
 import { BLOCK } from './works.js';
-import { inLake, inWood } from './estate.js';
+import { inWood } from './wings.js';
 import { Folk } from './folk.js';
 import { Wild } from './wild.js';
 import { Crew } from './crew.js';
@@ -143,7 +143,8 @@ export class Life {
 
   // --- séta ---------------------------------------------------------------
   solid(x, z) {
-    if (Math.abs(x) > HALF - 0.25 || z < -HALF + 0.25 || z > SOUTH - 0.25) return true;
+    const w = wingAt(x, z, 0.25); if (w && Math.abs(x) > HALF) return this.wingSolid(w, x, z);
+    if ((!w && Math.abs(x) > HALF - 0.25) || z < -HALF + 0.25 || z > SOUTH - 0.25) return true;
     if (bridgeHeight(x, z) !== null) return false;
     if (waterField(x, z).w < 0.02) return true;
     const i = toTile(x), j = toTile(z), c = this.sim.cell(i, j);
@@ -161,9 +162,6 @@ export class Life {
       case 'kecske': return box(-1.3, 0.2, -1.35, -0.45);
       case 'diszno': return box(-1.9, 0.5, -1.4, -0.45);
       case 'lo': return box(-1.75, 1.75, -1.9, -0.78);
-      case 'szolo': return box(0.95, 2.28, -1.72, -0.72);
-      case 'erdo': return box(0.88, 2.36, 0.14, 1.3) || inWood(lx, lz, c);
-      case 'to': return inLake(lx, lz) && !box(0.68, 1.12, 0.45, 1.9);
       case 'madarijeszto': case 'lampa': case 'hinta': return false;
       case 'szokokut': return Math.hypot(lx, lz) < 0.8;
       case 'lekvaros': return box(-1.35, 0.35, -0.8, 0.45) || Math.hypot(lx - 0.88, lz + 0.15) < 0.4;
@@ -176,14 +174,19 @@ export class Life {
       default: return c.type.startsWith('kert_') ? inOrchard(lx, lz, c.type.slice(5)) : BLOCK[c.type] ? BLOCK[c.type].some(q => box(...q)) : Math.hypot(lx, lz) < 0.3;
     }
   }
-  // a talaj magassága, a tó stégjével és gátjával együtt
+  // a tanya oldalához illesztett szőlőhegy, erdő és tó; a széle fal, kivéve ahol egy szinten folytatódik
+  wingSolid(b, x, z) {
+    if (b.left) return true; const u = wingU(b, x), v = wingV(b, z), [hu, hv] = HUT[b.type], y = ground(x, z), step = d => { const g = ground(x, z + d); return g === null || Math.abs(g - y) > 0.4; }; if (u > b.w - 0.25 || (v < 0.25 && step(-0.5)) || (v > b.d - 0.25 && step(0.5))) return true;
+    if (b.type === 'to') return !(u > JETTY[0] && u < JETTY[1] && v > JETTY[2] && v < JETTY[3]) && y < WATER_Y + 0.06;
+    return (b.type === 'szolo' ? Math.abs(u - hu) < 0.78 && Math.abs(v - hv) < 0.98 : Math.abs(u - hu) < 0.88 && Math.abs(v - hv) < 0.7 || inWood(u, v, b));
+  }
+  // a talaj magassága, a tó stégjével együtt
   floor(x, z) {
-    const y = footing(x, z), c = this.sim.cell(toTile(x), toTile(z)); if (c?.type !== 'to') return y; const lx = x - (c.i - HALF + c.w / 2), lz = z - (c.j - HALF + c.d / 2);
-    return lx > 0.66 && lx < 1.14 && lz > 0.42 && lz < 1.8 ? 0.21 : inLake(lx, lz, 1.13) ? 0.13 : y;
+    const b = wingAt(x, z); if (b?.type === 'to') { const u = wingU(b, x), v = wingV(b, z); if (u > JETTY[0] && u < JETTY[1] && v > JETTY[2] && v < JETTY[3]) return 0.06; } return footing(x, z);
   }
   // merre induljon, aki a patak túlpartjára tart: előbb a hídfőhöz, aztán át a hídon
   via(x, z, tx, tz) {
-    const a = streamInfo(x, z).side, b = streamInfo(tx, tz).side; if (a === b && bridgeHeight(x, z) === null) return [tx, tz];
+    const e_ = q => clamp(q, -HALF, HALF), a = streamInfo(e_(x), z).side, b = streamInfo(e_(tx), tz).side; if (a === b && bridgeHeight(x, z) === null) return [tx, tz];
     const e = this.ends ||= bridgeEnds().map(q => ({ ...q, side: streamInfo(q.x, q.z).side })), far = e.find(q => q.side === b) || e[1], near = e.find(q => q !== far); if (bridgeHeight(x, z) !== null) return Math.hypot(far.x - x, far.z - z) < 0.3 ? [tx, tz] : [far.x, far.z];
     return a === b ? [tx, tz] : Math.hypot(near.x - x, near.z - z) < 0.3 ? [far.x, far.z] : [near.x, near.z];
   }

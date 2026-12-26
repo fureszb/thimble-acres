@@ -44,7 +44,7 @@ export class Together {
   }
 
   // --- jelzések -------------------------------------------------------------------
-  signs() { const T = L.ui.team; return { t: T.sign, h: `<div class="jelek">${Object.keys(SIGN).map(k => `<button class="kartya" id="jel-${k}" data-a="e_jel" data-v="${k}"><i>${SIGN[k]}</i><b>${T.signs[k]}</b></button>`).join('')}</div><button class="gomb" id="mutat" data-a="e_mutat">${ico('cel')}${T.point}</button>` }; }
+  signs() { const T = L.ui.team; return { t: T.sign, h: `<div class="jelek">${Object.keys(SIGN).map(k => `<button class="kartya" id="jel-${k}" data-a="e_jel" data-v="${k}"><i>${SIGN[k]}</i><b>${T.signs[k]}</b></button>`).join('')}</div><button class="gomb" id="mutat" data-a="e_mutat">${ico('cel')}${T.point}</button><button class="gomb m" id="hivok" data-a="beall" data-v="jatekosok">${ico('csengo')}${L.ui.kozos.hivOpen}</button>` }; }
   send(k, p) { const g = this.g, n = g.net; if (!n || !g.lobby.allowed('jel')) return; const t = Date.now(); if (t - this.sent < 950) return; this.sent = t; this.signed = true; n.send({ t: 'jel', k, ...(p ? { p } : {}) }); }
   got({ ki, k, p }) {
     const g = this.g, T = L.ui.team, me = ki === this.me, name = this.name(ki); if (!ki) return; const s = { k, t: 0 }; if (me) g.life.sign = s; else { const q = g.peers?.all.get(ki); if (q) q.sign = s; }
