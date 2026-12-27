@@ -208,7 +208,7 @@ export const FEST = {
 export const WEEKLY = [40000, 25000, 15000];      // a heti rangsor első három helyének pénzdíja
 export const MOOD = { start: 55, rest: 45, pet: 22, feed: 18, breed: 62, hot: 6 };      // kedv: magától ide tér vissza, simogatás, kézi etetés, ettől szaporodnak
 // megvásárolható déli földek: ár aszerint, hányadik; tax: napi adó
-export const LANDS = { cost: [60000, 90000, 140000, 200000, 280000, 380000], tax: 90 };
+export const LANDS = { cost: [60000, 90000, 140000, 200000, 280000, 380000, 420000, 460000, 500000, 540000, 580000, 620000, 660000, 700000, 740000, 780000, 820000, 860000], tax: 90 };
 export const COST = { fieldTile: 900, irrigTile: 750, irrigDay: 20, clearTree: 700, feedPrice: 1.25, roadTile: 600, farmDay: 600, landTile: 6, fuel: 24, dung: 130, insure: 6 };
 export const SOIL = { start: 78, rest: 0.6, grow: 0.12, dung: 22, dungTile: 0.3, repeat: [0.78, 0.62] };
 export const SAT = 0.1;                   // naponta a telítettség ekkora része múlik el
@@ -332,7 +332,7 @@ export const GOALS = [
   { id: 'flotta',  ch: 7, reward: 60000,  check: s => s.machines.filter(m => m.lvl >= UPGRADE.max).length >= 3 },
   { id: 'tartalek', ch: 7, reward: 100000, check: s => s.money >= 4000000 && s.loan === 0 },
   { id: 'kamra',   ch: 7, reward: 90000,  uj: 4, check: s => Object.values(s.stats.made).filter(v => v > 0).length >= 18 },
-  { id: 'birtok',  ch: 8, reward: 150000, uj: 2, check: s => s.lands.length >= LANDS.cost.length },
+  { id: 'birtok',  ch: 8, reward: 150000, uj: 2, check: s => s.lands.length >= 6 },
   { id: 'kuria',   ch: 8, reward: 200000, uj: 2, check: s => s.level('haz') >= LEVEL.max },
   { id: 'csodagep', ch: 8, reward: 100000, uj: 2, check: s => s.machines.some(m => Object.values(m.parts).every(v => v >= UPGRADE.top)) },
   { id: 'otallat', ch: 8, reward: 100000, uj: 3, check: s => s.herds() >= 5 },

@@ -1,7 +1,7 @@
 // A tanya oldalához illesztett nagy birtokrészek: teraszos szőlőhegy, erdő, horgásztó. Egybefüggnek a tanya földjével, a képük a szimuláció állapotát követi.
 // Helyi koordináták: u a tanya szélétől kifelé, v észak-déli irányban.
 import * as THREE from 'three';
-import { HALF, WING, WATER_Y, LAKE_AT, LAKE_R, JETTY, HUT, height, wingHeight, terrace, noise, hash, smooth, lerp, clamp } from './map.js';
+import { HALF, WING, WATER_Y, LAKE_AT, LAKE_R, JETTY, HUT, height, wingHeight, wingU, wingX, terrace, noise, hash, smooth, lerp, clamp } from './map.js';
 import { PIECES, BUILDINGS } from './data.js';
 import { Kit, mesh, std, matProp, matTree, matGrass, depthTree, reseed, rnd } from './kit.js';
 import { farTree, vineGeo, grapeGeo, adorn } from './models.js';
@@ -35,10 +35,10 @@ const logPile = () => { const s = new Kit(); for (let r = 0; r < 3; r++) for (le
 
 // --- talaj és talapzat; világkoordinátákban, hogy a fű mintája a tanyáéval folytatódjon ---------
 function terrain(o, b, world) {
-  const { x0, x1, z0, z1 } = o, nx = WING.w * 4, nz = WING.d * 4, n = (nx + 1) * (nz + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), mask = new Float32Array(n * 3), index = [], e = 0.1, h = (x, z) => Math.abs(x) <= HALF ? height(x, z) : wingHeight(b, x, z);
+  const { x0, x1, z0, z1 } = o, nx = WING.w * 4, nz = WING.d * 4, n = (nx + 1) * (nz + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), mask = new Float32Array(n * 3), index = [], e = 0.1, h = (x, z) => wingU(b, x) <= 0 ? height(x, z) : wingHeight(b, x, z);
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const k = (j * (nx + 1) + i) * 3, x = lerp(x0, x1, i / nx), z = lerp(z0, z1, j / nz), y = wingHeight(b, x, z), p = h(x - e, z) - h(x + e, z), q = h(x, z - e) - h(x, z + e), l = Math.hypot(p, 2 * e, q);
-    pos.set([x, y, z], k); nor.set([p / l, 2 * e / l, q / l], k); mask.set([1 - smooth(-0.12, 0.14, path(b.type, Math.abs(x) - HALF, z - z0)), b.type === 'to' ? 1 - smooth(-0.24, 0, y) : 0, smooth(0.3, 0.75, Math.hypot(p, q) / l)], k);
+    pos.set([x, y, z], k); nor.set([p / l, 2 * e / l, q / l], k); mask.set([1 - smooth(-0.12, 0.14, path(b.type, wingU(b, x), z - z0)), b.type === 'to' ? 1 - smooth(-0.24, 0, y) : 0, smooth(0.3, 0.75, Math.hypot(p, q) / l)], k);
     if (i < nx && j < nz) { const A = j * (nx + 1) + i; index.push(A, A + nx + 1, A + 1, A + 1, A + nx + 1, A + nx + 2); }
   }
   const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', pos, 3], ['normal', nor, 3], ['aMask', mask, 3], ['aWild', new Float32Array(n), 1]]) g.setAttribute(k, new THREE.BufferAttribute(a, s)); g.setIndex(index);
@@ -73,12 +73,9 @@ function plinth(o, b, world) {
 }
 function grass(o, b, world) {
   const list = []; for (let v = 0; v < WING.d; v++) for (let u = 0; u < WING.w; u++) for (let a = 0; a < world.q.grass; a++) {
-    const q = (u + b.i) * 37 + (v + b.j) * 991 + a * 7.7, U = Math.min(u + hash(q, 1), WING.w - 0.05), W = Math.min(v + hash(q, 2), WING.d - 0.05), x = o.s * (HALF + U), z = o.z0 + W; if (path(b.type, U, W) < 0.1) continue; const y = wingHeight(b, x, z); if (y > -0.02) list.push([x, y - 0.005, z, hash(q, 3) * 6.28, 0.75 + hash(q, 4) * 0.8]);
+    const q = (u + b.i) * 37 + (v + b.j) * 991 + a * 7.7, U = Math.min(u + hash(q, 1), WING.w - 0.05), W = Math.min(v + hash(q, 2), WING.d - 0.05), x = wingX(b, U), z = o.z0 + W; if (path(b.type, U, W) < 0.1) continue; const y = wingHeight(b, x, z); if (y > -0.02) list.push([x, y - 0.005, z, hash(q, 3) * 6.28, 0.75 + hash(q, 4) * 0.8]);
   }
-  many(o.land, world.tufts.geometry, matGrass, list).castShadow = false;
-}
-function weather(o, world) {               // saját eső és hó, a tanyáéval együtt
-  return [world.rain, world.snow].map(r => { const g = r.geometry.clone(), p = g.attributes.position, step = r.isPoints ? 1 : 2; g.setDrawRange(0, Math.floor(p.count * 0.08 / step) * step); const m = new r.constructor(g, r.material), k = WING.d / 54.6; m.scale.set(WING.w / 27.6, 1, k); m.position.set(o.cx, 0, o.cz - 13.5 * k); m.frustumCulled = false; m.renderOrder = 6; o.land.add(m); return m; });
+  many(o.land, world.tuft, matGrass, list).castShadow = false;
 }
 
 // --- a három birtokrész: o.stuff az építkezés közben alulról fölfelé készül el ------------------
@@ -126,8 +123,8 @@ const KIND = {
 
 export function wing(world, b) {
   const s = b.i < 0 ? -1 : 1, x0 = b.i - HALF, z0 = b.j - HALF, cx = x0 + WING.w / 2, cz = z0 + WING.d / 2, g = new THREE.Group(), land = new THREE.Group(), stuff = new THREE.Group(); land.position.set(-cx, 0, -cz); g.add(land, stuff);
-  const o = { g, land, stuff, s, x0, x1: x0 + WING.w, z0, z1: z0 + WING.d, cx, cz, X: u => s * (u - WING.w / 2), Z: v => v - WING.d / 2, h: (u, v) => wingHeight(b, s * (HALF + u), z0 + v), hard: k => { const m = g.userData.hard = mesh(k.build()); stuff.add(m); } };
-  terrain(o, b, world); skirt(o, b); plinth(o, b, world); grass(o, b, world); const fall = weather(o, world); g.userData.live = KIND[b.type](o, b, world); g.userData.anim = () => { fall[0].visible = world.rain.visible; fall[1].visible = world.snow.visible; };
+  const o = { g, land, stuff, s, x0, x1: x0 + WING.w, z0, z1: z0 + WING.d, cx, cz, X: u => s * (u - WING.w / 2), Z: v => v - WING.d / 2, h: (u, v) => wingHeight(b, wingX(b, u), z0 + v), hard: k => { const m = g.userData.hard = mesh(k.build()); stuff.add(m); } };
+  terrain(o, b, world); skirt(o, b); plinth(o, b, world); grass(o, b, world); const fall = world.shower(o.land, cx, cz, WING.w, WING.d); g.userData.live = KIND[b.type](o, b, world); g.userData.anim = () => { for (const [r, m] of fall) m.visible = r.visible; };
   const [u, v, w, d] = HUT[b.type]; g.userData.hut = { x: o.X(u), y: o.h(u, v), z: o.Z(v), w, d }; g.userData.stuff = stuff; if (b.lvl > 1) { const a = adorn(b.type, b.lvl, w, d, 1.3); a.position.set(o.X(u), o.h(u, v), o.Z(v)); stuff.add(a); }
   return g;
 }

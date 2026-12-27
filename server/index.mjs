@@ -16,7 +16,7 @@ import { Village } from './falu.mjs';
 const E = process.env, DEV = process.argv.includes('dev') || !!E.KOZOS_STATIKUS, PORT = +(E.KOZOS_PORT || 8130), DATA = resolve(E.KOZOS_ADAT || 'adat'), APP = resolve(E.KOZOS_APP || join(import.meta.dirname, '..')), JS = pathToFileURL(join(APP, 'js') + sep).href;
 const MAX = { farms: 2000, rooms: 25, online: 8, members: 40, log: 40 }, IDLE = +(E.KOZOS_VAR || 60000), SAVE = 30000;
 const RULES_FILE = join(APP, 'js', 'rules.js'), rulesNow = () => readFileSync(RULES_FILE, 'utf8').match(/RULES = '(\w+)'/)[1], RULES = rulesNow();
-const { cleanName } = await import(new URL('share.js', JS)), { LAND, N } = await import(new URL('map.js', JS)), { DIFF, GOODS, BUILDINGS } = await import(new URL('data.js', JS)), { LANGS } = await import(new URL('i18n.js', JS)), { cleanLook, wearable } = await import(new URL('looks.js', JS)), { COMMANDS, HOST, SERVER } = await import(new URL('commands.js', JS));
+const { cleanName } = await import(new URL('share.js', JS)), { LAND, N, CELLS } = await import(new URL('map.js', JS)), { DIFF, GOODS, BUILDINGS } = await import(new URL('data.js', JS)), { LANGS } = await import(new URL('i18n.js', JS)), { cleanLook, wearable } = await import(new URL('looks.js', JS)), { COMMANDS, HOST, SERVER } = await import(new URL('commands.js', JS));
 mkdirSync(DATA, { recursive: true });
 
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', isCode = c => typeof c === 'string' && c.length === 6 && [...c].every(x => ABC.includes(x)), file = c => join(DATA, c + '.json');
@@ -105,7 +105,7 @@ class Room {
 async function open(code) {
   if (rooms.has(code)) return rooms.get(code); if (loading.has(code)) return loading.get(code);
   if (!existsSync(file(code))) throw 'nincs'; if (rooms.size + loading.size >= MAX.rooms) throw 'sok';
-  const p = (async () => { const d = JSON.parse(await readFile(file(code), 'utf8')); for (const [when, end] of [[d.dump && !d.dump.raw?.lands, '.regi.json'], [d.dump?.raw && 'pieces' in d.dump.raw, '.szigetek.json'], [d.dump?.buildings?.some(b => BUILDINGS[b.type]?.wing && b.i >= 0 && b.i < N), '.kicsik.json']]) if (when) await copyFile(file(code), join(DATA, code + end), constants.COPYFILE_EXCL).catch(e => { if (e.code !== 'EEXIST') throw e; });      // nagy átalakítás előtt a farmról marad egy eredeti példány; ha a másolás nem sikerül, a farm nem nyílik meg
+  const p = (async () => { const d = JSON.parse(await readFile(file(code), 'utf8')); for (const [when, end] of [[d.dump && !d.dump.raw?.lands, '.regi.json'], [d.dump?.raw && 'pieces' in d.dump.raw, '.szigetek.json'], [d.dump?.buildings?.some(b => BUILDINGS[b.type]?.wing && b.i >= 0 && b.i < N), '.kicsik.json'], [d.dump?.flat?.length < CELLS, '.foldek.json']]) if (when) await copyFile(file(code), join(DATA, code + end), constants.COPYFILE_EXCL).catch(e => { if (e.code !== 'EEXIST') throw e; });      // nagy átalakítás előtt a farmról marad egy eredeti példány; ha a másolás nem sikerül, a farm nem nyílik meg
     const r = new Room(code, d); await r.ready; rooms.set(code, r); r.rest(); return r; })().finally(() => loading.delete(code)); loading.set(code, p); return p;
 }
 async function create(o) {

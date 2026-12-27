@@ -1,6 +1,6 @@
 // Az élő tanya: szomszédok, róka, fészkek, és amit a gazda kézzel csinál (locsolás, horgászat, vezetés).
 import * as THREE from 'three';
-import { HALF, SOUTH, WATER_Y, waterField, footing, ground, wingAt, toTile, clamp } from './map.js';
+import { HALF, shown, WATER_Y, waterField, footing, ground, wingAt, toTile, clamp } from './map.js';
 import { MACHINES, HAND } from './data.js';
 import { Kit, mesh, matProp } from './kit.js';
 import { person } from './models.js';
@@ -10,6 +10,7 @@ const NESTS = [[-1.12, -0.1], [-0.42, -0.16], [1.16, -0.75], [1.1, 0.95], [-1.05
 const PATH = [[13.5, 1.2], [2.4, 1.2], [0.55, 0.75]];                                          // a vendég az úton jön, és az udvaron áll meg
 const M = new THREE.Matrix4(), V = new THREE.Vector3();
 
+const FOX_WAY = 16;
 export class Folk {
   constructor(scene, sim, fx, life) {
     Object.assign(this, { scene, sim, fx, life, t: 0, can: 0, pour: 0, cast: null, guest: null, fox: null });
@@ -47,28 +48,30 @@ export class Folk {
   }
 
   // --- róka ---------------------------------------------------------------
+  // mindig ennyiről indul, bárhol áll is az udvar, hogy legyen idő közbelépni; délről jön, vagy arról, amerre elég hosszan van föld
   foxIn() {
-    const b = this.sim.buildings.find(q => q.id === this.sim.fox?.b); if (!b) return; const cx = b.i - HALF + b.w / 2, cz = b.j - HALF + b.d / 2;
-    this.fox = { x: clamp(cx + (Math.random() - 0.5) * 9, -11, 11), z: cz > HALF ? SOUTH - 0.6 : 13.4, h: Math.PI, phase: 0, amp: 0, head: 0, y: 0, s: 1, tx: cx, tz: cz + 1.5, wait: 0 }; this.life.herd.roka.list = [this.fox];
+    const b = this.sim.buildings.find(q => q.id === this.sim.fox?.b); if (!b) return; const cx = b.i - HALF + b.w / 2, cz = b.j - HALF + b.d / 2, tz = cz + 1.5, way = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([a, b]) => { let n = 0; while (n < FOX_WAY && shown(cx + a * (n + 1), tz + b * (n + 1), 0.6)) n++; return { a, b, n }; }).reduce((p, q) => q.n > p.n ? q : p), { a, b: c, n } = way;
+    let x = cx + a * n, z = tz + c * n, s = (Math.random() - 0.5) * 9; if (shown(x + c * s, z + a * s, 2)) { x += c * s; z += a * s; }
+    this.fox = { way, x, z, h: Math.atan2(-a, -c), phase: 0, amp: 0, head: 0, y: 0, s: 1, tx: cx, tz, wait: 0 }; this.life.herd.roka.list = [this.fox];
   }
   foxOut({ saved, mine }) {
-    const x = this.fox; if (!x) return; const f = this.life.f; x.flee = true; const from = mine && this.life.walking ? f : saved ? this.life.dog : { x: x.tx, z: x.tz - 2 }; x.h = Math.atan2(x.x - from.x, x.z - from.z); if (Math.cos(x.h) < 0.2) x.h = Math.sign(x.h || 1) * 1.1;
+    const x = this.fox; if (!x) return; const f = this.life.f; x.flee = true; const from = mine && this.life.walking ? f : saved ? this.life.dog : { x: x.tx, z: x.tz - 2 }; x.h = Math.atan2(x.x - from.x, x.z - from.z); const { a, b } = x.way; if (Math.sin(x.h) * a + Math.cos(x.h) * b < 0.2) x.h = Math.atan2(a, b) + (Math.sin(x.h) * b - Math.cos(x.h) * a < 0 ? -1.1 : 1.1);
     if (saved && !mine) this.life.dog.hunt = 2.6; if (!saved) for (let i = 0; i < 14; i++) this.fx.spawn('toll', x.tx + (Math.random() - 0.5), 0.35, x.tz - 0.6 + (Math.random() - 0.5), (Math.random() - 0.5) * 1.2, 0.9, (Math.random() - 0.5) * 1.2);
   }
   moveFox(dt, run) {
     const x = this.fox; if (!x) return; const f = this.life.f; let v = 0;
-    if (x.flee) { v = 3.4; if (Math.abs(x.x) > HALF - 0.5 || x.z < -HALF + 0.4 || x.z > SOUTH - 0.4) { this.fox = null; this.life.herd.roka.list = []; return; } }
+    if (x.flee) { v = 3.4; if (!shown(x.x, x.z, 0.45)) { this.fox = null; this.life.herd.roka.list = []; return; } }
     else {
       if (this.life.walking && Math.hypot(f.x - x.x, f.z - x.z) < 1.5) { if (!x.shoo) { x.shoo = true; this.send('roka', []); } return; }
       const dx = x.tx - x.x, dz = x.tz - x.z, d = Math.hypot(dx, dz); x.wait -= dt * run; if (x.wait < -2.2) x.wait = 0.9;      // lopakodik: megáll, fülel, továbbmegy
       if (d < 0.3) return this.sim.shared ? undefined : this.sim.foxArrives(); if (x.wait < 0) { v = 0.95 * run; x.h += wrap(Math.atan2(dx, dz) - x.h) * Math.min(1, dt * 5); }
     }
-    x.x += Math.sin(x.h) * v * dt; x.z += Math.cos(x.h) * v * dt; x.phase += v * dt * 17; x.amp += ((v ? 1 : 0) - x.amp) * Math.min(1, dt * 8); x.head += ((v ? 0.25 : -0.25) - x.head) * Math.min(1, dt * 5); x.y = Math.max(0, footing(clamp(x.x, -HALF, HALF), clamp(x.z, -HALF, SOUTH)));
+    x.x += Math.sin(x.h) * v * dt; x.z += Math.cos(x.h) * v * dt; x.phase += v * dt * 17; x.amp += ((v ? 1 : 0) - x.amp) * Math.min(1, dt * 8); x.head += ((v ? 0.25 : -0.25) - x.head) * Math.min(1, dt * 5); x.y = Math.max(0, footing(x.x, x.z));
   }
 
   // --- horgászat ------------------------------------------------------------
   pond(x, z) { const b = wingAt(x, z); return b?.type === 'to' && !b.left; }
-  wet(x, z) { return this.pond(x, z) ? ground(x, z) < WATER_Y - 0.12 : Math.abs(x) < HALF - 0.3 && z > -HALF + 0.3 && z < SOUTH - 0.3 && waterField(x, z).w < -0.22; }
+  wet(x, z) { return this.pond(x, z) ? ground(x, z) < WATER_Y - 0.12 : shown(x, z, 0.3) && waterField(x, z).w < -0.22; }
   shore(f) {                               // hová eshet az úszó; a hely ritkán változik, ezért megjegyzi
     if (this.sh && Math.hypot(this.sh.x - f.x, this.sh.z - f.z) < 0.12) return this.sh.at; let at = null;
     if (waterField(f.x, f.z).w < 1.5 || [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => this.pond(f.x + a * 1.2, f.z + b * 1.2))) for (const r of [1.5, 1.1, 0.8]) for (let i = 0; i < 12 && !at; i++) { const a = f.h + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5, x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r; if (this.wet(x, z)) at = [x, z]; }

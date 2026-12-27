@@ -1,5 +1,5 @@
 // A gazdaság szimulációja. Nem ismeri a megjelenítést: eseményeket küld, amelyekre a nézet feliratkozik.
-import { N, ROWS, HALF, PLOTS, SIDES, WING, isSide, plotOf, idx, inMap, baseGrid, setMap, mix, map, LAND, lands, clamp, hash, tileX, PARK_I, PARK_J } from './map.js';
+import { N, ROWS, HALF, PLOTS, OUTER, NEXT, HOME, SIDES, WING, strip, farSide, plotOf, idx, inMap, baseGrid, setMap, mix, map, LAND, lands, clamp, hash, tileX, PARK_I, PARK_J } from './map.js';
 import { L, LANGS } from './i18n.js';
 import {
   DAY_SEC, SEASON_DAYS, CROPS, GOODS, BULK, BUILDINGS, MACHINES, COST, GROUND, RUN, BREAK, ROAD_PACE, FIELD_MIN, FIELD_MAX,
@@ -105,16 +105,17 @@ export class Sim {
   }
   // --- a tanya két oldala: ide illeszkedik a szőlőhegy, az erdő és a tó --------
   // ahol a patak nem folyik ki és nem is választja el a tanyától: a felső két hely közül mindig csak az egyik ilyen
-  sideDry(i, j) { const wet = e => { for (let y = j; y < j + WING.d; y++) if (this.flat[idx(e, y)] === 'viz') return true; return false; }; return isSide(i, j) && !wet(i < 0 ? 0 : N - 1) && (i > 0 || j > 0 || wet(N - 1)); }
+  sideDry(i, j) { const wet = e => { for (let y = j; y < j + WING.d; y++) if (this.flat[idx(e, y)] === 'viz') return true; return false; }; return this.sides().some(q => q[0] === i && q[1] === j) && (i < -WING.w || i > N || (!wet(i < 0 ? 0 : N - 1) && (i > 0 || j > 0 || wet(N - 1)))); }
+  sides() { return SIDES.map(([i, j]) => [this.lands.includes(strip(i, j)) ? farSide(i) : i, j]); }
   // a déli földek mellé csak akkor kerülhet, ha a szomszédos telek a gazdáé
   sideFree(i, j, o, anyone) {
-    if (!this.sideDry(i, j) || this.buildings.some(b => b !== o && b.i === i && b.j === j && BUILDINGS[b.type]?.wing)) return false; let own = anyone || j < N;
+    if (!this.sideDry(i, j) || this.buildings.some(b => b !== o && b.i === i && b.j === j && BUILDINGS[b.type]?.wing)) return false; let own = anyone || j < N || i < -WING.w || i > N;
     for (let y = j; y < j + WING.d; y++) own ||= this.lands.includes(plotOf(i < 0 ? 0 : N - 1, y)); return own;
   }
   // ha minden hely foglalt, két birtokrész helyet cserélhet
   wingOn(i, j, o) { return this.buildings.find(b => b !== o && b.i === i && b.j === j && BUILDINGS[b.type]?.wing); }
   sideFor(type) {
-    const list = [...{ szolo: [0, 3], to: [1, 3], erdo: [2] }[type].map(k => SIDES[k]), ...SIDES]; return list.find(q => this.sideFree(...q)) || list.find(q => this.sideFree(...q, null, true)) || null;
+    const all = this.sides(), list = [...{ szolo: [0, 3], to: [1, 3], erdo: [2] }[type].map(k => all[k]), ...all]; return list.find(q => this.sideFree(...q)) || list.find(q => this.sideFree(...q, null, true)) || null;
   }
   // a korábbi, rácsra épített kis szőlő, erdő és tó is a tanya oldalához kerül, szintestül, mindenestül; ha végképp nincs hely, ajándékként újra lerakható
   attach() {
@@ -488,11 +489,18 @@ export class Sim {
   }
 
   // --- táblák -------------------------------------------------------------
-  cell(i, j) { return !inMap(i, j) ? 'szel' : j >= N && !this.lands.includes(plotOf(i, j)) ? 'idegen' : this.grid[idx(i, j)]; }
+  cell(i, j) { return !inMap(i, j) ? 'szel' : (j >= N || j < 0 || i < 0 || i >= N) && !this.lands.includes(plotOf(i, j)) ? 'idegen' : this.grid[idx(i, j)]; }
   // déli földek: csak a meglévőkkel szomszédos telek vehető meg
-  landCost() { return Math.round(LANDS.cost[Math.min(this.lands.length, LANDS.cost.length - 1)] * this.taj.field / 1000) * 1000; }
-  canLand(p) { return !!PLOTS[p] && !this.lands.includes(p) && (p < 2 || [p - 2, p + 2, p ^ 1].some(q => this.lands.includes(q))); }
-  buyLand(p) { if (!this.canLand(p)) return false; const c = this.landCost(); if (!this.afford(c)) return false; this.spend(c, 'Beruházás'); this.lands.push(p); this.emit('land', p); this.toast(L.msg.landBought, 'jo'); return true; }
+  landCost(p) { return Math.round(LANDS.cost[Math.min(this.lands.length, LANDS.cost.length - 1)] * (PLOTS[p].w * PLOTS[p].d / 126) * this.taj.field / 1000) * 1000; }      // a nagyobb telek arányosan drágább
+  canLand(p) { return !!PLOTS[p] && !this.lands.includes(p) && (HOME[p] || NEXT[p].some(q => this.lands.includes(q))); }
+  buyLand(p) { if (!this.canLand(p)) return false; const c = this.landCost(p); if (!this.afford(c)) return false; this.spend(c, 'Beruházás');
+    const w = this.buildings.filter(b => BUILDINGS[b.type]?.wing && strip(b.i, b.j) === p); this.lands.push(p); for (const b of w) b.i = farSide(b.i);      // a mellette álló birtokrész kijjebb kerül, mindenestül
+    this.emit('land', p); for (const b of w) this.emit('moved', b); if (p >= OUTER) this.overgrow(p); this.toast(L.msg.landBought, 'jo'); return true; }
+  // a külső földek vadonja vételkor nő ki; egész számokból, hogy minden gépen ugyanaz legyen
+  overgrow(p) {
+    const P = PLOTS[p], r = (a, b) => mix(this.map[0] + p * 7919, a * 1009 + b) / 2 ** 32;
+    for (let j = P.j; j < P.j + P.d; j++) for (let i = P.i; i < P.i + P.w; i++) { const k = this.grid[idx(i, j)], q = r(i + 99, j + 99); if (k !== null && k !== 'domb') continue; if (q < 0.05) this.putBuilding('szikla', i, j, true); else if (q < 0.05 + (r((i + 99) >> 2, 5000 + ((j + 99) >> 2)) > 0.45 ? 0.36 : 0.1) * Math.min(1.5, this.taj.trees)) this.putBuilding('fa', i, j, true); }
+  }
   wild(p) { const P = PLOTS[p]; return this.buildings.filter(b => NATURE[b.type] && !b.left && b.i >= P.i && b.i < P.i + P.w && b.j >= P.j && b.j < P.j + P.d); }
   clearLand(p) {                           // a napszámosok addig irtanak, amíg van pénz és hely az anyagnak
     if (!this.lands.includes(p)) return 0; let n = 0;

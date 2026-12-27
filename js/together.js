@@ -8,7 +8,7 @@ import { ico } from './ui.js';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const SIGN = { integet: '👋', tanc: '💃', sziv: '❤️', aratok: '🌾', fa: '🪵', ko: '🪨', gyere: '🙋', segits: '🆘', koszi: '🙏', szunet: '⏳' };
-const TAB = { celok: 'cel', feladat: 'lista', szomszed: 'beszed', mester: 'csavar', verseny: 'kupa', kedvenc: 'mancs', esemeny: 'zaszlo' }, RACE_ICO = { keve: 'sarlo', traktor: 'gep', horgasz: 'hal' }, M = new THREE.Matrix4();
+const TAB = { celok: 'cel', rendel: 'rendel', feladat: 'lista', szomszed: 'beszed', mester: 'csavar', verseny: 'kupa', kedvenc: 'mancs', esemeny: 'zaszlo' }, RACE_ICO = { keve: 'sarlo', traktor: 'gep', horgasz: 'hal' }, M = new THREE.Matrix4();
 const sheafGeo = () => { const k = new Kit(); for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.03 + (i % 3) * 0.022; k.rod([Math.cos(a) * r * 1.5, 0, Math.sin(a) * r * 1.5], [Math.cos(a) * r * 2, 0.34, Math.sin(a) * r * 2], 0.018, i % 2 ? '#e3b13f' : '#cf9a2b', { seg: 5 }); k.ball(0.028, '#f0c65a', Math.cos(a) * r * 2.1, 0.37, Math.sin(a) * r * 2.1, { s: [1, 1.9, 1], seg: 6, seg2: 5 }); } k.cyl(0.075, 0.075, 0.03, '#d3382b', 0, 0.15, 0, { seg: 12 }); return k.geo(); };
 const gate = () => { const k = new Kit(); for (const s of [-1, 1]) { k.cyl(0.05, 0.06, 1.5, '#f6f1e6', s * 0.95, 0, 0, { seg: 10 }); for (let i = 0; i < 3; i++) k.cyl(0.062, 0.062, 0.16, '#d3382b', s * 0.95, 0.2 + i * 0.45, 0, { seg: 10 }); } for (let i = 0; i < 10; i++) k.box(0.2, 0.26, 0.03, i % 2 ? '#22347a' : '#fbf6ea', -0.9 + i * 0.2, 1.24, 0, { vary: 0 }); return mesh(k.build()); };
 const arrow = () => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.62, 5), new THREE.MeshBasicMaterial({ color: '#ffb31a' })); m.rotation.x = Math.PI; return m; };
@@ -40,7 +40,7 @@ export class Together {
 
   // --- a fejléc gombjai ---------------------------------------------------------
   bar() {
-    const g = this.g, T = L.ui.team, j = $('jelzes'); j.hidden = !g.net; g.ui?.goal(); if (this.barJ !== T.sign) j.innerHTML = `${ico('jelzes')}<span>${this.barJ = T.sign}</span>`;
+    const g = this.g, T = L.ui.team, j = $('jelzes'); j.hidden = !g.net; if (this.barJ !== T.sign) j.innerHTML = `${ico('jelzes')}<span>${this.barJ = T.sign}</span>`;
   }
 
   // --- jelzések -------------------------------------------------------------------
@@ -57,9 +57,10 @@ export class Together {
   // --- panel ------------------------------------------------------------------------
   // a napló: minden, ami a tennivalókról és a történtekről szól, egy helyen
   panel() {
-    const g = this.g, T = L.ui.team, s = g.sim, l = Object.fromEntries(Object.entries(TAB).filter(([k]) => k === 'esemeny' ? g.net : !s.daily || ['celok', 'szomszed'].includes(k))); if (!l[this.tab]) this.tab = 'celok';
-    const q = { celok: () => g.ui.goalsTab(), szomszed: () => g.ui.folkTab(), feladat: () => ({ h: this.tasks(s, T) }), mester: () => ({ h: this.trades(s, T) }), verseny: () => ({ h: this.races(s, T) }), kedvenc: () => ({ h: this.pets(s, T) }), esemeny: () => ({ h: g.lobby.events() }) }[this.tab]();
-    return { ...q, t: L.ui.journal, h: g.ui.tabs('ef', 'e_tab', l, T.tabs, this.tab) + q.h };
+    const g = this.g, T = L.ui.team, s = g.sim, l = Object.fromEntries(Object.entries(TAB).filter(([k]) => k === 'esemeny' ? g.net : !s.daily || ['celok', 'rendel', 'szomszed'].includes(k))); if (!l[this.tab]) this.tab = 'celok';
+    const n = { celok: s.goalsNow().filter(q => !s.done.includes(q.id)).length, rendel: g.ui.ready, feladat: s.team.day.filter(t => !t.done).length };
+    const q = { celok: () => g.ui.goalsTab(), rendel: () => g.ui.ordersTab(), szomszed: () => g.ui.folkTab(), feladat: () => ({ h: this.tasks(s, T) }), mester: () => ({ h: this.trades(s, T) }), verseny: () => ({ h: this.races(s, T) }), kedvenc: () => ({ h: this.pets(s, T) }), esemeny: () => ({ h: g.lobby.events() }) }[this.tab]();
+    return { ...q, t: L.ui.journal, h: g.ui.tabs('ef', 'e_tab', l, T.tabs, this.tab, n) + q.h };
   }
   task(t, T) {
     const val = v => t.k === 'elad' ? ft(v) : L.num(Math.floor(v)), by = Object.entries(t.by).sort((a, b) => b[1] - a[1]);

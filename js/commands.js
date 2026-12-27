@@ -1,11 +1,11 @@
 // Minden, amit egy játékos a tanyával tehet. Egyjátékos módban azonnal lefut, a közös farmon a szerver és minden játékos gépe
 // ugyanabban a sorrendben futtatja, ezért csak a paramétereitől és a szimulációtól függhet. A paraméterek idegen gépről is jöhetnek.
-import { N, ROWS, inMap, isSide, PLOTS } from './map.js';
+import { inMap, isSide, PLOTS } from './map.js';
 import { BUILDINGS, CROPS, GOODS, MACHINES, FOLK, FIELD_MAX, NATURE, MATERIAL, PARTS, WORK } from './data.js';
 import { cleanName } from './share.js';
 import { FURN, FLOORS, WALLS, RACES } from './team.js';
 
-const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, tile = (i, j) => int(i, 0, N - 1) && int(j, 0, ROWS - 1) && inMap(i, j), spot = (i, j) => tile(i, j) || isSide(i, j);
+const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, tile = (i, j) => Number.isInteger(i) && Number.isInteger(j) && inMap(i, j), spot = (i, j) => tile(i, j) || isSide(i, j);
 const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany', 'mesterseg', 'kedvenc', 'verseny', 'versenyki', 'rajt', 'keve']), field = (s, id) => s.fields.find(f => f.id === id), any = (s, id) => s.buildings.find(b => b.id === id), herd = (s, id) => s.buildings.find(b => b.id === id && b.n && !b.left), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id), hand = (s, id) => s.hands.find(h => h.id === id);
 const on = (o, fn) => o ? fn(o) : null, piece = (s, id, type) => s.buildings.find(b => b.id === id && b.type === type && !b.left);
 

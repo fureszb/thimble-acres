@@ -1,6 +1,6 @@
 // Megosztás: mentés linkbe csomagolva, idegen adat szigorú átvizsgálása, napi kihívás.
 // Three.js és DOM nélkül, így Node alatt is tesztelhető.
-import { N, ROWS, PLOTS, LAND, mix } from './map.js';
+import { N, ROWS, BI, BE, BJ, CELLS, WING, PLOTS, LAND, mix } from './map.js';
 import { CROPS, GOODS, BUILDINGS, FIXED, MACHINES, PIECE_START, GOALS, DIFF, WEATHER, FOLK, FIELD_MAX, WORK, FEST, OLD_JOBS, SERVICE, AGAIN } from './data.js';
 import { LANGS } from './i18n.js';
 import { TRADES, PETS, FURN, FURN_MAX, RACES, WALLS, FLOORS, TASKS, OF_GOOD, DAY, WEEK, newTeam, freshTasks } from './team.js';
@@ -25,7 +25,7 @@ function team(v) {
 
 // ismeretlen forrásból jövő mentés: csak az ismert mezők, csak ismert értékekkel maradnak meg
 export function clean(o) {
-  o = obj(o); const r = { v: int(o.v, 1, 9, 1) }, set = (k, v) => { if (o[k] !== undefined) r[k] = v(o[k]); }, i32 = v => int(v, -(2 ** 31), 2 ** 32), cell = v => int(v, 0, N * ROWS - 1);
+  o = obj(o); const r = { v: int(o.v, 1, 9, 1) }, set = (k, v) => { if (o[k] !== undefined) r[k] = v(o[k]); }, i32 = v => int(v, -(2 ** 31), 2 ** 32), cell = v => int(v, 0, CELLS - 1);
   if (!Array.isArray(o.fields) || !Array.isArray(o.buildings) || !Array.isArray(o.machines)) throw new Error('nem mentés');
   set('map', v => [int(arr(v, 2)[0], 0, 2 ** 31), own(LAND, v[1]) ? v[1] : 'patak']); set('base', i32); set('daily', v => isDay(v) ? v : null); set('result', v => v === null ? null : int(v, -1e9, 1e9)); set('seasons', v => arr(v, 4).map(q => int(q, -1e9, 1e9))); set('name', cleanName);
   set('seed', i32); set('time', v => num(v, 0, 1)); set('day', v => int(v, 0, 1e6)); for (const k of ['money', 'loan']) set(k, v => num(v, -1e9, 1e10)); for (const k of ['negDays', 'nextId', 'nextOrder', 'nextVisit', 'nextFox', 'bites', 'letter', 'goal']) set(k, v => int(v, -99, 1e7)); for (const k of ['reputation', 'dung', 'fuel', 'dogHappy']) set(k, v => num(v, 0, 1e6)); for (const k of ['rescued', 'over', 'insured']) set(k, v => v === true);
@@ -33,7 +33,7 @@ export function clean(o) {
   set('orders', v => arr(v, 9).filter(q => own(GOODS, obj(q).good)).map(q => { const p = { id: int(q.id, 0, 1e7), who: typeof q.who === 'string' ? Math.max(0, LANGS.hu.customers.indexOf(q.who)) : int(q.who, 0, LANGS.hu.customers.length - 1), good: q.good, qty: num(q.qty, 1, 1e6, 1), pay: num(q.pay, 0, 1e9), left: int(q.left, -1, 999) }; if (q.pinned !== undefined) p.pinned = !!q.pinned; return p; }));
   set('prices', v => pick(v, k => own(GOODS, k), q => ({ f: num(obj(q).f, 0.05, 20, 1), hist: arr(q?.hist, 200).map(x => num(x, 0, 1e7)), ...(q?.s !== undefined ? { s: num(q.s, -1e7, 1e7) } : {}) })));
   for (const k of ['ledger', 'lastLedger']) set(k, v => v === null && k === 'lastLedger' ? null : pick(v, q => own(LANGS.hu.ledger, q), plain));
-  set('lands', v => [...new Set(arr(v, 9).filter(p => Number.isInteger(p) && PLOTS[p]))]);
+  set('lands', v => [...new Set(arr(v, PLOTS.length).filter(p => Number.isInteger(p) && PLOTS[p]))]);
   if (r.v < 5) set('pieces', v => pick(v, k => own(PIECE_START, k), (q, id) => ({ ...state(q, PIECE_START[id]), ...(obj(q).left ? { left: num(q.left, 0, 99) } : {}) })));      // a korábbi változat szigetei
   set('stats', v => pick(v, word, (x, k) => k === 'kinds' ? arr(x, 99).filter(c => own(CROPS, c)) : k === 'made' ? pick(x, c => own(GOODS, c), n => num(n, 0, 1e9)) : k === 'hand' ? pick(x, c => ACTS.includes(c), n => int(n, 0, 1e9)) : typeof x === 'number' ? num(x, 0, 1e12) : 0)); if (r.stats) r.stats.kinds ||= [];
   for (const k of ['nests', 'scare']) set(k, v => pick(v, number, x => int(x, 0, 99))); set('folk', v => pick(v, k => own(FOLK, k), q => ({ n: int(obj(q).n, 0, 1e6), on: q?.on === true, base: int(q?.base, 0, 1e9), ...(own(GOODS, obj(q?.q).good) ? { q: { good: q.q.good, n: num(q.q.n, 0.1, 1e4, 1) } } : ACTS.includes(obj(q?.q).act) ? { q: { act: q.q.act, n: int(q.q.n, 1, 999, 1) } } : {}) })));
@@ -42,19 +42,19 @@ export function clean(o) {
   set('visit', v => v && own(FOLK, v.who) ? { who: v.who, left: int(v.left, 0, 99) } : null); set('fox', v => v ? { b: int(v.b, 0, 1e7), left: int(v.left, 0, 99) } : null);
   set('fair', v => v ? { left: int(v.left, 0, 9), rank: v.rank ? int(v.rank, 1, 4) : null, ...(v.table ? { table: arr(v.table, 4).map(q => ({ who: int(obj(q).who, -1, 2), p: int(q?.p, 0, 999) })) } : {}) } : null);
   set('team', team);
-  set('roads', v => [...new Set(arr(v, N * ROWS).map(cell))]); set('roadJobs', v => arr(v, N * ROWS).map(cell));
-  r.fields = arr(o.fields, 120).map(f => {
-    f = obj(f); const i = int(f.i, 0, N - 1), j = int(f.j, 0, ROWS - 1), w = int(f.w, 1, Math.min(FIELD_MAX, N - i), 1), d = int(f.d, 1, Math.min(FIELD_MAX, ROWS - j), 1), crop = own(CROPS, f.crop) ? f.crop : null, q = {};
+  set('roads', v => [...new Set(arr(v, CELLS).map(cell))]); set('roadJobs', v => arr(v, CELLS).map(cell));
+  r.fields = arr(o.fields, 300).map(f => {
+    f = obj(f); const i = int(f.i, BI, BE - 1), j = int(f.j, BJ, ROWS - 1), w = int(f.w, 1, Math.min(FIELD_MAX, BE - i), 1), d = int(f.d, 1, Math.min(FIELD_MAX, ROWS - j), 1), crop = own(CROPS, f.crop) ? f.crop : null, q = {};
     const must = { i, j, w, d, crop, stage: STAGES.includes(f.stage) && (crop || ['ures', 'tarlo'].includes(f.stage)) ? f.stage : 'ures', job: (crop || own(SERVICE, f.job)) && JOBS.includes(f.job) ? f.job : null, growth: num(f.growth, 0, 1), moist: num(f.moist, 0, 100, 50), health: num(f.health, 0, 100, 100), tiles: String(f.tiles ?? '').replace(/[^012]/g, '0').padEnd(w * d, '0').slice(0, w * d) }, may = { man: () => undefined, straw: v => v === true ? true : undefined, pass: v => own(SERVICE, f.job) ? Array.from({ length: w * d }, (_, t) => arr(v, w * d)[t] ? 1 : 0) : undefined, hold: v => f.job && v === true ? true : undefined, last: v => FAMS.includes(v) ? v : null, lastCrop: v => own(CROPS, v) ? v : null };
     for (const k of Object.keys(f)) { const v = Object.hasOwn(must, k) ? must[k] : Object.hasOwn(may, k) ? may[k](f[k]) : word(k) ? plain(f[k]) : undefined; if (v !== undefined) q[k] = v; } if (own(SERVICE, must.job) && !q.pass) q.pass = Array(w * d).fill(0); return { ...q, ...Object.fromEntries(Object.entries(must).filter(([k]) => !Object.hasOwn(q, k))) };
   });
-  r.buildings = arr(o.buildings, 1600).filter(b => Array.isArray(b) && (own(BUILDINGS, b[1]) || own(FIXED, b[1]) || (r.v < 5 && b[1] === 'gyumolcsos'))).map(b => { const T = BUILDINGS[b[1]] || FIXED[b[1]] || { w: 4, d: 4 }, q = [int(b[0], 0, 1e7), b[1], T.wing ? int(b[2], -T.w, N) : int(b[2], 0, N - T.w), int(b[3], 0, ROWS - T.d), own(FIXED, b[1]) ? 1 : 0, int(b[5], 0, 100), num(b[6], 0, 99)]; if (b.length > 7) q.push(own(T.proc || {}, b[7]) ? b[7] : null, b[8] ? 1 : 0); if (b.length > 9) q.push(int(b[9], 1, 5, 1), num(b[10], 0, 99), T.animal ? int(b[11], 1, 40, T.count) : 0, T.animal ? int(b[12], 0, 9) : 0); if (own(PIECE_START, b[1])) { while (q.length < 13) q.push([null, 0, 1, 0, 0, 0][q.length - 7]); q.push(state(b[13], PIECE_START[b[1]])); return q; } return q.slice(0, Math.max(6, b.length)); });
+  r.buildings = arr(o.buildings, 4000).filter(b => Array.isArray(b) && (own(BUILDINGS, b[1]) || own(FIXED, b[1]) || (r.v < 5 && b[1] === 'gyumolcsos'))).map(b => { const T = BUILDINGS[b[1]] || FIXED[b[1]] || { w: 4, d: 4 }, q = [int(b[0], 0, 1e7), b[1], T.wing ? int(b[2], BI - WING.w, BE) : int(b[2], BI, BE - T.w), int(b[3], T.wing ? 0 : BJ, ROWS - T.d), own(FIXED, b[1]) ? 1 : 0, int(b[5], 0, 100), num(b[6], 0, 99)]; if (b.length > 7) q.push(own(T.proc || {}, b[7]) ? b[7] : null, b[8] ? 1 : 0); if (b.length > 9) q.push(int(b[9], 1, 5, 1), num(b[10], 0, 99), T.animal ? int(b[11], 1, 40, T.count) : 0, T.animal ? int(b[12], 0, 9) : 0); if (own(PIECE_START, b[1])) { while (q.length < 13) q.push([null, 0, 1, 0, 0, 0][q.length - 7]); q.push(state(b[13], PIECE_START[b[1]])); return q; } return q.slice(0, Math.max(6, b.length)); });
   r.machines = arr(o.machines, 12).map(m => Array.isArray(m) ? m : [m]).filter(m => own(MACHINES, m[0])).map(m => [m[0], ...m.slice(1, 7).map(v => num(v, 0, 1e6))]);
   return r;
 }
 
 // --- link: tömörítés és kibontás -------------------------------------------
-const pump = async (bytes, T, max = 4e5) => { const s = new Blob([bytes]).stream().pipeThrough(T).getReader(), out = []; let n = 0; for (;;) { const { done, value } = await s.read(); if (done) break; n += value.length; if (n > max) throw new Error('túl nagy'); out.push(value); } const r = new Uint8Array(n); let p = 0; for (const c of out) { r.set(c, p); p += c.length; } return r; };
+const pump = async (bytes, T, max = 1e6) => { const s = new Blob([bytes]).stream().pipeThrough(T).getReader(), out = []; let n = 0; for (;;) { const { done, value } = await s.read(); if (done) break; n += value.length; if (n > max) throw new Error('túl nagy'); out.push(value); } const r = new Uint8Array(n); let p = 0; for (const c of out) { r.set(c, p); p += c.length; } return r; };
 export async function pack(save) {
   const o = structuredClone(save); for (const k in o.prices) o.prices[k] = { f: Math.round(o.prices[k].f * 100) / 100, hist: [], s: 0 }; for (const k of ['ledger', 'lastLedger']) o[k] = {}; o.orders = []; if (o.team) o.team = { room: o.team.room, wall: o.team.wall, floor: o.team.floor };      // a vendég csak a berendezést látja
   for (const f of o.fields) for (const k in f) if (typeof f[k] === 'number') f[k] = Math.round(f[k] * 100) / 100;

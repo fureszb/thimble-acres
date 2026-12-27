@@ -5,6 +5,8 @@ export const N = 28;            // csempék egy oldalon
 export const HALF = N / 2;
 export const ROWS = 55;         // sorok: az első N sor a tanya, alatta a megvásárolható déli földek
 export const SOUTH = ROWS - HALF;      // a makett déli széle
+export const BI = -14, BE = N + 14, BJ = -14, BASE = N * ROWS;      // a keleti, nyugati és északi földekkel együtt: BI..BE oszlop, BJ..ROWS sor
+export const CELLS = BASE + 28 * ROWS + (BE - BI) * -BJ;
 export const WATER_Y = -0.2;
 
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -66,13 +68,28 @@ export const POND = { x: -9.6, z: -1.5, r: 2.15 };
 export const LAKE = { x: 0, z: 29, r: 2.4 };      // tó a déli földeken
 let wide = 0.78;
 
+// a patak folytatása az oldalsó és az északi földeken; a régi területen semmit sem változtat
+const ARMS = [];
+const out = (x, z) => Math.max(-HALF - x, x - HALF, -HALF - z);
+function arm(k) {                        // k: a patak eleje (0) vagy vége (1); oldalt a két birtokhely közötti sávban, északon a két telek határán fut ki
+  const s = STREAM, [x, z] = k ? s.at(-1) : s[0], [px, pz] = k ? s.at(-2) : s[1], l = Math.hypot(x - px, z - pz), west = Math.abs(x) >= HALF, e = west ? [Math.sign(x) * 29, 1] : [0, -29], t0 = [(x - px) / l * 9, (z - pz) / l * 9], t1 = west ? [Math.sign(x) * 9, 0] : [0, -9], p = [];
+  for (let n = 0; n <= 12; n++) { const t = n / 12, a = t * t, b = a * t; p.push([0, 1].map(c => (2 * b - 3 * a + 1) * [x, z][c] + (b - 2 * a + t) * t0[c] + (3 * a - 2 * b) * e[c] + (b - a) * t1[c])); } return k ? p : p.reverse();
+}
+function outerStream(x, z, o) {
+  const a = streamInfo(x, z); let d = a.d, side = a.side;
+  for (const p of ARMS) for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], dx = p[i + 1][0] - ax, dz = p[i + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), q = Math.hypot(x - ax - dx * t, z - az - dz * t); if (q <= d) { d = q; side = dx * (z - az) - dz * (x - ax) > 0 ? 1 : -1; } }
+  return { d: lerp(a.d, d, smooth(0, 3, o)), side };
+}
+export const sideOf = (x, z) => { const o = out(x, z); return o > 0 ? outerStream(x, z, o).side : streamInfo(x, z).side; };      // a patak melyik partján
+
 // negatív: vízben vagyunk
 export function waterField(x, z) {
-  const s = streamInfo(x, z);
+  const o = out(x, z), s = o > 0 ? outerStream(x, z, o) : streamInfo(x, z);
   const wob = (noise(x * 0.9 + 7, z * 0.9) - 0.5) * 0.5;
   const pond = Math.hypot((x - POND.x) * 0.92, z - POND.z) - POND.r + wob;
   const lake = z > HALF ? Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.15) - LAKE.r + (noise(x * 0.8 + 3, z * 0.8) - 0.5) * 0.9 : 99;
-  return { w: Math.min(s.d - wide + wob * 0.6, pond, lake), d: s.d, side: s.side };
+  const w = Math.min(s.d - wide + wob * 0.6, pond, lake); if (o <= 0) return { w, d: s.d, side: s.side };
+  return { w: Math.max(w, 1.9 - Math.abs((Math.abs(x) > HALF && z > -HALF ? Math.abs(x) : -z) - 21.5)), raw: w, d: s.d, side: s.side };      // földgát: gyalog és géppel is át lehet kelni rajta
 }
 
 export function height(x, z) {
@@ -84,15 +101,18 @@ export function height(x, z) {
   }
   const ne = Math.hypot(x - 15, z + 15), se = Math.hypot(x - 15.5, z - 15.5);
   h += smooth(8, 0.5, ne) * 2.1 * map.ne + smooth(5.2, 0.5, se) * 1.15 * map.se; if (map.sw) h += smooth(5, 0.5, Math.hypot(x + 15.5, z - 15.8)) * map.sw;
-  if (z > HALF) { const a = map.off * 0.37; h += smooth(HALF + 0.5, HALF + 4, z) * (smooth(0.76, 0.98, noise(x * 0.2 + a, z * 0.2 + 40)) * 1.9 * map.south + noise(x * 0.35 + a, z * 0.35) * 0.05); }
+  const o = out(x, z), far = o > 0 ? smooth(0.5, 4, o) * smooth(0.6, 2.4, f.raw) : 0; if (o > 0) h *= 1 - smooth(0, 4.5, o);      // a régi szélső dombok kifelé ellaposodnak
+  if (z > HALF || far) { const a = map.off * 0.37; h += Math.max(smooth(HALF + 0.5, HALF + 4, z), far) * (smooth(0.76, 0.98, noise(x * 0.2 + a, z * 0.2 + 40)) * 1.9 * map.south + noise(x * 0.35 + a, z * 0.35) * 0.05); }
   return lerp(h, -0.72, smooth(0.42, -0.75, f.w));
 }
 
 // --- csempék -------------------------------------------------------------
 export const tileX = i => i - HALF + 0.5;
 export const toTile = x => Math.floor(x + HALF);
-export const inMap = (i, j) => i >= 0 && j >= 0 && i < N && j < ROWS;
-export const idx = (i, j) => j * N + i;
+export const inMap = (i, j) => i >= BI && j >= BJ && i < BE && j < ROWS;
+// a régi tanya és a déli földek csempéinek sorszáma változatlan, ezért a régi mentések útjai is a helyükön maradnak; utánuk jön a két oldal, végül az észak
+export const idx = (i, j) => j < 0 ? BASE + 28 * ROWS + (j - BJ) * (BE - BI) + i - BI : i < 0 ? BASE + j * 28 + i - BI : i >= N ? BASE + j * 28 + i - BI - N : j * N + i;
+export function tileOf(k) { if (k < BASE) return [k % N, k / N | 0]; k -= BASE; if (k < 28 * ROWS) { const a = k % 28; return [a < -BI ? a + BI : a + BI + N, k / 28 | 0]; } k -= 28 * ROWS; return [k % (BE - BI) + BI, (k / (BE - BI) | 0) + BJ]; }
 
 export const ROAD_J = 15;                 // az út sora (z = 1..2)
 export const ROAD_END = 13;
@@ -112,16 +132,17 @@ export function bridgeHeight(x, z) {
 }
 
 // alap csempetípusok: null = szabad és sík
-export function baseGrid() {
-  const g = new Array(N * ROWS).fill(null);
-  for (let j = 0; j < ROWS; j++) for (let i = 0; i < N; i++) {
+export function baseGrid(all = true) {
+  const g = new Array(all ? CELLS : BASE).fill(null);
+  for (let k = 0; k < g.length; k++) {
+    const [i, j] = tileOf(k);
     let lo = 9, hi = -9;
     for (let a = 0; a <= 2; a++) for (let b = 0; b <= 2; b++) {
       const h = height(i - HALF + a / 2, j - HALF + b / 2);
       lo = Math.min(lo, h); hi = Math.max(hi, h);
     }
-    if (lo < -0.03) g[idx(i, j)] = 'viz';
-    else if (hi > 0.06) g[idx(i, j)] = 'domb';
+    if (lo < -0.03) g[k] = 'viz';
+    else if (hi > 0.06) g[k] = 'domb';
   }
   for (let i = ROAD_END; i < N; i++) g[idx(i, ROAD_J)] = 'ut';
   for (let j = PARK_J; j <= ROAD_J + 1; j++) for (let i = ROAD_END; i < PARK_I; i++) g[idx(i, j)] = 'ut';
@@ -137,7 +158,7 @@ function shape(seed, land, turn) {
     const [p0, p1, p2, p3] = [c[k - 1], c[k], c[k + 1], c[k + 2]];
     for (let s = 0; s < 10; s++) { const t = s / 10, t2 = t * t, t3 = t2 * t; STREAM.push([0, 1].map(a => 0.5 * ((2 * p1[a]) + (-p0[a] + p2[a]) * t + (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * t2 + (-p0[a] + 3 * p1[a] - 3 * p2[a] + p3[a]) * t3))); }
   }
-  STREAM.push(c[c.length - 2]);
+  STREAM.push(c[c.length - 2]); ARMS.length = 0; ARMS.push(arm(0), arm(1));
   const R = B.pond[2] * T.pond, in_ = o ? 0 : Math.max(0, R - B.pond[2]); Object.assign(POND, { x: B.pond[0] + (o ? 0 : (r(30) - 0.5) * 0.7) - in_ * (map.bed === 2 ? 0 : map.bed === 3 ? -0.6 : 0.9), z: B.pond[1] + (o ? 0 : (r(31) - 0.5) * 0.7) - in_ * 0.7, r: R });
   Object.assign(LAKE, { x: (r(50) - 0.5) * 16, z: 26 + r(51) * 8, r: 2.4 * T.pond }); map.south = 0.5 + T.hill * 0.5;
   Object.assign(map, o ? { nw: 1, ne: 1, se: 1, sw: 0 } : { nw: T.hill * (0.75 + r(40) * 0.5), ne: T.hill * (map.bed === 3 ? 0.35 : 0.35 + r(41) * 1.1), se: T.hill * (0.1 + r(42) * 1.2), sw: r(43) < 0.5 ? 0 : T.hill * (0.4 + r(44) * 0.9) });
@@ -148,7 +169,7 @@ function shape(seed, land, turn) {
 // a kezdő tanya helyének síknak és száraznak kell lennie, és maradjon elég hely építkezni
 const KEEP = [[11, 11, 14, 14], [16, 12, 21, 14], [11, 14, 13, 16], [13, 14, 28, 17]];
 function good() {
-  const g = baseGrid(); const box = (p, w = 1, d = w) => [p[0], p[1], p[0] + (p[2] || w), p[1] + (p[3] || d)], S = map.start;
+  const g = baseGrid(false); const box = (p, w = 1, d = w) => [p[0], p[1], p[0] + (p[2] || w), p[1] + (p[3] || d)], S = map.start;
   for (const [a, b, c, d] of [...KEEP, box(S.ripe), box(S.bare), box(S.tyuk, 3), box(S.silo, 2), box(S.bala), box(S.viragos)]) for (let j = b; j < d; j++) for (let i = a; i < c; i++) if (['viz', 'domb'].includes(g[idx(i, j)])) return false;
   for (const [x, z] of [[13.8, -3.2], [13.8, 6.5], [-13.8, 8.6]]) { const h = height(x, z); if (h < -0.05 || h > 0.5) return false; }      // a makett szélének síknak kell maradnia: ettől lesz ugyanabból a kódból ma is ugyanaz a térkép
   return g.slice(0, N * N).filter(c => c === null).length > 430;
@@ -166,30 +187,45 @@ export function roadMask(x, z) {
 }
 
 // --- déli földek: hat telek, két oszlopban ------------------------------------
-export const PLOTS = Array.from({ length: 6 }, (_, p) => ({ i: p % 2 * 14, j: N + (p >> 1) * 9, w: 14, d: 9 }));
-export const plotOf = (i, j) => j < N ? -1 : Math.floor((j - N) / 9) * 2 + (i >= 14 ? 1 : 0);
+// majd nyugat (6-9), kelet (10-13) és észak (14-17); az oldalsók sorai a birtokhelyekhez igazodnak
+export const OUTER = 6, STRIP = [[0, 18], [18, 12], [30, 12], [42, 13]];
+export const PLOTS = [...Array.from({ length: OUTER }, (_, p) => ({ i: p % 2 * 14, j: N + (p >> 1) * 9, w: 14, d: 9 })), ...[BI, N].flatMap(i => STRIP.map(([j, d]) => ({ i, j, w: 14, d }))), ...[0, 1, 2, 3].map(k => ({ i: BI + k * 14, j: BJ, w: 14, d: -BJ }))];
+export const plotOf = (i, j) => j < 0 ? 14 + Math.floor((i - BI) / 14) : i < 0 || i >= N ? (i < 0 ? 6 : 10) + (j < 18 ? 0 : j < 30 ? 1 : j < 42 ? 2 : 3) : j < N ? -1 : Math.floor((j - N) / 9) * 2 + (i >= 14 ? 1 : 0);
+// mely telkek érintkeznek; HOME: amelyek a tanyával
+const touch = (a, b) => { const x = Math.min(a.i + a.w, b.i + b.w) - Math.max(a.i, b.i), y = Math.min(a.j + a.d, b.j + b.d) - Math.max(a.j, b.j); return (x === 0 && y > 0) || (y === 0 && x > 0); };
+export const NEXT = PLOTS.map(a => PLOTS.flatMap((b, q) => touch(a, b) ? [q] : [])), HOME = PLOTS.map(a => touch(a, { i: 0, j: 0, w: N, d: N }));
+// a képen lévő tanya megvett külső földjei
+const owned = new Set();
+export function setLand(list) { owned.clear(); for (const p of list) if (p >= OUTER) owned.add(p); measure(); }
+// van-e ott látható föld (birtokrész nélkül); m: ennyivel a szélén belül
+const seen = (x, z) => (Math.abs(x) <= HALF && z >= -HALF && z <= SOUTH) || (Math.abs(x) <= 28 && z >= -28 && z <= SOUTH && owned.has(plotOf(Math.min(BE - 1, toTile(x)), Math.min(ROWS - 1, toTile(z)))));
+export const shown = (x, z, m = 0) => m ? seen(x - m, z) && seen(x + m, z) && seen(x, z - m) && seen(x, z + m) : seen(x, z);
 
 // --- nagy birtokrészek a tanya két oldalán: szőlőhegy, erdő, tó -----------------
 // Az építési rácson kívül, a szélükkel a tanyához illeszkednek. SIDES: a lehetséges helyek bal felső csempéje, a megszokottak elöl.
 export const WING = { w: 10, d: 12 }, SIDES = [[N, 0], [-WING.w, 18], [N, 18], [-WING.w, 0], [N, 30], [-WING.w, 30], [N, 42], [-WING.w, 42]];
-export const isSide = (i, j) => SIDES.some(([a, b]) => a === i && b === j);
+// ha a hely melletti oldalsó föld is a gazdáé, a hely annak a külső szélére kerül
+export const strip = (i, j) => (i < 0 ? 6 : 10) + STRIP.findIndex(s => s[0] === j), farSide = i => i < 0 ? BI - WING.w : BE;
+export const isSide = (i, j) => SIDES.some(([a, b]) => (a === i || farSide(a) === i) && b === j);
 // u: a tanya szélétől kifelé, v: dél felé. HUT: a ház helye és mérete, JETTY: a stég u és v határai
 export const LAKE_AT = [5.7, 5.9], LAKE_R = [3.9, 4.4], JETTY = [1.6, 3.72, 4.95, 5.65], HUT = { szolo: [0.95, 8.3, 2, 2.4], erdo: [2.2, 4.8, 2.2, 2], to: [1, 5.3, 1.2, 1.8] };
 export const terrace = (u, z) => smooth(0.13, 0.96, u / WING.w + (noise(z * 0.25, 4) - 0.5) * 0.14) * 5.4;
-export const wingU = (b, x) => b.i < 0 ? -HALF - x : x - HALF, wingV = (b, z) => z + HALF - b.j;
+export const wingEdge = b => b.i < 0 ? b.i + WING.w - HALF : b.i - HALF, wingX = (b, u) => b.i < 0 ? wingEdge(b) - u : wingEdge(b) + u;      // a tanyával érintkező oldala; u távolságra tőle
+export const wingU = (b, x) => b.i < 0 ? wingEdge(b) - x : x - wingEdge(b), wingV = (b, z) => z + HALF - b.j;
 export function wingHeight(b, x, z) {
-  const u = wingU(b, x), v = wingV(b, z), side = height(b.i < 0 ? -HALF : HALF, z) * (1 - smooth(0, 4, u));      // a tanya széle magasságából simul ki
+  const u = wingU(b, x), v = wingV(b, z), side = height(wingEdge(b), z) * (1 - smooth(0, 4, u));      // a tanya széle magasságából simul ki
   if (b.type === 'szolo') { const t = terrace(u, z), f = t - Math.floor(t); return side + (Math.floor(t) + smooth(0.6, 1, f)) / 2 + noise(x * 0.9, z * 0.9) * 0.05 * smooth(0, 1, u); }
   if (b.type === 'erdo') return side + smooth(0.3, 3.2, u) * noise(x * 0.3 + 5, z * 0.3) * 1.25;
   const r = Math.hypot((u - LAKE_AT[0]) / LAKE_R[0], (v - LAKE_AT[1]) / LAKE_R[1]) + (noise(x * 0.8, z * 0.8) - 0.5) * 0.16;
   return side + lerp(smooth(0.95, 1.25, r) * noise(x * 0.5, z * 0.5) * 0.25 * smooth(0, 2, u), -0.95, smooth(1, 0.6, r));
 }
-export const wings = [], edge = { x0: -HALF, x1: HALF };   // a képen lévő tanya birtokrészei; edge: meddig mehet a kamera
-export function setWings(list) { wings.splice(0, wings.length, ...list); edge.x0 = list.some(b => b.i < 0) ? -HALF - WING.w : -HALF; edge.x1 = list.some(b => b.i > 0) ? HALF + WING.w : HALF; }
+export const wings = [], edge = { x0: -HALF, x1: HALF, z0: -HALF };   // a képen lévő tanya birtokrészei; edge: meddig mehet a kamera
+export function setWings(list) { wings.splice(0, wings.length, ...list); measure(); }
+function measure() { const l = [...wings, ...[...owned].map(p => PLOTS[p])]; edge.x0 = Math.min(0, ...l.map(b => b.i)) - HALF; edge.x1 = Math.max(N, ...l.map(b => b.i + b.w)) - HALF; edge.z0 = Math.min(0, ...l.map(b => b.j)) - HALF; }
 // melyik birtokrészen áll; k: ennyivel a tanya szélén belülről is
 export const wingAt = (x, z, k = 0) => Math.abs(x) <= HALF - k ? undefined : wings.find(b => { const u = wingU(b, x), v = wingV(b, z); return u > -k - 1e-9 && u <= WING.w && v >= 0 && v <= WING.d; });
 // talajszint bárhol; null: a makett szélén túl
-export function ground(x, z) { if (Math.abs(x) <= HALF) return z >= -HALF && z <= SOUTH ? height(x, z) : null; const b = wingAt(x, z); return b ? wingHeight(b, x, z) : null; }
+export function ground(x, z) { if (shown(x, z)) return height(x, z); const b = wingAt(x, z); return b ? wingHeight(b, x, z) : null; }
 // ahová a láb lép
 setMap(0);
 export const footing = (x, z) => bridgeHeight(x, z) ?? Math.max(-0.12, ground(x, z) ?? 0);

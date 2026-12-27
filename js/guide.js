@@ -12,7 +12,7 @@ const STEPS = [
   { id: 'gyors', mark: () => $('s-2'), done: g => g.speed > 1 || !!ripe(g.sim) },
   { id: 'arat', when: g => !!ripe(g.sim), mark: g => document.querySelector('#panel [data-a="arat"]:not(:disabled)') || (ripe(g.sim) && at(ripe(g.sim))), done: g => g.sim.stats.harvests > 0 || g.sim.fields.some(f => f.job === 'harvest') },
   { id: 'elad', when: g => (g.sim.stock.buza || 0) > 5, mark: g => document.querySelector('#panel [data-a="elad"][data-v^="buza"]:not(:disabled)') || $('e-piac'), done: g => g.sim.stats.sales > 0 },
-  { id: 'cel', mark: () => $('cel'), done: (g, d) => g.ui.panel?.k === 'naplo' || (d.t = (d.t || 0) + 0.25) > 14 },
+  { id: 'cel', mark: () => $('e-naplo'), done: (g, d) => g.ui.panel?.k === 'naplo' || (d.t = (d.t || 0) + 0.25) > 14 },
 ];
 
 // a közös farmra meghívott új játékos rövid bevezetője
@@ -22,7 +22,7 @@ const SHARED = [
   { id: 'mozog', done: (g, d) => { const f = g.life.f; d.p ??= [f.x, f.z]; return g.rig.mode === 'seta' && Math.hypot(f.x - d.p[0], f.z - d.p[1]) > 1.6; } },
   { id: 'munka', mark: () => $('muvelet'), done: (g, d) => { d.n ??= g.acted; return g.acted > d.n; } },
   { id: 'jelez', mark: g => $('jel-integet') || $('jelzes'), done: (g, d) => { if (!d.on) { d.on = true; g.together.signed = false; } return g.together.signed; } },
-  { id: 'feladat', mark: () => $('cel'), done: g => g.ui.panel?.k === 'naplo' },
+  { id: 'feladat', mark: () => $('e-naplo'), done: g => g.ui.panel?.k === 'naplo' },
   { id: 'kesz', mark: () => $('ef-mester'), done: (g, d) => g.together.tab === 'mester' || (d.t = (d.t || 0) + 0.25) > 12 },
 ];
 

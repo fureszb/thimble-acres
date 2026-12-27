@@ -23,7 +23,7 @@ const machine = (m, fields) => { const q = { ...m, field: fields.find(f => f.id 
 const islands = d => { const id = () => d.raw.nextId++; d.buildings = d.buildings.flatMap(b => b.type === 'gyumolcsos' ? splitOrchard(b).map(({ n, ...q }) => ({ ...q, id: n ? id() : b.id })) : [b]); const p = d.raw.pieces; delete d.raw.pieces; return p; };
 export const isOld = d => !d.raw.lands;      // a déli földek előtti változattal mentett farm
 export function revive(d) {
-  d = structuredClone(d); const s = Object.create(Sim.prototype), full = (setMap(...d.raw.map), baseGrid()), old = isOld(d); if (old) d.flat.push(...full.slice(d.flat.length)); const far = 'pieces' in d.raw, pieces = far ? islands(d) : null;
+  d = structuredClone(d); const s = Object.create(Sim.prototype), full = (setMap(...d.raw.map), baseGrid()), old = isOld(d); if (d.flat.length < full.length) d.flat.push(...full.slice(d.flat.length)); const far = 'pieces' in d.raw, pieces = far ? islands(d) : null;
   Object.assign(s, { handlers: {}, flat: d.flat, grid: [...d.flat] }, d.raw, { roads: new Set(d.roads), fields: d.fields.map(field), buildings: d.buildings });
   for (const k of d.roads) s.grid[k] = 'ut'; for (const k of s.roadJobs) s.grid[k] = 'utalap';
   for (const b of s.buildings) if (!BUILDINGS[b.type]?.wing) for (let y = 0; y < b.d; y++) for (let x = 0; x < b.w; x++) s.grid[idx(b.i + x, b.j + y)] = b;

@@ -1,9 +1,11 @@
 // Gépek mozgása: útkeresés a csempéken, majd lekerekített pálya, amelyen a gép elakadás nélkül végigmegy.
-import { N, ROWS, HALF, SOUTH, idx, inMap, toTile, tileX, clamp } from './map.js';
+import { N, CELLS, idx, inMap, tileOf, toTile, tileX, clamp } from './map.js';
 import { MACHINES, DAY_SEC } from './data.js';
 
 // a szögfüggvények utolsó számjegye böngészőnként eltérhet; kerekítve a közös farm minden gépen ugyanúgy halad
 const q6 = v => Math.round(v * 1e6) / 1e6, far = (x, z) => q6(Math.hypot(x, z));
+
+const outer = (i, j) => i < 0 || j < 0 || i >= N;      // a tanya oldalsó és északi földjei
 
 function findPath(sim, from, to) {
   const s = [toTile(from[0]), toTile(from[1])], e = [toTile(to[0]), toTile(to[1])];
@@ -15,31 +17,31 @@ function findPath(sim, from, to) {
     if (c && c.tiles) return 5;
     return idx(i, j) === goal || idx(i, j) === start ? 4 : 1e6;
   };
-  const g = new Float64Array(N * ROWS).fill(Infinity), came = new Int32Array(N * ROWS).fill(-1), done = new Uint8Array(N * ROWS);
+  const g = new Float64Array(CELLS).fill(Infinity), came = new Int32Array(CELLS).fill(-1), done = new Uint8Array(CELLS);
   g[start] = 0;
   const open = [start];
   while (open.length) {
     let bi = 0, bf = Infinity;
     for (let k = 0; k < open.length; k++) {
-      const n = open[k], f = g[n] + Math.abs(n % N - e[0]) + Math.abs((n / N | 0) - e[1]);
+      const n = open[k], [i, j] = tileOf(n), f = g[n] + Math.abs(i - e[0]) + Math.abs(j - e[1]);
       if (f < bf) { bf = f; bi = k; }
     }
     const n = open.splice(bi, 1)[0];
     if (n === goal) break;
     if (done[n]) continue;
     done[n] = 1;
-    const i = n % N, j = n / N | 0;
+    const [i, j] = tileOf(n), p = came[n], [pi, pj] = p >= 0 ? tileOf(p) : [];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const a = i + dx, b = j + dy;
-      if (!inMap(a, b)) continue;
-      const m = idx(a, b), p = came[n];
-      const turn = p >= 0 && (n - p) !== (m - n) ? 0.6 : 0;
+      if (!inMap(a, b) || (outer(a, b) && sim.cell(a, b) === 'idegen')) continue;
+      const m = idx(a, b);
+      const turn = p >= 0 && (i - pi !== dx || j - pj !== dy) ? 0.6 : 0;
       const ng = g[n] + cost(a, b) + turn;
       if (ng < g[m]) { g[m] = ng; came[m] = n; open.push(m); }
     }
   }
   const out = [];
-  for (let n = goal; n >= 0; n = came[n]) out.push([tileX(n % N), tileX(n / N | 0)]);
+  for (let n = goal; n >= 0; n = came[n]) out.push(tileOf(n).map(tileX));
   out.reverse();
   if (out.length) { out[0] = [from[0], from[1]]; out[out.length - 1] = [to[0], to[1]]; }
   return out.length > 1 ? out : [from, to];
@@ -174,13 +176,14 @@ export class Fleet {
   set input(v) { const m = this.driver; if (m) m.input = v; }
   take(m, by = 1) { if (m.broken || m.fix || m.by || this.sim.machines.some(q => q.by === by)) return false; m.on = m.field || null; if (m.field) { m.field.busy = false; m.field = null; } m.state = 'kezi'; m.track = null; m.v = 0; m.work = m.waiting = false; m.by = by; m.input = [0, 0]; return true; }
   leave(by = 1) { const m = this.sim.machines.find(q => q.by === by); if (!m) return false; m.by = null; m.on = null; m.input = null; m.work = m.waiting = false; if (m.state === 'kezi') this.home(m); return true; }
-  open(x, z) { if (Math.abs(x) > HALF - 0.35 || z < -HALF + 0.35 || z > SOUTH - 0.35) return false; const c = this.sim.cell(toTile(x), toTile(z)); return c === null || c === 'ut' || c === 'utalap' || !!c.tiles; }
+  firm(x, z, m = 0) { return [[-m, 0], [m, 0], [0, -m], [0, m]].every(([a, b]) => { const i = toTile(x + a), j = toTile(z + b); return inMap(i, j) && !(outer(i, j) && this.sim.cell(i, j) === 'idegen'); }); }      // van-e alatta föld
+  open(x, z) { if (!this.firm(x, z, 0.35)) return false; const c = this.sim.cell(toTile(x), toTile(z)); return c === null || c === 'ut' || c === 'utalap' || !!c.tiles; }
   drive(m, dt) {
     const sim = this.sim, M = MACHINES[m.type], [turn, gas] = m.input || [0, 0]; m.pace = (m.pace ?? 1) + (sim.pace(m) - (m.pace ?? 1)) * Math.min(1, dt * 5);
     const want = gas * (gas < 0 ? 0.6 : 1) * sim.speedOf(m) * m.pace; m.v += (want - m.v) * Math.min(1, dt * 4); if (Math.abs(m.v) < 0.01) m.v = 0;
     m.h = q6(m.h - turn * dt * 1.7 * clamp(Math.abs(m.v) / 0.45, 0, 1) * Math.sign(m.v)); m.steer = -turn * 0.4;
     const s = Math.sin(m.h), c = Math.cos(m.h), d = m.v * dt, e = Math.sign(d) * 0.42, x = q6(m.x + s * d), z = q6(m.z + c * d), stuck = !this.open(m.x, m.z);
-    if (d && (stuck || (this.open(x, z) && this.open(x + s * e, z + c * e)))) { m.x = clamp(x, -HALF + 0.35, HALF - 0.35); m.z = clamp(z, -HALF + 0.35, SOUTH - 0.35); sim.drove(m, Math.abs(d)); } else if (d) m.v = 0;
+    if (d && ((stuck && this.firm(x, z)) || (this.open(x, z) && this.open(x + s * e, z + c * e)))) { m.x = x; m.z = z; sim.drove(m, Math.abs(d)); } else if (d) m.v = 0;
     // a vetőgép hátul, az aratóasztal elöl dolgozik, három csempényi ponton
     const r = m.type === 'kombajn' ? 0.5 : -0.5, wx = m.x + s * r, wz = m.z + c * r, f = sim.fieldAt(toTile(wx), toTile(wz)) || sim.fieldAt(toTile(m.x), toTile(m.z)); m.waiting = false;
     if (f) m.on = f; else if (m.on && !sim.fields.includes(m.on)) m.on = null; m.work = !!f && f.job === M.does;
