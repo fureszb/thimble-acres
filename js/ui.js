@@ -1,11 +1,12 @@
 // Kezelőfelület. A panelek szerkezete csak változáskor épül újra, az élő értékek helyben frissülnek.
-import { CROPS, GOODS, BUILDINGS, MACHINES, FIXED, NATURE, MATERIAL, LEVEL, LANDS, PARTS, UPGRADE, DAY_SEC, SEASON_DAYS, COST, LOAN, GOALS, BREAK, PIECES, CHAPTERS, FOLK, FRIEND, FAIR, WORK, FEST, BULK, SERVICE } from './data.js';
+import { CROPS, GOODS, BUILDINGS, MACHINES, FIXED, NATURE, MATERIAL, LEVEL, LANDS, PARTS, UPGRADE, DAY_SEC, SEASON_DAYS, COST, GOALS, BREAK, PIECES, CHAPTERS, FOLK, FRIEND, FAIR, WORK, FEST, BULK, SERVICE } from './data.js';
 import { drawMap } from './minimap.js';
 import { cleanName, dailyOpt, isDay, blocks } from './share.js';
 import { PLOTS, OUTER, HALF, portaAt } from './map.js';
 import { L, LANGS, ft, setLang } from './i18n.js';
 import { MODES } from './camera.js';
 import { HOST } from './commands.js';
+import { Penz } from './penz.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -57,7 +58,7 @@ const meter = (id, name) => `<div class="meter">${name}<i><u id="m-${id}"></u></
 
 export class UI {
   constructor(game) {
-    this.g = game; this.sim = game.sim; this.panel = null; this.btab = 'allat'; this.floats = [];
+    this.g = game; this.sim = game.sim; this.panel = null; this.btab = 'allat'; this.floats = []; this.penz = new Penz(this); $('penzgomb').onclick = () => { if (game.visit) return; game.sound.play('click'); this.open(this.panel?.k === 'bank' ? null : 'bank'); };
     $('fotoz').innerHTML = ico('foto'); $('menu').innerHTML = ico('menu'); $('pzar').innerHTML = ico('zar'); this.sound();
     $('eszk').onclick = e => { const b = e.target.closest('button'); if (b) game.tap(b.dataset.tool); };
     $('kamerak').onclick = e => { const b = e.target.closest('button'); if (b) game.camera(b.dataset.mode); };
@@ -240,7 +241,7 @@ export class UI {
   p_farmok() { return this.g.lobby.farms(); }
   // mi az új, és mit könnyű nem észrevenni
   news() {
-    const d = $('ablak'), U = L.ui, g = this.g, show = (k, id) => () => { this.open(k); if (id) $(id)?.scrollIntoView({ block: 'center' }); }, tab = k => () => g.together.show(k), build = (k, id) => () => { this.btab = k; show('epit', id)(); }, go = { tasks: ['lista', tab('feladat')], signs: ['jelzes', g.net && show('jelzes')], home: ['haz', () => g.home.open()], race: ['kupa', tab('verseny')], trade: ['csavar', tab('mester')], pets: ['mancs', tab('kedvenc')], estate: ['mag', build('birtok')], orchards: ['level', build('kert')], shops: ['csavar', build('uzem')], animals: ['sziv', build('allat')], machines: ['gep', show('gep', 'vm-balazo')], hands: ['munkas', show('munkasok')], call: ['csengo', g.net && (() => this.open('menu', 'jatekosok'))], fest: ['unnep', show('unnep')], farms: ['farmok', show('farmok')], notify: ['csengo', g.net && (() => this.open('menu', 'ertes'))], quarry: ['balta', build('birtok', 'b-banya')], parts: ['csavar', show('gep')], land: ['elado', () => g.showLand()], move: ['mozgat', show('epit')] };
+    const d = $('ablak'), U = L.ui, g = this.g, show = (k, id) => () => { this.open(k); if (id) $(id)?.scrollIntoView({ block: 'center' }); }, tab = k => () => g.together.show(k), build = (k, id) => () => { this.btab = k; show('epit', id)(); }, go = { money: ['bank', show('bank')], tasks: ['lista', tab('feladat')], signs: ['jelzes', g.net && show('jelzes')], home: ['haz', () => g.home.open()], race: ['kupa', tab('verseny')], trade: ['csavar', tab('mester')], pets: ['mancs', tab('kedvenc')], estate: ['mag', build('birtok')], orchards: ['level', build('kert')], shops: ['csavar', build('uzem')], animals: ['sziv', build('allat')], machines: ['gep', show('gep', 'vm-balazo')], hands: ['munkas', show('munkasok')], call: ['csengo', g.net && (() => this.open('menu', 'jatekosok'))], fest: ['unnep', show('unnep')], farms: ['farmok', show('farmok')], notify: ['csengo', g.net && (() => this.open('menu', 'ertes'))], quarry: ['balta', build('birtok', 'b-banya')], parts: ['csavar', show('gep')], land: ['elado', () => g.showLand()], move: ['mozgat', show('epit')] };
     d.innerHTML = `<div class="fej"><h2>${U.news}</h2></div><div class="test gorgo"><p>${U.newsText}</p><div class="hirek">${Object.entries(U.newsList).map(([k, [t, p]]) => `<div>${ico(go[k][0])}<div><b>${t}</b><small>${p}</small></div>${go[k][1] ? `<button class="gomb m" data-h="${k}">${U.newsGo}</button>` : ''}</div>`).join('')}</div><div class="ket ragad" style="grid-template-columns:1fr"><button class="gomb" id="igen">${U.gotIt}</button></div></div>`;
     $('igen').onclick = () => d.close(); for (const b of d.querySelectorAll('[data-h]')) b.onclick = () => { d.close(); if (g.rig.mode !== 'szabad') g.camera('szabad'); go[b.dataset.h][1](); }; d.onclose = null; d.showModal(); d.querySelector('.gorgo').scrollTop = 0;
   }
@@ -310,10 +311,7 @@ export class UI {
   ordersTab() {
     const s = this.sim, U = L.ui; return { h: (s.orders.length ? s.orders.map(o => { const q = s.stock[o.good] || 0, ok = q >= o.qty; return `<div class="aru" style="grid-template-columns:46px minmax(0,1fr) auto">${this.img(o.good)}<div><b>${L.qty(o.qty, o.good)}</b><small>${esc(U.daysLeft(L.customers[o.who], o.left))}</small><small>${U.inStock(q, o.good)}</small></div><b>${ft(s.orderPay(o))}</b><div class="ket" style="grid-template-columns:1fr"><button class="gomb ${ok ? '' : 'm'}" id="r-${o.id}" data-a="teljesit" data-v="${o.id}" ${ok ? '' : 'disabled'}>${ok ? U.deliver : U.missing(o.qty - q, o.good)}</button></div></div>`; }).join('') : `<p>${U.noOrders}</p>`) + `<div class="adat"><span>${U.reputation}</span><b>${L.num(s.reputation)} / 5</b></div><p class="halk">${U.repHint}</p>` };
   }
-  p_bank() {
-    const s = this.sim, U = L.ui, e = Object.entries(s.ledger).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...e.map(x => Math.abs(x[1]))), sum = e.reduce((a, x) => a + x[1], 0);
-    return { t: U.bank, h: `<div class="adat" style="border:0;padding:0"><span>${U.loan}</span><b>${ft(s.loan)} / ${ft(LOAN.max)}</b></div><div class="adat"><span>${U.interest}</span><b>${ft(s.loan * LOAN.daily)}</b></div><div class="adat"><span>${U.fixedCost}</span><b>${ft(s.dailyCost())}</b></div><p class="halk">${U.fixedCostHint}</p><button class="kapcs" id="biztos" role="switch" aria-checked="${s.insured}" data-a="biztos"><span>${U.insurance(ft(s.premium()))}</span></button><p class="halk">${U.insuranceHint}</p><div class="adat"><span>${U.difficulty}</span><b>${U.diff[s.diff][0]}</b></div><div class="ket"><button class="gomb m" id="felvesz" data-a="felvesz" ${s.loan >= LOAN.max ? 'disabled' : ''}>${U.borrow(ft(LOAN.step))}</button><button class="gomb" id="torleszt" data-a="torleszt" ${!s.loan || s.money <= 0 ? 'disabled' : ''}>${U.repay(ft(Math.min(LOAN.step, s.loan, Math.max(0, s.money))))}</button></div><h3>${U.thisSeason((sum >= 0 ? '+' : '−') + ft(Math.abs(sum)))}</h3><div class="oszlop">${e.map(([k, v]) => `<div class="${v < 0 ? 'ki' : ''}">${L.ledger[k] ?? esc(k)}<i style="width:${Math.max(3, Math.abs(v) / mx * 100)}%"></i><b>${v > 0 ? '+' : '−'}${ft(Math.abs(v))}</b></div>`).join('') || '<p class="halk">${U.noMoves}</p>'}</div>` };
-  }
+  p_bank() { return this.penz.panel(); }
   // beállítások: a főlapon csak a témák, mindegyik a saját lapján
   p_menu(o) {
     const g = this.g, s = this.sim, net = g.net, visit = g.visit, U = L.ui, K = U.kozos, opt = { ...g.opt, nyelv: L.code, hangok: g.sound.on }, sw = (id, n) => `<button class="kapcs" id="o-${id}" role="switch" aria-checked="${!!opt[id]}" data-a="opt" data-v="${id}">${n}</button>`, sel = (id, n, l) => `<label for="o-${id}">${n}<select id="o-${id}" data-a="sel-${id}">${Object.entries(l).map(([v, t]) => `<option value="${v}" ${opt[id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -331,7 +329,7 @@ export class UI {
 
   act(a, v) {
     const g = this.g, s = this.sim, o = this.panel?.o, U = L.ui, c = (n, args, fn) => g.cmd(n, args, r => { if (r) fn?.(r); this.badge(); this.refresh(); }), snd = k => () => g.sound.play(k), m = +v;
-    if (g.net && HOST.has(a) && !g.lobby.allowed(a)) return; if (a.startsWith('e_')) { g.together.do(a.slice(2), v); this.refresh(); return; } if (a.startsWith('p_')) { g.portam.do(a.slice(2), v); this.badge(); this.refresh(); return; } if (a === 'bemegy') return g.home.open();
+    if (g.net && HOST.has(a) && !g.lobby.allowed(a)) return; if (a.startsWith('e_')) { g.together.do(a.slice(2), v); this.refresh(); return; } if (a.startsWith('p_')) { g.portam.do(a.slice(2), v); this.badge(); this.refresh(); return; } if (a === 'bemegy') return g.home.open(); if (a.startsWith('penz')) { this.penz.do(a, v); this.refresh(); return; }
     if (['hiv', 'ertbe', 'ertki', 'ertk', 'mentesek', 'nyilvanos', 'latogat', 'piacaru', 'piacmenny', 'piacar', 'piacad', 'piacvesz', 'piacvissza'].includes(a)) { if (g.net?.live) g.lobby.do(a, v); this.refresh(); return; } if (a.startsWith('munka-')) { document.activeElement?.blur?.(); c('munka', [+a.slice(6), v], snd('click')); return; }
     ({
       allj: () => { const f = s.fields.find(q => q.id === +v); if (f) c('allj', [f.id, !f.hold], snd('click')); }, vet: () => c('vet', [o.id, v], () => this.toast({ text: U.sowStart(CROPS[v].name), kind: 'jo' })), arat: () => c('arat', [o.id]), auto: () => c('auto', [o.id, !o.auto]), pumpa: () => c('pumpa', [o.id, !o.pumpOn]), ontoz: () => c('ontoz', [o.id]),

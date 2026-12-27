@@ -4,6 +4,7 @@ import { Sim } from '../js/sim.js';
 import { Fleet } from '../js/fleet.js';
 import { CROPS, BUILDINGS, BREAK, SOIL, DIFF, GOALS, GOODS, UPGRADE, CHAPTERS, FOLK, FRIEND, HAND, FAIR, DAY_SEC, PARTS } from '../js/data.js';
 import { SIDES } from '../js/map.js';
+import { clean } from '../js/share.js';
 
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  HIBA:', m); } };
 const run = (s, days, fl = new Fleet(s), each) => { for (let t = 0; t < days * DAY_SEC * 20 && !s.over; t++) { s.tick(0.05); fl.update(0.05); each?.(); } return s; };
@@ -11,6 +12,18 @@ const base = +(process.argv[2] || 1); let nth = 0;           // rögzített vél
 const rich = opt => { const s = new Sim(null, { map: 0, ...opt }); s.seed = base * 7919 + ++nth; s.money = 2e6; Object.assign(s.stock, { ronk: 150, ko: 150 }); return s; };
 const same = s => ok(JSON.stringify(new Sim(s.save()).save()) === JSON.stringify(s.save()), 'mentés-betöltés eltér');
 
+{ // pénztárkönyv: a pénz minden változása benne van, a napi becslés forintra egyezik a levonással, és a régi mentés is megkapja
+  const s = rich(), total = k => Object.values(k.be).reduce((a, b) => a + b, 0) - Object.values(k.ki).reduce((a, b) => a + b, 0), put = t => { for (let j = 0; j < 40; j++) for (let i = 0; i < 28; i++) if (s.checkBuilding(t, i, j)) { const b = s.build(t, i, j); delete b.left; return b; } };
+  let m = s.money; s.borrow(); s.borrow(); s.repay(); put('tehen'); put('juh'); put('pajta'); s.hire('elado'); ok(s.konyv.ma.be.Hitel === 100000 && s.konyv.ma.ki.Hitel === 50000, 'hitel a könyvben'); ok(s.money - m === total(s.konyv.ma), 'a könyv nem adja ki a pénz változását');
+  s.insured = true; s.loan = 200000;
+  for (const have of [500, 0]) {
+    for (const k of ['lucerna', 'kukorica', 'zab', 'buza', 'krumpli']) s.stock[k] = have; for (const f of s.fields) f.irrig = false; s.fuel = 0; const c = s.costs(), day = s.day, old = s.konyv.ma; m = s.money; ok(!!c.eteto.n === !have, 'vásárolt takarmány'); s.orders = []; s.newDay();
+    const { be, ki } = s.konyv.ma, paid = Object.values(ki).reduce((a, b) => a + b, 0); ok(Math.abs(paid - s.dailyCost()) <= 1 && !ki.Vetés, `napi becslés ${s.dailyCost()}, levonva ${paid}`); ok(s.money - m === total(s.konyv.ma), 'napforduló könyvelése'); ok(s.konyv.teg === old && s.konyv.napok.at(-1)[0] === day, 'a tegnapi nap');
+  }
+  same(s); run(s, 14); ok(s.konyv.napok.length === 12, 'legfeljebb tizenkét nap'); same(s); const v = s.save(); ok(JSON.stringify(clean(v).konyv) === JSON.stringify(v.konyv), 'az átvizsgálás megváltoztatta a könyvet');
+  delete v.konyv; const r = new Sim(v); ok(r.money === s.money && JSON.stringify(r.ledger) === JSON.stringify(s.ledger) && r.konyv.teg === null, 'régi mentés'); r.newDay(); ok(Object.keys(r.konyv.ma.ki).length > 2, 'régi mentés könyvelése');
+  v.konyv = { ma: { be: { '<b>': 5, Vetés: 'x' } }, teg: 3, napok: ['a', [1, -5, 2]] }; const q = clean(v).konyv; ok(!('<b>' in q.ma.be) && q.napok.every(n => n.every(Number.isFinite)), 'idegen könyv');
+}
 { // utak: nyomvonal, ár, építési idő, bontás, és hogy a gép az úton gyorsabb
   const s = rich(), p = s.roadPath([13, 21], [13, 25]), m = s.money;
   ok(s.buildRoad(p), 'út nem épült'); ok(m - s.money >= 5 * 600, 'út ára');

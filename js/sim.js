@@ -9,7 +9,9 @@ import { teamwork, newTeam, freshTasks, tradeLevel, PERK } from './team.js';
 import { utcaresz } from './utca.js';
 
 // a szomszédok, a vadak és a vásár állapota
-const VILLAGE = () => ({ nests: {}, scare: {}, bites: HAND.bites, folk: {}, visit: null, nextVisit: 4, fox: null, nextFox: 14, fair: null, hands: [], fest: null, gifts: {}, team: newTeam() });
+// pénztárkönyv: a mai és a tegnapi nap tételenként, be és ki külön; az utolsó napok összege: [nap, be, ki]
+const newBook = () => ({ ma: { be: {}, ki: {} }, teg: null, napok: [] });
+const VILLAGE = () => ({ konyv: newBook(), nests: {}, scare: {}, bites: HAND.bites, folk: {}, visit: null, nextVisit: 4, fox: null, nextFox: 14, fair: null, hands: [], fest: null, gifts: {}, team: newTeam() });
 export const T_RAW = 0, T_SOWN = 1, T_CUT = 2;   // csempeállapotok egy táblán belül
 
 const r1 = v => Math.round(v * 10) / 10;
@@ -120,6 +122,7 @@ export class Sim {
   }
   // a korábbi, rácsra épített kis szőlő, erdő és tó is a tanya oldalához kerül, szintestül, mindenestül; ha végképp nincs hely, ajándékként újra lerakható
   attach() {
+    this.konyv ||= newBook();      // a szerveren futó régi farm is megkapja
     const all = this.buildings.filter(b => BUILDINGS[b.type]?.wing), bad = all.filter((b, n) => !this.sideDry(b.i, b.j) || all.slice(0, n).some(q => q.i === b.i && q.j === b.j)); for (const b of bad) b.i = -99;
     for (const b of bad) {
       const at = this.sideFor(b.type), { w, d, cost } = BUILDINGS[b.type]; if (at) { Object.assign(b, { i: at[0], j: at[1], w, d }); continue; }
@@ -227,7 +230,7 @@ export class Sim {
 
   newDay() {
     const oldSeason = this.season;
-    this.day++;
+    this.day++; this.closeBook();
     this.weather = this.forecast.shift(); this.dice(1);
     this.forecast.push(this.rollWeather(this.day + 4));
     if (this.season !== oldSeason) {
@@ -366,8 +369,10 @@ export class Sim {
 
   // --- pénz és raktár -----------------------------------------------------
   toast(text, kind = 'hir', at) { this.emit('toast', { text, kind, at }); }
-  spend(n, cat) { n = Math.round(n); this.money -= n; this.ledger[cat] = (this.ledger[cat] || 0) - n; this.emit('money'); }
-  earn(n, cat) { n = Math.round(n); this.money += n; this.ledger[cat] = (this.ledger[cat] || 0) + n; this.emit('money'); }
+  spend(n, cat) { n = Math.round(n); this.money -= n; this.book(-n, cat); }
+  earn(n, cat) { n = Math.round(n); this.money += n; this.book(n, cat); }
+  book(n, cat) { this.ledger[cat] = (this.ledger[cat] || 0) + n; if (n) { const o = this.konyv.ma[n > 0 ? 'be' : 'ki']; o[cat] = (o[cat] || 0) + Math.abs(n); } this.emit('money'); }
+  closeBook() { const k = this.konyv, sum = o => Object.values(o).reduce((a, b) => a + b, 0); k.napok = [...k.napok, [this.day - 1, sum(k.ma.be), sum(k.ma.ki)]].slice(-SEASON_DAYS); k.teg = k.ma; k.ma = newBook().ma; }
   afford(n) {
     if (this.money >= n) return true;
     this.toast(L.msg.noMoney, 'baj'); return false;
@@ -378,7 +383,18 @@ export class Sim {
   premium() { return this.land * COST.insure; }
   claim(f, part) { if (this.insured) this.payout = (this.payout || 0) + Math.round(f.w * f.d * CROPS[f.crop].yield * GOODS[f.crop].price * part * 0.8); }      // a kár négyötöde jár vissza
   farmCost() { return (COST.farmDay + this.land * COST.landTile + this.lands.length * LANDS.tax) * this.k.cost; }      // ház, adó, földbér
-  dailyCost() { return this.farmCost() + this.loan * LOAN.daily + (this.insured ? this.premium() : 0) + this.k.cost * (this.machines.reduce((s, m) => s + MACHINES[m.type].upkeep, 0) + this.buildings.reduce((s, b) => s + (b.left ? 0 : this.upkeepOf(b)), 0)) + this.hands.reduce((s, h) => s + this.wage(h.job), 0); }
+  // mi mennyibe kerül naponta, ugyanazokkal a képletekkel, mint a nap fordulóján; az öntözés a legtöbb, amennyi lehet
+  costs() {
+    const l = { allat: [], uzem: [], epulet: [] }, r = Math.round, sum = a => a.reduce((n, x) => n + x.n, 0); let q = 0, hand = this.onDuty('etet') * WORK.jobs.etet.n;
+    for (const b of this.buildings) {
+      const B = BUILDINGS[b.type]; if (!B || b.left) continue; const n = r(this.upkeepOf(b) * this.k.cost); if (n) l[B.animal ? 'allat' : B.proc ? 'uzem' : 'epulet'].push({ id: b.id, type: b.type, n });
+      q += this.feedOf(b) * ('mood' in b && b.n && hand-- > 0 ? 1.5 : 1); if (b.type === 'to' && b.p.fish > 0) q += PIECES.to.feed * this.fruitK(b);
+    }
+    const have = ['lucerna', 'kukorica', 'zab', 'buza', 'krumpli'].reduce((n, k) => n + (this.stock[k] || 0), 0), viz = this.fields.filter(f => f.irrig).map(f => ({ id: f.id, crop: f.crop, w: f.w, d: f.d, on: f.pumpOn, n: r(this.pumpCost(f)) }));
+    return { ...Object.fromEntries(Object.entries(l).map(([k, v]) => [k, { n: sum(v), l: v }])), tanya: { n: r(this.farmCost()) }, gep: { n: this.machines.reduce((n, m) => n + r(MACHINES[m.type].upkeep * this.k.cost), 0), db: this.machines.length }, ber: { n: this.hands.reduce((n, h) => n + this.wage(h.job), 0), db: this.hands.length },
+      eteto: { n: r(Math.max(0, q - have) * GOODS.kukorica.price * COST.feedPrice), q: r1(q), nap: q ? Math.floor(have / q) : 0 }, kamat: { n: r(this.loan * LOAN.daily) }, bizt: { n: this.insured ? r(this.premium()) : 0 }, viz: { n: this.season === 3 ? 0 : sum(viz.filter(f => f.on)), l: viz } };
+  }
+  dailyCost() { const { viz, ...c } = this.costs(); return Object.values(c).reduce((n, x) => n + x.n, 0); }
   get capacity() { return BASE_STORAGE + (this.level('haz') - 1) * LEVEL.home + this.buildings.reduce((s, b) => s + (b.left ? 0 : this.roomIn(b)), 0); }
   roomIn(b, lvl = b.lvl || 1) { const B = BUILDINGS[b.type]; return Math.round((B?.storage || 0) * (1 + (lvl - 1) * (B?.grow || LEVEL.store))); }
   get used() { let s = 0; for (const k in this.stock) s += this.stock[k] * (BULK[k] || 1); return s; }
@@ -481,15 +497,15 @@ export class Sim {
   // --- bank ---------------------------------------------------------------
   borrow() {
     if (this.loan >= LOAN.max) return;
-    this.loan += LOAN.step; this.money += LOAN.step; this.emit('money');
+    this.loan += LOAN.step; this.earn(LOAN.step, 'Hitel');
   }
   repay() {
     const n = Math.min(LOAN.step, this.loan, Math.max(0, this.money));
-    if (n > 0) { this.loan -= n; this.money -= n; this.emit('money'); }
+    if (n > 0) { this.loan -= n; this.spend(n, 'Hitel'); }
   }
   rescue() {                               // egyszeri átütemezés csőd helyett
     this.rescued = true; this.over = false; this.negDays = 0;
-    this.loan += Math.abs(this.money) + 60000; this.money = 60000; this.emit('money');
+    this.loan += Math.abs(this.money) + 60000; this.earn(60000 - this.money, 'Hitel'); this.money = 60000;
   }
 
   // --- táblák -------------------------------------------------------------

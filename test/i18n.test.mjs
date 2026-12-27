@@ -38,6 +38,7 @@ for (const [, k] of src.matchAll(/\bL\.msg\.(\w+)/g)) ok(k in hu.msg, `a kód ne
 for (const [, k] of read('pwa.js').matchAll(/\bA\.(\w+)/g)) ok(k in hu.ui.app, `a kód nem létező szövegre hivatkozik: ui.app.${k}`);
 for (const f of ['together.js', 'home.js']) { const src = read(f); for (const [, k] of src.matchAll(/\bL\.ui\.(\w+)/g)) ok(k in hu.ui, `${f}: nem létező szöveg: ui.${k}`); for (const [, k] of src.matchAll(f === 'home.js' ? /\b(?:U|L\.ui\.team)\.(\w+)/g : /\b(?:T|T\(\)|L\.ui\.team)\.(\w+)/g)) ok(k in hu.ui.team, `${f}: nem létező szöveg: ui.team.${k}`); }
 for (const [, k] of read('lobby.js').matchAll(/\bK\.(\w+)/g)) ok(k in hu.ui.kozos, `a kód nem létező szövegre hivatkozik: ui.kozos.${k}`);
+for (const [, k] of read('penz.js').matchAll(/\bU\.(\w+)/g)) ok(k in hu.ui, `penz.js: nem létező szöveg: ui.${k}`); for (const [, k] of read('penz.js').matchAll(/\bP\.(\w+)/g)) ok(k in hu.ui.penz, `penz.js: nem létező szöveg: ui.penz.${k}`); for (const k in hu.ui.penz.mire) ok(k in hu.ledger, `ismeretlen tétel: ${k}`);
 for (const [, k] of html.matchAll(/data-ta?="(\w+)"/g)) ok(typeof hu.ui[k] === 'string', `a lap nem létező szövegre hivatkozik: ${k}`);
 for (const [, k] of src.matchAll(/(?:spend|earn)\(.*?, '([^']+)'\)/g)) ok(k in hu.ledger, `névtelen könyvelési tétel: ${k}`);
 

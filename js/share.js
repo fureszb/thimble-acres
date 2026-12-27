@@ -37,6 +37,8 @@ export function clean(o) {
   set('orders', v => arr(v, 9).filter(q => own(GOODS, obj(q).good)).map(q => { const p = { id: int(q.id, 0, 1e7), who: typeof q.who === 'string' ? Math.max(0, LANGS.hu.customers.indexOf(q.who)) : int(q.who, 0, LANGS.hu.customers.length - 1), good: q.good, qty: num(q.qty, 1, 1e6, 1), pay: num(q.pay, 0, 1e9), left: int(q.left, -1, 999) }; if (q.pinned !== undefined) p.pinned = !!q.pinned; return p; }));
   set('prices', v => pick(v, k => own(GOODS, k), q => ({ f: num(obj(q).f, 0.05, 20, 1), hist: arr(q?.hist, 200).map(x => num(x, 0, 1e7)), ...(q?.s !== undefined ? { s: num(q.s, -1e7, 1e7) } : {}) })));
   for (const k of ['ledger', 'lastLedger']) set(k, v => v === null && k === 'lastLedger' ? null : pick(v, q => own(LANGS.hu.ledger, q), plain));
+  const flow = q => pick(q, k => own(LANGS.hu.ledger, k), n => num(n, 0, 1e9)), page = q => ({ be: flow(obj(q).be), ki: flow(obj(q).ki) });
+  set('konyv', v => ({ ma: page(obj(v).ma), teg: obj(v).teg ? page(v.teg) : null, napok: arr(obj(v).napok, 12).map(q => [int(arr(q, 3)[0], 0, 1e6), num(arr(q, 3)[1], 0, 1e10), num(arr(q, 3)[2], 0, 1e10)]) }));
   set('lands', v => [...new Set(arr(v, PLOTS.length).filter(p => Number.isInteger(p) && PLOTS[p]))]);
   if (r.v < 5) set('pieces', v => pick(v, k => own(PIECE_START, k), (q, id) => ({ ...state(q, PIECE_START[id]), ...(obj(q).left ? { left: num(q.left, 0, 99) } : {}) })));      // a korábbi változat szigetei
   set('stats', v => pick(v, word, (x, k) => k === 'kinds' ? arr(x, 99).filter(c => own(CROPS, c)) : k === 'made' ? pick(x, c => own(GOODS, c), n => num(n, 0, 1e9)) : k === 'hand' ? pick(x, c => ACTS.includes(c), n => int(n, 0, 1e9)) : typeof x === 'number' ? num(x, 0, 1e12) : 0)); if (r.stats) r.stats.kinds ||= [];
@@ -60,7 +62,7 @@ export function clean(o) {
 // --- link: tömörítés és kibontás -------------------------------------------
 const pump = async (bytes, T, max = 1e6) => { const s = new Blob([bytes]).stream().pipeThrough(T).getReader(), out = []; let n = 0; for (;;) { const { done, value } = await s.read(); if (done) break; n += value.length; if (n > max) throw new Error('túl nagy'); out.push(value); } const r = new Uint8Array(n); let p = 0; for (const c of out) { r.set(c, p); p += c.length; } return r; };
 export async function pack(save) {
-  const o = structuredClone(save); for (const k in o.prices) o.prices[k] = { f: Math.round(o.prices[k].f * 100) / 100, hist: [], s: 0 }; for (const k of ['ledger', 'lastLedger']) o[k] = {}; o.orders = []; if (o.team) o.team = { room: o.team.room, wall: o.team.wall, floor: o.team.floor };      // a vendég csak a berendezést látja
+  const o = structuredClone(save); for (const k in o.prices) o.prices[k] = { f: Math.round(o.prices[k].f * 100) / 100, hist: [], s: 0 }; for (const k of ['ledger', 'lastLedger']) o[k] = {}; delete o.konyv; o.orders = []; if (o.team) o.team = { room: o.team.room, wall: o.team.wall, floor: o.team.floor };      // a vendég csak a berendezést látja
   for (const f of o.fields) for (const k in f) if (typeof f[k] === 'number') f[k] = Math.round(f[k] * 100) / 100;
   const z = await pump(new TextEncoder().encode(JSON.stringify(o)), new CompressionStream('deflate-raw')); let s = ''; for (const b of z) s += String.fromCharCode(b); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
