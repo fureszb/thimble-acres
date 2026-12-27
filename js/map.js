@@ -219,13 +219,25 @@ export function wingHeight(b, x, z) {
   const r = Math.hypot((u - LAKE_AT[0]) / LAKE_R[0], (v - LAKE_AT[1]) / LAKE_R[1]) + (noise(x * 0.8, z * 0.8) - 0.5) * 0.16;
   return side + lerp(smooth(0.95, 1.25, r) * noise(x * 0.5, z * 0.5) * 0.25 * smooth(0, 2, u), -0.95, smooth(1, 0.6, r));
 }
-export const wings = [], edge = { x0: -HALF, x1: HALF, z0: -HALF };   // a képen lévő tanya birtokrészei; edge: meddig mehet a kamera
+export const wings = [], edge = { x0: -HALF, x1: HALF, z0: -HALF, z1: SOUTH };   // a képen lévő tanya birtokrészei; edge: meddig mehet a kamera
 export function setWings(list) { wings.splice(0, wings.length, ...list); measure(); }
-function measure() { const l = [...wings, ...[...owned].map(p => PLOTS[p])]; edge.x0 = Math.min(0, ...l.map(b => b.i)) - HALF; edge.x1 = Math.max(N, ...l.map(b => b.i + b.w)) - HALF; edge.z0 = Math.min(0, ...l.map(b => b.j)) - HALF; }
+function measure() { const l = [...wings, ...[...owned].map(p => PLOTS[p])]; edge.x0 = Math.min(-HALF, ...l.map(b => b.i - HALF), street.x0); edge.x1 = Math.max(HALF, ...l.map(b => b.i + b.w - HALF), street.x1); edge.z0 = Math.min(0, ...l.map(b => b.j)) - HALF; edge.z1 = SOUTH + (street.n ? UTCA.d : 0); }
+// --- falusi utca a déli szél alatt: nem része a tanya földjének, csak a közös farmon van ------
+// d: teljes mélység; be: eddig simul ki a tanya szélének magassága; két portasor között az út; átjáró: a szakasz közepén végig szabad sáv
+export const UTCA = { d: 19, be: 3, ut: [9, 12], w: 6.5, sor: 6, atjaro: 1 }, street = { n: 0, x0: 0, x1: 0 };
+const eltol = b => (b % 2 ? (b + 1) / 2 : -b / 2) * N;      // a szakaszok felváltva keletre és nyugatra nőnek
+export function setStreet(n) { Object.assign(street, { n, x0: n ? eltol((n - 1) - (n - 1) % 2) - HALF : 0, x1: n ? eltol(n > 1 ? n - 1 - n % 2 : 0) + HALF : 0 }); measure(); }
+export const inStreet = (x, z) => z > SOUTH && z <= SOUTH + UTCA.d && x >= street.x0 && x <= street.x1 && street.n > 0;
+export function streetHeight(x, z) { const l = owned.has(9) ? -28 : -HALF, r = owned.has(13) ? 28 : HALF, q = clamp(x, l, r); return height(q, SOUTH) * (1 - smooth(0, 3, Math.abs(x - q))) * (1 - smooth(0, UTCA.be, z - SOUTH)); }
+// egy porta közepe és iránya; s: 1, ha a kapuja délre, -1, ha északra néz. A telek saját koordinátái: u balról jobbra a kapuból nézve, v a kaputól befelé
+export function portaAt(h) { const k = h % 8, s = k < 4 ? 1 : -1, x = eltol(h >> 3) + [-10.75, -4.25, 4.25, 10.75][k & 3]; return { x, z: SOUTH + (s > 0 ? UTCA.ut[0] - 3 : UTCA.ut[1] + 3), s, kapu: SOUTH + UTCA.ut[s > 0 ? 0 : 1] }; }
+export const portaXZ = (h, u, v) => { const p = portaAt(h); return [p.x + u * p.s, p.kapu - v * p.s]; };
+export function portaUV(x, z) { for (let h = 0; h < street.n * 8; h++) { const p = portaAt(h); if (Math.abs(x - p.x) <= UTCA.w / 2 && Math.abs(z - p.z) <= UTCA.sor / 2) return { h, u: (x - p.x) * p.s, v: (p.kapu - z) * p.s }; } return null; }
+
 // melyik birtokrészen áll; k: ennyivel a tanya szélén belülről is
 export const wingAt = (x, z, k = 0) => Math.abs(x) <= HALF - k ? undefined : wings.find(b => { const u = wingU(b, x), v = wingV(b, z); return u > -k - 1e-9 && u <= WING.w && v >= 0 && v <= WING.d; });
 // talajszint bárhol; null: a makett szélén túl
-export function ground(x, z) { if (shown(x, z)) return height(x, z); const b = wingAt(x, z); return b ? wingHeight(b, x, z) : null; }
+export function ground(x, z) { if (shown(x, z)) return height(x, z); if (inStreet(x, z)) return streetHeight(x, z); const b = wingAt(x, z); return b ? wingHeight(b, x, z) : null; }
 // ahová a láb lép
 setMap(0);
 export const footing = (x, z) => bridgeHeight(x, z) ?? Math.max(-0.12, ground(x, z) ?? 0);

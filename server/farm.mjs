@@ -9,6 +9,8 @@ for (const m of sim.machines) if (m.by) fleet.leave(m.by);      // betöltéskor
 let ev = []; const told = (...e) => { if (ev.length < 12) ev.push(e); };
 const hook = () => sim.on('ripe', f => told('erett', f.crop)).on('buildingDone', b => { if (b.type !== 'fa') told('kesz', b.type); }).on('buildingUp', b => told('szint', b.type, b.lvl)).on('broken', m => told('rossz', m.type)); hook();
 const state = () => ({ n, speed, dump: dump(sim) });
+// kinek van portája: őket a szerver sosem törli a tagok közül
+let lakok = ''; const portak = () => { const l = Object.entries(sim.team.utca).map(([id, p]) => [+id, p.h]), s = l.join(); if (s !== lakok) { lakok = s; port.postMessage({ t: 'portak', l }); } };
 
 port.on('message', m => {
   if (m.t === 'cmd') { if (queue.length < 400) queue.push(m.c); }
@@ -16,8 +18,8 @@ port.on('message', m => {
   else if (m.t === 'active') { if (m.on && !active) next = performance.now(); active = m.on; }
   else if (m.t === 'snap') port.postMessage({ t: 'snap', to: m.to, ...state() });
   else if (m.t === 'dump') port.postMessage({ t: 'dump', name: sim.name, day: sim.day, sales: sim.stats.sales, ...state() });
-  else if (m.t === 'vissza') {              // korábbi mentés: a képkockák számozása folytatódik
-    let ok = true; try { const q = revive(m.dump); ({ sim, fleet } = q); for (const g of sim.machines) if (g.by) fleet.leave(g.by); hook(); } catch (e) { ok = false; console.error('visszaállítás', e); }
+  else if (m.t === 'vissza') {              // korábbi mentés: a képkockák számozása folytatódik; a porták maradnak, ahogy most vannak
+    let ok = true; try { const q = revive(m.dump); q.sim.team.utca = sim.team.utca; ({ sim, fleet } = q); for (const g of sim.machines) if (g.by) fleet.leave(g.by); hook(); } catch (e) { ok = false; console.error('visszaállítás', e); }
     if (ok) queue = queue.filter(c => c[0] === 0); port.postMessage({ t: 'vissza', ok });
   }
 });
@@ -32,7 +34,7 @@ function frame() {
   }
   step(sim, fleet, speed, n);
   const out = [n]; if (cmds.length || n % 40 === 0) out.push(cmds); if (n % 40 === 0) out.push(digest(sim));
-  port.postMessage({ t: 'frame', s: JSON.stringify(out), log, ev }); ev = [];
+  if (cmds.length) portak(); port.postMessage({ t: 'frame', s: JSON.stringify(out), log, ev }); ev = [];
 }
 setInterval(() => { if (!active) return; const now = performance.now(); if (now - next > 2000) next = now; while (next <= now) { next += 1000 / RATE; frame(); } }, 1000 / RATE / 2);
-port.postMessage({ t: 'ready' });
+portak(); port.postMessage({ t: 'ready' });

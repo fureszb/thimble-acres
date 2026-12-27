@@ -2,7 +2,7 @@
 import { CROPS, GOODS, BUILDINGS, MACHINES, FIXED, NATURE, MATERIAL, LEVEL, LANDS, PARTS, UPGRADE, DAY_SEC, SEASON_DAYS, COST, LOAN, GOALS, BREAK, PIECES, CHAPTERS, FOLK, FRIEND, FAIR, WORK, FEST, BULK, SERVICE } from './data.js';
 import { drawMap } from './minimap.js';
 import { cleanName, dailyOpt, isDay, blocks } from './share.js';
-import { PLOTS, OUTER, HALF } from './map.js';
+import { PLOTS, OUTER, HALF, portaAt } from './map.js';
 import { L, LANGS, ft, setLang } from './i18n.js';
 import { MODES } from './camera.js';
 import { HOST } from './commands.js';
@@ -12,7 +12,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 const ICON = {
   szant: '<path d="M3 20h18M5 20c0-5 3-8 7-8s7 3 7 8M9 20c0-3 1-5 3-5s3 2 3 5M12 9V3M12 5c2-2 4-2 5-1-1 2-3 3-5 2M12 6C10 4 8 4 7 5c1 2 3 3 5 2"/>',
-  epit: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>', gep: '<circle cx="7" cy="16" r="4.5"/><circle cx="18" cy="18" r="2.5"/><path d="M11.500 16H15M4 11V5h7l2 6h6v4M8 5v6"/>',
+  epit: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>', porta: '<path d="M2.500 11 12 3l9.500 8M5 9v11h14V9M9.500 20v-6h5v6M16 6V3.500h2.500V8"/>', gep: '<circle cx="7" cy="16" r="4.5"/><circle cx="18" cy="18" r="2.5"/><path d="M11.500 16H15M4 11V5h7l2 6h6v4M8 5v6"/>',
   naplo: '<path d="M12 6.500C10 4.800 7 4.500 3.500 5v13.500c3.500-.5 6.500-.2 8.500 1.500 2-1.700 5-2 8.500-1.500V5C17 4.500 14 4.800 12 6.500zM12 6.500V20M6.500 9c1.200 0 2.200.2 3 .6M6.500 12.500c1.200 0 2.200.2 3 .6"/><path d="M15 5v7l1.700-1.500 1.700 1.500V4.800" fill="var(--pap)" stroke="var(--pap)"/>',
   piac: '<path d="M4 9h16l-1.500 11h-13zM4 9l2-5h12l2 5M9 13v3M15 13v3"/>', rendel: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', bank: '<circle cx="12" cy="12" r="9"/><path d="M9 8v8M9 12l5-4M10.500 11 14 16M16 9v7M14.500 11.500h3"/>',
   bont: '<path d="M4 20 14 10M12 4l8 8-3 3-8-8zM9 7 7 5"/>', szabad: '<path d="M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
@@ -92,7 +92,7 @@ export class UI {
   speed(v) { for (const k of [0, 1, 2, 4]) $('s-' + k).setAttribute('aria-pressed', k === v); }
   get ready() { return this.sim.orders.filter(o => (this.sim.stock[o.good] || 0) >= o.qty).length; }      // ennyi megrendelés szállítható le most
   badge() { const n = this.ready, e = $('e-naplo').querySelector('em'); e.hidden = !n; e.textContent = n; }
-  online() { const n = this.g.net, on = n ? n.people.filter(p => p.on).length : 0, e = $('online'); e.hidden = !n; if (!n) return; e.className = n.live ? '' : 'szakadt'; e.innerHTML = `<i></i>${n.live ? on : '–'}`; e.title = n.live ? L.ui.kozos.online(on) : L.ui.kozos.waiting; e.setAttribute('aria-label', e.title); }
+  online() { this.g.portam.bar(); const n = this.g.net, on = n ? n.people.filter(p => p.on).length : 0, e = $('online'); e.hidden = !n; if (!n) return; e.className = n.live ? '' : 'szakadt'; e.innerHTML = `<i></i>${n.live ? on : '–'}`; e.title = n.live ? L.ui.kozos.online(on) : L.ui.kozos.waiting; e.setAttribute('aria-label', e.title); }
   tools(active) { for (const k of TOOLS) $('e-' + k).setAttribute('aria-pressed', active === k); }
 
   toast({ text, kind }) {
@@ -112,6 +112,8 @@ export class UI {
   moneyPop(n) { const e = $('valtozas'); e.textContent = `${n > 0 ? '+' : '−'}${ft(Math.abs(n))}`; e.style.color = n > 0 ? '#bfe8b0' : '#ffc3b8'; e.style.opacity = 1; clearTimeout(this.vt); this.vt = setTimeout(() => e.style.opacity = 0, 1800); }
 
   ripe() { return this.sim.fields.filter(f => f.stage === 'erett' && !this.sim.taken(f)).length; }
+  p_portam(lap) { return this.g.portam.sajat(lap); }
+  p_porta(id) { return this.g.portam.masok(id); }
   // --- panelek ------------------------------------------------------------
   open(k, o) {
     this.press = false;     this.panel = k ? { k, o } : null; this.html = null; $('panel').hidden = !k; this.g.onPanel(this.panel);
@@ -329,7 +331,7 @@ export class UI {
 
   act(a, v) {
     const g = this.g, s = this.sim, o = this.panel?.o, U = L.ui, c = (n, args, fn) => g.cmd(n, args, r => { if (r) fn?.(r); this.badge(); this.refresh(); }), snd = k => () => g.sound.play(k), m = +v;
-    if (g.net && HOST.has(a) && !g.lobby.allowed(a)) return; if (a.startsWith('e_')) { g.together.do(a.slice(2), v); this.refresh(); return; } if (a === 'bemegy') return g.home.open();
+    if (g.net && HOST.has(a) && !g.lobby.allowed(a)) return; if (a.startsWith('e_')) { g.together.do(a.slice(2), v); this.refresh(); return; } if (a.startsWith('p_')) { g.portam.do(a.slice(2), v); this.badge(); this.refresh(); return; } if (a === 'bemegy') return g.home.open();
     if (['hiv', 'ertbe', 'ertki', 'ertk', 'mentesek', 'nyilvanos', 'latogat', 'piacaru', 'piacmenny', 'piacar', 'piacad', 'piacvesz', 'piacvissza'].includes(a)) { if (g.net?.live) g.lobby.do(a, v); this.refresh(); return; } if (a.startsWith('munka-')) { document.activeElement?.blur?.(); c('munka', [+a.slice(6), v], snd('click')); return; }
     ({
       allj: () => { const f = s.fields.find(q => q.id === +v); if (f) c('allj', [f.id, !f.hold], snd('click')); }, vet: () => c('vet', [o.id, v], () => this.toast({ text: U.sowStart(CROPS[v].name), kind: 'jo' })), arat: () => c('arat', [o.id]), auto: () => c('auto', [o.id, !o.auto]), pumpa: () => c('pumpa', [o.id, !o.pumpOn]), ontoz: () => c('ontoz', [o.id]),
@@ -389,6 +391,7 @@ export class UI {
     if (this.g.visit) return; const s = this.sim, want = new Map(), at = o => [o.i - HALF + o.w / 2, o.j - HALF + o.d / 2]; this.mk ||= new Map();
     if (this.g.rig.mode !== 'film') for (const f of s.fields) if (f.crop && f.stage !== 'tarlo') want.set(f.tiles, { kind: f.health >= 85 ? '😄' : f.health >= 65 ? '🙂' : f.health >= 45 ? '😐' : f.health >= 25 ? '😟' : '😵', y: 0.55, at: at(f), title: `${L.ui.health}: ${Math.round(f.health)}%`, go: () => this.g.select(f) });
     if (this.g.rig.mode !== 'film') for (const m of s.machines) { const [kind, t] = this.feel(m); want.set(m.parts, { kind, y: 1.05, at: [m.x, m.z], title: `${this.mname(m)}: ${t}`, go: () => { this.g.sound.play('click'); this.card = m.id; this.machine(); } }); }
+    { const p = this.g.rig.mode !== 'film' && this.g.tool?.kind !== 'porta' && this.g.portam.en, o = p && portaAt(p.h); if (p) want.set('porta', { kind: 'porta', y: 2.1, at: [o.x, o.z], go: () => this.g.portam.megnyit() }); }
     if (this.g.rig.mode === 'szabad' || this.g.rig.mode === 'gep') {
       for (const f of s.fields) { const kind = f.hold ? 'szunet' : f.full ? 'tele' : f.stage === 'erett' ? 'sarlo' : f.stage === 'no' && f.moist < 14 && s.season !== 3 ? 'csepp' : ['ures', 'tarlo'].includes(f.stage) && !s.taken(f) && s.season !== 3 ? 'mag' : null; if (kind) want.set(f, { kind, y: 0.75, at: at(f), go: () => this.g.select(f) }); }
       for (const b of s.sites) want.set(b, { kind: b.up ? 'fejl' : 'epul', y: 1.5, at: at(b), go: () => this.g.select(b), p: (1 - (b.left || b.up) / s.siteDays(b)) * 100 });

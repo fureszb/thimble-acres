@@ -19,7 +19,7 @@ let WS; try { WS = createRequire(new URL('../server/index.mjs', import.meta.url)
 const { Net } = await import('../js/net.js'), data = mkdtempSync(join(tmpdir(), 'figura-')), wait = ms => new Promise(r => setTimeout(r, ms)), port = 40000 + process.pid % 20000; let srv, err = '';
 const boot = async () => { srv = spawn(process.execPath, ['server/index.mjs'], { env: { ...process.env, KOZOS_PORT: port, KOZOS_ADAT: data, KOZOS_STATIKUS: '1', KOZOS_VAR: '300' }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); srv.stderr.on('data', b => { err += b; }); await new Promise((ok, no) => { srv.stdout.once('data', ok); srv.once('exit', () => no(new Error('nem indult el: ' + err))); }); }, halt = () => new Promise(r => { srv.once('exit', r); srv.send('stop'); });
 const until = async (fn, what, ms = 8000) => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('időtúllépés: ' + what); await wait(15); } };
-class Origin extends WS { constructor(u) { super(u, { origin: `http://localhost:${port}` }); } }
+class Origin extends WS { constructor(u) { super(u, { origin: `http://localhost:${port}` }); this.on('error', () => {}); } }      // a szerver újraindulása közben elutasított kapcsolat után a kliens újra próbálkozik
 const come = async hello => { const n = new Net(`ws://localhost:${port}/kozos`, { enter() {}, people() {}, did() {}, speed() {}, state() {}, error() {} }, Origin); n.join({ r: RULES, ...hello }); await until(() => n.live && n.mine, 'belépés'); return n; }, seen = (n, id) => n.people.find(p => p.id === id)?.fig?.join();
 try {
   await boot(); const a = random(), b = random(), c = random(), A = await come({ nev: 'Anna', uj: { map: 5 }, jelszo: 'titkos szó', fig: a }), kod = A.code;

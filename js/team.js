@@ -3,6 +3,7 @@
 import { N, ROWS, idx, mix, tileX, clamp } from './map.js';
 import { L } from './i18n.js';
 import { CROPS, BUILDINGS } from './data.js';
+import { ZSEB } from './utca.js';
 
 export const TRADES = {                    // mi után jár tapasztalat, és mennyi
   gepesz: { hajt: 0.5, javit: 5, szerviz: 4, fejleszt: 8 },
@@ -29,9 +30,9 @@ export const RACES = { keve: { time: 60, n: 36 }, traktor: { time: 150, n: 8 }, 
 export const DAY = 4, WEEK = 3;            // ennyi napi és heti feladat fut egyszerre
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), r1 = v => Math.round(v * 10) / 10;
 
-export const newTeam = () => ({ p: {}, nap: 0, het: 0, day: [], weeks: [], room: [], wall: 0, floor: 0, race: null, races: 0, best: {}, prize: {} });
-// korábbi állapotban még csak egy heti feladat volt
-export function freshTasks(T) { if (!T.weeks) T.weeks = T.week ? [T.week] : []; delete T.week; }
+export const newTeam = () => ({ p: {}, nap: 0, het: 0, day: [], weeks: [], room: [], wall: 0, floor: 0, race: null, races: 0, best: {}, prize: {}, utca: {} });
+// korábbi állapotban még csak egy heti feladat volt, és nem volt falusi utca
+export function freshTasks(T) { if (!T.weeks) T.weeks = T.week ? [T.week] : []; delete T.week; T.utca ||= {}; }
 export const tradeLevel = xp => TRADE_AT.filter(v => (xp || 0) >= v).length;
 export const roomSize = lvl => ({ w: 6 + lvl, d: 5 + Math.ceil(lvl / 2) });
 export const furnSize = (k, r) => r % 2 ? [FURN[k].d, FURN[k].w] : [FURN[k].w, FURN[k].d];
@@ -48,7 +49,7 @@ export const teamwork = {
   // minden közösbe tett munka itt fut át: feladatok és tapasztalat
   credit(kind, n = 1, who = this.who, what) {
     if (!(n > 0) || !this.team.nap) return; const T = this.team, p = who ? this.person(who) : null;
-    if (p) { p.at = T.nap; const x = p.tr && TRADES[p.tr][kind]; if (x) { const was = tradeLevel(p.xp[p.tr]); p.xp[p.tr] = Math.round(((p.xp[p.tr] || 0) + n * x) * 1000) / 1000; const now = tradeLevel(p.xp[p.tr]); if (now > was) this.emit('trade', { who, k: p.tr, n: now }); } }
+    if (p) { p.at = T.nap; const x = p.tr && TRADES[p.tr][kind]; if (x) { const was = tradeLevel(p.xp[p.tr]); p.xp[p.tr] = Math.round(((p.xp[p.tr] || 0) + n * x) * 1000) / 1000; const now = tradeLevel(p.xp[p.tr]); if (now > was) this.emit('trade', { who, k: p.tr, n: now }); } if (ZSEB[kind]) this.portapenz(who, n * ZSEB[kind]); }
     for (const t of [...T.day, ...T.weeks]) if (!t.done && t.k === kind && (!t.c || t.c === what)) {
       const add = Math.min(n, t.n - t.q); t.q = r1(t.q + add); if (who) t.by[who] = r1((t.by[who] || 0) + add); if (t.q < t.n) continue;
       t.done = true; this.earn(t.pay, 'Jutalom'); for (const id in t.by) this.person(id)[T.weeks.includes(t) ? 'w' : 't']++; this.toast(L.msg.taskDone(L.task[t.k](t.n, t.c), L.ft(t.pay)), 'jo'); this.emit('task', t);

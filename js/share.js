@@ -3,6 +3,7 @@
 import { N, ROWS, BI, BE, BJ, CELLS, WING, PLOTS, LAND, mix } from './map.js';
 import { CROPS, GOODS, BUILDINGS, FIXED, MACHINES, PIECE_START, GOALS, DIFF, WEATHER, FOLK, FIELD_MAX, WORK, FEST, OLD_JOBS, SERVICE, AGAIN } from './data.js';
 import { LANGS } from './i18n.js';
+import { tisztaUtca } from './utca.js';
 import { TRADES, PETS, FURN, FURN_MAX, RACES, WALLS, FLOORS, TASKS, OF_GOOD, DAY, WEEK, newTeam, freshTasks } from './team.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = (v, a, b, d = 0) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d, int = (v, a, b, d = 0) => Math.round(num(v, a, b, d));
@@ -14,11 +15,14 @@ const STAGES = ['ures', 'vetes', 'no', 'erett', 'aratas', 'tarlo'], JOBS = ['sow
 // a tanya neve: csak ártalmatlan betűk, legfeljebb 24
 export const cleanName = v => typeof v === 'string' ? v.replace(/[^\p{L}\p{N} .,'’!?&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '';
 
+// üzenet a postaládába: egy sor, látható jelek, legfeljebb ennyi
+export const UZENET = 120, cleanText = v => typeof v === 'string' ? [...v.slice(0, 1000).normalize('NFC').replace(/[^\p{L}\p{N}\p{P}\p{S} ]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, UZENET).join('').trim() : '';
+
 // a játékosok lapja, a feladatok és a berendezés
 const state = (q, S) => { const p = pick(q, c => Object.hasOwn(S, c), (x, c) => typeof S[c] !== typeof x ? S[c] : c === 'mode' ? int(x, 0, 2, 1) : typeof x === 'number' ? num(x, 0, 1e5) : x === true); return { ...S, ...p }; };      // egy szőlőhegy, erdő vagy tó állapota
 function team(v) {
   v = { ...obj(v) }; freshTasks(v); const cnt = q => int(q, 0, 1e7), task = q => { q = obj(q); return TASKS.includes(q.k) && (!OF_GOOD.includes(q.k) || own(GOODS, q.c)) ? { k: q.k, ...(OF_GOOD.includes(q.k) ? { c: q.c } : {}), n: int(q.n, 1, 1e7, 1), q: num(q.q, 0, 1e7), by: pick(q.by, number, n => num(n, 0, 1e7)), pay: int(q.pay, 0, 1e6), done: q.done === true } : null; };
-  return { ...newTeam(), nap: cnt(v.nap), het: cnt(v.het), day: arr(v.day, DAY).map(task).filter(Boolean), weeks: arr(v.weeks, WEEK).map(task).filter(Boolean), wall: int(v.wall, 0, WALLS - 1), floor: int(v.floor, 0, FLOORS - 1), races: cnt(v.races), prize: pick(v.prize, k => own(RACES, k), cnt), best: pick(v.best, k => own(RACES, k), q => ({ who: cnt(obj(q).who), v: num(q?.v, 0, 1e5) })),
+  return { ...newTeam(), nap: cnt(v.nap), het: cnt(v.het), day: arr(v.day, DAY).map(task).filter(Boolean), weeks: arr(v.weeks, WEEK).map(task).filter(Boolean), wall: int(v.wall, 0, WALLS - 1), floor: int(v.floor, 0, FLOORS - 1), races: cnt(v.races), utca: tisztaUtca(v.utca), prize: pick(v.prize, k => own(RACES, k), cnt), best: pick(v.best, k => own(RACES, k), q => ({ who: cnt(obj(q).who), v: num(q?.v, 0, 1e5) })),
     p: pick(v.p, number, q => { q = obj(q); const pets = arr(q.pets, 9).filter(k => own(PETS, k)); return { tr: own(TRADES, q.tr) ? q.tr : null, trd: cnt(q.trd), xp: pick(q.xp, k => own(TRADES, k), n => num(n, 0, 1e7)), t: cnt(q.t), w: cnt(q.w), v: cnt(q.v), kupa: cnt(q.kupa), fest: pick(q.fest, k => own(FEST, k), () => 1), pets, pet: pets.includes(q.pet) ? q.pet : null, at: cnt(q.at) }; }),
     room: arr(v.room, FURN_MAX).filter(q => own(FURN, obj(q).k)).map(q => ({ id: cnt(q.id), k: q.k, i: int(q.i, 0, 20), j: int(q.j, 0, 20), r: int(q.r, 0, 3) })) };
 }

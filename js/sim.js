@@ -6,6 +6,7 @@ import {
   BASE_STORAGE, LOAN, CRAFTS, PIECES, PIECE_START, UPGRADE, CHAPTERS, MANURE, SOIL, SAT, DIFF, WEATHER, WEATHER_ODDS, EVAP, GOALS, FIXED, LEVEL, HURRY, REPAIR_SHED, NATURE, WINTER, MATERIAL, BUY, HERD, CUB, MOOD, LANDS, PARTS, FOLK, FRIEND, HAND, FAIR, RAINY, WORK, FEST, WEEKLY, ORDER, WHOLE, KERT, PLACE, SLOTS, SERVICE, STRAW, OLD_JOBS, AGAIN, HELP,
 } from './data.js';
 import { teamwork, newTeam, freshTasks, tradeLevel, PERK } from './team.js';
+import { utcaresz } from './utca.js';
 
 // a szomszédok, a vadak és a vásár állapota
 const VILLAGE = () => ({ nests: {}, scare: {}, bites: HAND.bites, folk: {}, visit: null, nextVisit: 4, fox: null, nextFox: 14, fair: null, hands: [], fest: null, gifts: {}, team: newTeam() });
@@ -96,7 +97,7 @@ export class Sim {
   extend() { for (const [k, v] of Object.entries(VILLAGE())) if (this[k] === undefined) this[k] = v; for (const k in GOODS) this.prices[k] ||= { f: 1, hist: [GOODS[k].price], s: 0 }; this.stats.gifts ||= 0; this.newGoals(3); }
   // a szigetek beköltöztetése előtti tanya: a szőlőhegy, az erdő és a tó a tanya oldalához kerül, minden más megmarad
   settle(pieces) {
-    for (const k in GOODS) this.prices[k] ||= { f: 1, hist: [GOODS[k].price], s: 0 }; freshTasks(this.team);
+    for (const k in GOODS) this.prices[k] ||= { f: 1, hist: [GOODS[k].price], s: 0 };
     for (const h of this.hands) if (OLD_JOBS[h.job]) { h.job = OLD_JOBS[h.job]; h.f = h.t = h.at = 0; } for (const f of this.fields) delete f.man;
     for (const id of Object.keys(PIECE_START)) {
       const p = pieces?.[id]; if (!p) continue; const { left, ...state } = p, b = this.putBuilding(id, ...(this.sideFor(id) || [0, 0]), true, left); b.p = { ...PIECE_START[id], ...state };
@@ -157,7 +158,7 @@ export class Sim {
     }
     for (const t of machines) { const [type, wear, broken, fix, lvl, up, tank] = Array.isArray(t) ? t : [t], m = this.addMachine(type), P = String(lvl || 1); Object.assign(m, { wear: wear || 0, broken: broken || null, fix: fix || 0 }); KEYS.forEach((k, i) => m.parts[k] = clamp(+P[P.length > 1 ? i : 0] || 1, 1, UPGRADE.top)); this.rate(m); m.tank = tank ?? this.tankOf(m); if (up && KEYS[up - 1]) m.up = KEYS[up - 1]; }   // régi mentés: csak a gép neve
     for (const q of this.orders) if (typeof q.who === 'string') q.who = Math.max(0, LANGS.hu.customers.indexOf(q.who));   // régi mentés: még névvel
-    this.nextId = Math.max(o.nextId, spare); if (!roads) this.firstRoad(); if (old) this.modernize(); if ((o.v || 1) < 5) this.settle(pieces); this.attach();
+    this.nextId = Math.max(o.nextId, spare); if (!roads) this.firstRoad(); if (old) this.modernize(); if ((o.v || 1) < 5) this.settle(pieces); freshTasks(this.team); this.attach();
   }
 
   // --- idő ----------------------------------------------------------------
@@ -286,7 +287,7 @@ export class Sim {
     if (this.loan) this.spend(this.loan * LOAN.daily, 'Kamat');
 
     this.dice(3); this.movePrices();
-    this.dice(4); this.moveOrders(); this.dice(5);
+    this.dice(4); this.moveOrders(); this.dice(5); this.kertnap();
 
     // fizetésképtelenség
     if (this.money < 0) {
@@ -931,4 +932,4 @@ export class Sim {
   }
 }
 
-Object.assign(Sim.prototype, teamwork);
+Object.assign(Sim.prototype, teamwork, utcaresz);

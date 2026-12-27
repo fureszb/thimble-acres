@@ -1,6 +1,6 @@
 // Ami mozog: gépek, teherautó, állatok, a gazda és a kutyája, gólya.
 import * as THREE from 'three';
-import { HALF, SOUTH, BRIDGE, bridgeHeight, bridgeEnds, streamInfo, sideOf, footing, ground, shown, edge, wingAt, wingU, wingEdge, wingV, HUT, JETTY, WATER_Y, toTile, clamp, waterField, inMap } from './map.js';
+import { HALF, SOUTH, BRIDGE, bridgeHeight, bridgeEnds, streamInfo, sideOf, footing, ground, shown, edge, wingAt, inStreet, wingU, wingEdge, wingV, HUT, JETTY, WATER_Y, toTile, clamp, waterField, inMap } from './map.js';
 import { BUILDINGS, NATURE, ANIMALS } from './data.js';
 import { matAnimal, depthAnimal } from './kit.js';
 import { figure, drop, gesture, seat } from './figure.js';
@@ -145,8 +145,8 @@ export class Life {
   ashore() { for (const a of [this.f, this.dog]) if (!shown(a.x, a.z, 0.25) && this.solid(a.x, a.z)) { a.x = Math.sign(a.x) * (HALF - 0.6); if (this.solid(a.x, a.z)) [a.x, a.z] = this.f.home; a.y = footing(a.x, a.z); } }
   // --- séta ---------------------------------------------------------------
   solid(x, z) {
-    const w = wingAt(x, z, 0.25); if (w && !shown(x, z)) return this.wingSolid(w, x, z);
-    if (!w && !shown(x, z, 0.25)) return true;
+    if (inStreet(x, z)) return !this.utca || this.utca.solid(x, z); const w = wingAt(x, z, 0.25); if (w && !shown(x, z)) return this.wingSolid(w, x, z);
+    if (!w && !shown(x, z, 0.25) && !(inStreet(x, z + 0.25) && shown(x - 0.25, z) && shown(x + 0.25, z))) return true;
     if (bridgeHeight(x, z) !== null) return false;
     if (waterField(x, z).w < 0.02) return true;
     const i = toTile(x), j = toTile(z), c = this.sim.cell(i, j);
@@ -217,7 +217,7 @@ export class Life {
     if (f.v > 0.2 && Math.abs(f.x - BRIDGE.x) < 2.2 && Math.abs(f.z - BRIDGE.z) < 2.2) {      // a keskeny híd magához igazítja, aki rá akar menni
       const c = Math.cos(BRIDGE.a), s = Math.sin(BRIDGE.a), dx = f.x - BRIDGE.x, dz = f.z - BRIDGE.z, along = -dx * s + dz * c, off = dx * c + dz * s, go = -sx * s + sz * c; if (Math.abs(along) < BRIDGE.len / 2 + 0.6 && Math.abs(off) < 0.75 && Math.abs(go) > Math.abs(sx * c + sz * s) * 0.8 && (Math.abs(along) < BRIDGE.len / 2 || go * along < 0)) { const q = clamp(-off, -Math.abs(go) * 1.6, Math.abs(go) * 1.6); f.x += c * q; f.z += s * q; }
     }
-    if (!this.solid(f.x + sx, f.z) || this.solid(f.x, f.z)) f.x = clamp(f.x + sx, edge.x0 + 0.3, edge.x1 - 0.3); if (!this.solid(f.x, f.z + sz) || this.solid(f.x, f.z)) f.z = clamp(f.z + sz, edge.z0 + 0.3, SOUTH - 0.3);
+    if (!this.solid(f.x + sx, f.z) || this.solid(f.x, f.z)) f.x = clamp(f.x + sx, edge.x0 + 0.3, edge.x1 - 0.3); if (!this.solid(f.x, f.z + sz) || this.solid(f.x, f.z)) f.z = clamp(f.z + sz, edge.z0 + 0.3, edge.z1 - 0.3);
     for (const [x, z] of this.trees?.() || []) { const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz); if (d < 0.2 && d > 0.001) { f.x = x + dx / d * 0.2; f.z = z + dz / d * 0.2; } }
     if (this.pen(f.x, f.z) !== was && f.hop <= 0) f.hop = 1;                       // átugrik a kerítésen
     f.hop = Math.max(0, f.hop - dt * 2.1);

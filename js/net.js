@@ -4,7 +4,7 @@ import { run, note } from './commands.js';
 import { revive, patch, step, digest, RATE } from './sync.js';
 
 const FIRST = 4, WAIT = 12000;      // ennyiszer próbálja újra a belépést, és ennyi ideig vár egy válaszra
-const FATAL = new Set(['regi', 'nincs', 'tele', 'masik', 'nev', 'jelszo', 'rossz', 'rovid']), turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+const FATAL = new Set(['regi', 'nincs', 'tele', 'masik', 'nev', 'jelszo', 'rossz', 'rovid', 'eszkoz']), turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
 export class Net {
   // on: enter(sim, fleet, első-e), people(), did(ki, parancs, paraméterek, napló, eredmény), speed(v, ki), state(él-e), error(kód)
@@ -30,13 +30,13 @@ export class Net {
     else if (m.t === 'hol') this.spots = new Map(m.l.map(([id, ...p]) => [id, p]));
     else if (m.t === 'jelszo') { if (m.ok) this.safe = true; this.on.secret?.(m.ok); }
     else if (m.t === 'vissza') { this.force = true; this.log.push([m.ki, m.nap, 'vissza']); this.on.other?.(m); }      // a rákövetkező pillanatkép egy korábbi állapot: az egész jelenet újraépül
-    else if (m.t === 'mentesek' || m.t === 'ert' || m.t === 'falu' || m.t === 'jel' || m.t === 'hiv') this.on.other?.(m);
+    else if (m.t === 'mentesek' || m.t === 'ert' || m.t === 'falu' || m.t === 'jel' || m.t === 'hiv' || m.t === 'posta' || m.t === 'eszkoz') this.on.other?.(m);
     else if (m.t === 'tagok') { this.people = m.l; this.on.people(); }
     else if (m.t === 'hiba') { if (FATAL.has(m.m) || !this.sim) { clearTimeout(this.guard); this.over = true; this.live = false; this.on.error(m.m); } }
   }
   snap(m) {
     clearTimeout(this.guard); this.real(); const first = !this.sim, back = !!m.kod; this.asked = 0; this.stale = false; this.n = m.n; this.speed = m.v; this.queue = this.queue.filter(f => f[0] > m.n); this.acc = 0;
-    if (back) { Object.assign(this, { code: m.kod, ticket: m.jegy, me: m.te, host: m.gazda, safe: m.vedett, ert: m.ert, sent: null, log: m.naplo, live: true, tries: 0 }); this.hello = { r: this.hello.r, nev: this.hello.nev, kod: m.kod, jegy: m.jegy }; }
+    if (back) { Object.assign(this, { code: m.kod, ticket: m.jegy, me: m.te, host: m.gazda, safe: m.vedett, ert: m.ert, nev: m.nev, posta: m.posta || 0, sent: null, log: m.naplo, live: true, tries: 0 }); this.hello = { r: this.hello.r, nev: m.nev || this.hello.nev, kod: m.kod, jegy: m.jegy }; }
     if (first || this.force || !patch(this.sim, m.d)) { const q = revive(m.d); q.sim.shared = true; Object.assign(this, q); this.force = false; this.on.enter(q.sim, q.fleet, first); }
     this.on.speed(m.v); if (back) this.on.state(true);
   }

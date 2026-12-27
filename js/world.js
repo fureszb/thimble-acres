@@ -141,7 +141,7 @@ export class World {
     a.needsUpdate = true;
   }
   // metszett földrétegek a megadott oldalakon: [hely az oldal mentén, kifelé mutató irány, hossz]
-  cut(sides) {
+  cut(sides, top = height) {
     const rows = 22, bot = -2.25, pos = [], colr = [], index = [], c = new THREE.Color();
     const layer = (y, u) => {
       const w = (noise(u * 0.7, 3) - 0.5) * 0.35 + (noise(u * 2.3, 8) - 0.5) * 0.12;
@@ -151,11 +151,11 @@ export class World {
     let base = 0;
     const side = (at, nx, nz, cnt) => {
       for (let i = 0; i <= cnt; i++) {
-        const [x, z] = at(i / 4), top = height(x, z), u = x * 1.0 + z * 1.7;
+        const [x, z] = at(i / 4), felso = top(x, z), u = x * 1.0 + z * 1.7;
         for (let r = 0; r <= rows; r++) {
-          const t = r / rows, y = lerp(top, bot, t), out = r === 0 ? 0 : (noise(u * 1.9, y * 3.2) - 0.35) * 0.13;
+          const t = r / rows, y = lerp(felso, bot, t), out = r === 0 ? 0 : (noise(u * 1.9, y * 3.2) - 0.35) * 0.13;
           pos.push(x + nx * out, y, z + nz * out);
-          c.set(layer(y - top * 0.55, u)); const k = 0.86 + noise(u * 9, y * 14) * 0.26; colr.push(c.r * k, c.g * k, c.b * k);
+          c.set(layer(y - felso * 0.55, u)); const k = 0.86 + noise(u * 9, y * 14) * 0.26; colr.push(c.r * k, c.g * k, c.b * k);
           if (i < cnt && r < rows) { const a = base + i * (rows + 1) + r, b = a + rows + 1; index.push(a, a + 1, b, b, a + 1, b + 1); }
         }
       }
@@ -253,7 +253,7 @@ export class World {
     k.box(29.5, 0.95, ROWS + 1.5, '#7d4a2c', 0, -3.32, MID, { bev: 0.16, vary: 0 }); k.box(28.75, 0.22, ROWS + 0.75, '#93592f', 0, -2.44, MID, { bev: 0.08, vary: 0 });
     for (let i = 0; i < 110; i++) { const y = -3.2 + rnd() * 0.72, l = 1 + rnd() * 5, r = rnd() - 0.5, u = r * (28 - l), w = MID + r * (ROWS - l), Z = ROWS / 2 + 0.752; const c = i % 2 ? '#6d3f25' : '#8c5533'; if (i % 4 === 0) k.box(l, 0.012, 0.01, c, u, y, MID + Z); else if (i % 4 === 1) k.box(0.01, 0.012, l, c, 14.752, y, w); else if (i % 4 === 2) k.box(l, 0.012, 0.01, c, u, y, MID - Z); else k.box(0.01, 0.012, l, c, -14.752, y, w); }
     const g = mesh(k.build(), this.baseMat = std({ roughness: 0.45 })); this.scene.add(g);
-    this.plates = []; const p = this.plate(() => this.sim.name || L.ui.title, 4.6, 0.62); p.position.set(0, -2.86, SOUTH + 0.78); this.scene.add(p);
+    this.plates = []; const p = this.tabla = this.plate(() => this.sim.name || L.ui.title, 4.6, 0.62); p.position.set(0, -2.86, SOUTH + 0.78); this.scene.add(p);
   }
   nameplate() { for (const f of this.plates) f(); }
   plate(name, w, h) {                      // réztábla; nyelvváltáskor újraíródik
@@ -511,7 +511,7 @@ export class World {
     let a = SKY[0], b = SKY[1]; for (let i = 0; i < SKY.length - 1; i++) if (this.tod >= SKY[i][0]) { a = SKY[i]; b = SKY[i + 1]; }
     const t = smooth(0, 1, (this.tod - a[0]) / (b[0] - a[0])), mixc = (o, i) => o.set(a[i]).lerp(col(b[i]), t), el = lerp(a[1], b[1], t), az = lerp(a[2], b[2], t);
     this.night = lerp(a[8], b[8], t);
-    const A = this.aim, near = A && A.dist < 38, sr = !near ? Math.hypot(edge.x1 - edge.x0, SOUTH - edge.z0) / 2 + 0.2 : A.dist < 17 ? 14 : 22, tx = near ? Math.round(A.x / 2) * 2 : (edge.x0 + edge.x1) / 2, tz = near ? Math.round(A.z / 2) * 2 : (edge.z0 + SOUTH) / 2, sc = this.sun.shadow.camera;
+    const A = this.aim, near = A && A.dist < 38, sr = !near ? Math.hypot(edge.x1 - edge.x0, edge.z1 - edge.z0) / 2 + 0.2 : A.dist < 17 ? 14 : 22, tx = near ? Math.round(A.x / 2) * 2 : (edge.x0 + edge.x1) / 2, tz = near ? Math.round(A.z / 2) * 2 : (edge.z0 + edge.z1) / 2, sc = this.sun.shadow.camera;
     if (sc.right !== sr) { Object.assign(sc, { left: -sr, right: sr, top: sr, bottom: -sr }); sc.updateProjectionMatrix(); }
     this.sun.target.position.set(tx, 0, tz); this.sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(62).add(this.sun.target.position);
     mixc(this.sun.color, 3); this.sun.intensity = lerp(a[4], b[4], t) * (1 - this.dark * 0.62) * (w === 'hoseg' ? 1.06 : 1) * (1 - U.uSnow.value * 0.3);
@@ -525,7 +525,7 @@ export class World {
     // felhők: fentről áttetszők, alulról vattaszerűek
     const see = smooth(5.5, 13, cam.position.y); this.cloudMat.opacity = lerp(0.96, 0, see); this.cloudMat.color.set('#ffffff').lerp(col('#7c8399'), this.dark); this.cloudMat.depthWrite = see < 0.4;
     for (const c of this.clouds) {
-      const u = c.userData; u.x += dt * u.v * (0.6 + U.uWind.value * 0.7); const x0 = Math.min(-16.5, edge.x0 + 4), x1 = Math.max(16.5, edge.x1 - 4); if (u.x > x1) { u.x = x0; u.z = (edge.z0 + SOUTH) / 2 + (Math.random() - 0.5) * (SOUTH - edge.z0 - 4); }
+      const u = c.userData; u.x += dt * u.v * (0.6 + U.uWind.value * 0.7); const x0 = Math.min(-16.5, edge.x0 + 4), x1 = Math.max(16.5, edge.x1 - 4); if (u.x > x1) { u.x = x0; u.z = (edge.z0 + edge.z1) / 2 + (Math.random() - 0.5) * (edge.z1 - edge.z0 - 4); }
       const fade = smooth(0, 4, Math.min(u.x - x0, x1 - u.x)), vis = clamp(this.cloudy * 7.6 - u.rank, 0, 1), s = u.s * fade * vis; c.visible = s > 0.02; c.scale.setScalar(Math.max(0.001, s)); c.position.set(u.x, u.y + Math.sin(U.uTime.value * 0.3 + u.rank) * 0.12, u.z);
     }
     this.rain.visible = this.rainAmt > 0.02; this.rain.material.uniforms.uA.value = this.rainAmt; this.snow.visible = this.snowAmt > 0.02; for (const [a, b] of this.showers) b.visible = a.visible; this.snow.material.uniforms.uA.value = this.snowAmt; this.snow.material.uniforms.uPx.value = innerHeight / Math.tan(cam.fov * Math.PI / 360);

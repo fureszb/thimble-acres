@@ -2,7 +2,7 @@
 import * as webpush from 'web-push';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-export const KINDS = ['be', 'farm'], MAX_DEVICES = 4;      // be: valaki belépett; farm: beérett, elkészült, elromlott, elkelt
+export const KINDS = ['be', 'farm', 'posta'], MAX_DEVICES = 4;      // be: valaki belépett; farm: beérett, elkészült, elromlott, elkelt; posta: üzenet vagy ajándék a portán
 const HOSTS = [/^fcm\.googleapis\.com$/, /^(updates\.)?push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/, /^[\w-]+\.push\.apple\.com$/, /^[\w-]+\.notify\.windows\.com$/];
 const b64 = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max && /^[\w-]+=*$/.test(v);
 export const prefs = v => Object.fromEntries(KINDS.map(k => [k, v?.[k] !== false]));

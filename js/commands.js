@@ -6,7 +6,7 @@ import { cleanName } from './share.js';
 import { FURN, FLOORS, WALLS, RACES } from './team.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, tile = (i, j) => Number.isInteger(i) && Number.isInteger(j) && inMap(i, j), spot = (i, j) => tile(i, j) || isSide(i, j);
-const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany', 'mesterseg', 'kedvenc', 'verseny', 'versenyki', 'rajt', 'keve']), field = (s, id) => s.fields.find(f => f.id === id), any = (s, id) => s.buildings.find(b => b.id === id), herd = (s, id) => s.buildings.find(b => b.id === id && b.n && !b.left), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id), hand = (s, id) => s.hands.find(h => h.id === id);
+const num = v => typeof v === 'number' && Math.abs(v) <= 1, WHO = new Set(['vezet', 'leszall', 'kormany', 'mesterseg', 'kedvenc', 'verseny', 'versenyki', 'rajt', 'keve', 'porta', 'portastilus', 'portadisz', 'portavet', 'portaszed', 'portaontoz']), field = (s, id) => s.fields.find(f => f.id === id), any = (s, id) => s.buildings.find(b => b.id === id), herd = (s, id) => s.buildings.find(b => b.id === id && b.n && !b.left), house = (s, id) => s.buildings.find(b => b.id === id && !b.fixed), machine = (s, id) => s.machines.find(m => m.id === id), hand = (s, id) => s.hands.find(h => h.id === id);
 const on = (o, fn) => o ? fn(o) : null, piece = (s, id, type) => s.buildings.find(b => b.id === id && b.type === type && !b.left);
 
 export const COMMANDS = {
@@ -82,6 +82,15 @@ export const COMMANDS = {
   versenyki: (s, who) => s.leaveRace(who),
   rajt: (s, who) => s.startRace(who),
   keve: (s, who, c) => s.pickSheaf(who, c),
+  // falusi utca: mindenki csak a saját portáját alakíthatja, a másét megöntözheti
+  porta: (s, who, h) => s.foglal(who, h),
+  portastilus: (s, who, mi, n) => s.stilus(who, mi, n),
+  portadisz: (s, who, hely, k) => s.diszit(who, hely, k),
+  portavet: (s, who, n, k) => s.ultetes(who, n, k),
+  portaszed: (s, who, n) => s.szedes(who, n),
+  portaontoz: (s, who, id) => int(id, 1, 1e9) ? s.kertontoz(who, id) : null,
+  portaki: (s, id) => int(id, 1, 1e9) ? s.felszabadit(id) : null,
+  portaajandek: (s, who, id, k) => s.ajandek(who, id, k),      // az üzenettel együtt a szerver adja ki
   // a ház berendezése
   butor: (s, k, i, j, r) => own(FURN, k) && int(i, 0, 20) && int(j, 0, 20) && int(r, 0, 3) ? s.furnish(k, i, j, r) : null,
   butormozgat: (s, id, i, j, r) => int(i, 0, 20) && int(j, 0, 20) && int(r, 0, 3) ? s.shift(id, i, j, r) : null,
@@ -100,8 +109,8 @@ export const COMMANDS = {
   mentoov: s => { if (!s.over || s.rescued) return null; s.rescue(); return true; },
 };
 // a közös farmon ezeket csak a farm gazdája teheti: egy félrekattintás ne vigye el mások munkáját
-export const HOST = new Set(['szunt', 'bont', 'utbont', 'felvesz', 'nev', 'mentoov']);
-export const SERVER = new Set(['piacra', 'piacvesz', 'piacvissza', 'piacpenz', 'dij', 'ujnap']);
+export const HOST = new Set(['szunt', 'bont', 'utbont', 'felvesz', 'nev', 'mentoov', 'portaki']);
+export const SERVER = new Set(['piacra', 'piacvesz', 'piacvissza', 'piacpenz', 'dij', 'ujnap', 'portaajandek']);
 
 export function run(s, name, a, host = true, who = 1) {
   if (!own(COMMANDS, name) || !Array.isArray(a) || a.length > 5 || (HOST.has(name) && !host) || (SERVER.has(name) && who !== 0) || (s.over && !['mentoov', 'leszall'].includes(name))) return null;
@@ -109,7 +118,7 @@ export function run(s, name, a, host = true, who = 1) {
 }
 
 // mi kerüljön az eseménynaplóba: [mit, kivel vagy mivel, összeg]
-const PLAIN = new Set(['ontoz', 'ut', 'bont', 'szunt', 'utbont', 'teljesit', 'felvesz', 'torleszt', 'mentoov', 'roka', 'javit', 'szerviz', 'halasz', 'fold', 'irt', 'athelyez', 'allj', 'kirug', 'dij']);
+const PLAIN = new Set(['ontoz', 'ut', 'bont', 'szunt', 'utbont', 'teljesit', 'felvesz', 'torleszt', 'mentoov', 'roka', 'javit', 'szerviz', 'halasz', 'fold', 'irt', 'athelyez', 'allj', 'kirug', 'dij', 'porta', 'portaki']);
 export function note(s, name, a, r) {
   if (!r) return null;
   if (name === 'aratmind') return [name, null, r]; if (name === 'felfogad') return [name, a[0]]; if (name === 'munka') return [name, a[1]]; if (['piacra', 'piacvesz', 'piacvissza', 'piacpenz'].includes(name)) return [name, a[0], a[1]];
