@@ -58,12 +58,12 @@ const meter = (id, name) => `<div class="meter">${name}<i><u id="m-${id}"></u></
 export class UI {
   constructor(game) {
     this.g = game; this.sim = game.sim; this.panel = null; this.btab = 'allat'; this.floats = [];
-    $('fotoz').innerHTML = ico('foto'); $('pzar').innerHTML = ico('zar'); this.sound();
+    $('fotoz').innerHTML = ico('foto'); $('menu').innerHTML = ico('menu'); $('pzar').innerHTML = ico('zar'); this.sound();
     $('eszk').onclick = e => { const b = e.target.closest('button'); if (b) game.tap(b.dataset.tool); };
     $('kamerak').onclick = e => { const b = e.target.closest('button'); if (b) game.camera(b.dataset.mode); };
     $('seb').onclick = e => { const b = e.target.closest('button'); if (b) game.setSpeed(+b.dataset.speed); };
     $('menu').onclick = () => this.open(this.panel?.k === 'menu' ? null : 'menu'); $('pzar').onclick = () => this.open(null); $('hang').onclick = () => { game.toggleSound(); this.sound(); };
-    this.menuBadge();
+    this.online();
     $('aratmind').onclick = () => this.act('aratmind');
     $('ptest').onclick = e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { game.sound.play('click'); this.act(b.dataset.a, b.dataset.v); } };
     // lenyomott gombnál nem rajzoljuk újra a panelt, különben elveszne a kattintás
@@ -78,7 +78,7 @@ export class UI {
     $('eszk').innerHTML = TOOLS.map(k => `<button id="e-${k}" data-tool="${k}">${ico(k)}${U.tools[k]}${k === 'naplo' ? '<em hidden></em>' : ''}</button>`).join('');
     $('kamerak').innerHTML = MODES.map(k => { const n = U.modes[k], t = U.cameraOf(n); return `<button id="k-${k}" data-mode="${k}" title="${t}" aria-label="${t}">${ico(k)}<span>${n}</span></button>`; }).join('');
     $('seb').innerHTML = Object.entries(SPEEDS).map(([k, v]) => `<button id="s-${v}" data-speed="${v}" title="${U.speeds[k]}" aria-label="${U.speeds[k]}">${ico(k)}</button>`).join('');
-    this.badge(); g.lobby.bar(); g.together.bar(); this.mode(g.rig.mode); this.speed(g.speed); this.tools(null); this.menuBadge();
+    this.badge(); g.lobby.bar(); g.together.bar(); this.mode(g.rig.mode); this.speed(g.speed); this.tools(null); this.online();
     $('penz').textContent = ft(this.shown ?? this.sim.money); this.hk = null; this.lt = 0; for (const m of this.mk?.values() || []) m.e.remove(); this.mk = null;
   }
   relabel() {
@@ -92,7 +92,7 @@ export class UI {
   speed(v) { for (const k of [0, 1, 2, 4]) $('s-' + k).setAttribute('aria-pressed', k === v); }
   get ready() { return this.sim.orders.filter(o => (this.sim.stock[o.good] || 0) >= o.qty).length; }      // ennyi megrendelés szállítható le most
   badge() { const n = this.ready, e = $('e-naplo').querySelector('em'); e.hidden = !n; e.textContent = n; }
-  menuBadge() { const n = this.g.net, on = n ? n.people.filter(p => p.on).length : 0, e = $('menu'); e.innerHTML = `${ico('menu')}${n ? `<em class="${n.live ? '' : 'szakadt'}">${on}</em>` : ''}`; e.title = n ? (n.live ? L.ui.kozos.online(on) : L.ui.kozos.waiting) : L.ui.settings; }
+  online() { const n = this.g.net, on = n ? n.people.filter(p => p.on).length : 0, e = $('online'); e.hidden = !n; if (!n) return; e.className = n.live ? '' : 'szakadt'; e.innerHTML = `<i></i>${n.live ? on : '–'}`; e.title = n.live ? L.ui.kozos.online(on) : L.ui.kozos.waiting; e.setAttribute('aria-label', e.title); }
   tools(active) { for (const k of TOOLS) $('e-' + k).setAttribute('aria-pressed', active === k); }
 
   toast({ text, kind }) {

@@ -14,7 +14,7 @@ const gate = () => { const k = new Kit(); for (const s of [-1, 1]) { k.cyl(0.05,
 const arrow = () => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.62, 5), new THREE.MeshBasicMaterial({ color: '#ffb31a' })); m.rotation.x = Math.PI; return m; };
 
 export class Together {
-  constructor(g) { this.g = g; this.tab = 'celok'; this.bub = new Map(); this.pings = []; this.sent = 0; $('jelzes').onclick = () => g.ui.open(g.ui.panel?.k === 'jelzes' ? null : 'jelzes'); $('verseny').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { g.sound.play('click'); this.do(b.dataset.v, b.dataset.k); } }; }
+  constructor(g) { this.g = g; this.tab = 'celok'; this.bub = new Map(); this.pings = []; this.sent = 0; $('jelzes').onclick = () => g.ui.open(g.ui.panel?.k === 'jelzes' ? null : 'jelzes'); $('online').onclick = () => { const p = g.ui.panel; p?.k === 'menu' && p.o === 'jatekosok' ? g.ui.open(null) : g.ui.open('menu', 'jatekosok'); }; $('verseny').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { g.sound.play('click'); this.do(b.dataset.v, b.dataset.k); } }; }
   get me() { return this.g.net ? this.g.net.me : 1; }
   get on() { return !this.g.visit && !this.g.sim.daily; }
   // csak olvasásra: a lapot nem hozza létre, mert azt csak a szimuláció teheti

@@ -122,9 +122,10 @@ export class Sim {
     const all = this.buildings.filter(b => BUILDINGS[b.type]?.wing), bad = all.filter((b, n) => !this.sideDry(b.i, b.j) || all.slice(0, n).some(q => q.i === b.i && q.j === b.j)); for (const b of bad) b.i = -99;
     for (const b of bad) {
       const at = this.sideFor(b.type), { w, d, cost } = BUILDINGS[b.type]; if (at) { Object.assign(b, { i: at[0], j: at[1], w, d }); continue; }
-      this.buildings.splice(this.buildings.indexOf(b), 1); this.gifts[b.type] = (this.gifts[b.type] || 0) + 1; for (let l = 1; l < (b.lvl || 1); l++) this.money += Math.round(cost * LEVEL.cost[l - 1]); if (b.p.must > 0) this.addStock('bor', Math.round(b.p.must * PIECES.szolo.wine)); if (b.p.fish > 0) this.addStock('hal', b.p.fish);
+      this.buildings.splice(this.buildings.indexOf(b), 1); this.gifts[b.type] = (this.gifts[b.type] || 0) + 1; for (let l = 1; l < (b.lvl || 1); l++) this.money += Math.round(cost * LEVEL.cost[l - 1]); this.clearPiece(b);
     }
   }
+  clearPiece(b) { if (b.p?.must > 0) this.addStock('bor', Math.round(b.p.must * PIECES.szolo.wine)); if (b.p?.fish > 0) this.addStock('hal', b.p.fish); }      // az érő bor és a hal a raktárba kerül
   save() {
     const keep = ['map', 'base', ...['daily', 'result', 'seasons', 'name'].filter(k => this[k]?.length || (this[k] !== null && this[k] !== undefined && typeof this[k] === 'number')), 'seed', 'time', 'day', 'money', 'loan', 'negDays', 'rescued', 'over', 'stock', 'orders', 'nextId', 'reputation', 'done', 'letter', 'lands', 'ledger', 'lastLedger', 'nextOrder', 'stats', 'weather', 'forecast', 'prices', 'roadJobs', 'fuel', 'dogHappy', 'diff', 'dung', 'insured', ...Object.keys(VILLAGE())];
     const o = { v: 5 };
@@ -304,9 +305,11 @@ export class Sim {
     for (const b of this.buildings) {
       if (!BUILDINGS[b.type]?.proc || b.left) continue; b.idle = false; if (b.off) continue;
       const r = this.recipe(b); let q = 1 + ((b.lvl || 1) - 1) * LEVEL.proc; for (const k in r.in) q = Math.min(q, ((this.stock[k] || 0) - this.promised(k)) / r.in[k]);
+      const out = r.out * (b.type === 'kemence' && this.friend('juli') ? 1.2 : b.type === 'cukraszda' && this.friend('luca') ? HELP.luca : 1) * (1 + PERK.make * this.best('mester'));
+      let grow = out * (BULK[r.good] || 1); for (const k in r.in) grow -= r.in[k] * (BULK[k] || 1); if (grow > 0) q = Math.min(q, Math.max(0, this.capacity - this.used) / grow);      // csak annyit dolgoz fel, amennyi elfér; az alapanyag helye is felszabadul
       if (q < 0.1) { b.idle = true; continue; }
-      const got = this.make(r.good, r1(r.out * q * (b.type === 'kemence' && this.friend('juli') ? 1.2 : b.type === 'cukraszda' && this.friend('luca') ? HELP.luca : 1) * (1 + PERK.make * this.best('mester')))); if (!got) { b.idle = true; continue; }
-      for (const k in r.in) this.stock[k] = Math.max(0, Math.round((this.stock[k] - r.in[k] * q) * 10) / 10);
+      const was = {}; for (const k in r.in) { was[k] = this.stock[k]; this.stock[k] = Math.max(0, r1(this.stock[k] - r.in[k] * q)); }
+      const got = this.make(r.good, r1(out * q)); if (!got) { Object.assign(this.stock, was); b.idle = true; continue; }
       this.emit('product', { b, good: r.good, qty: got }); this.credit('keszit', got, 0, r.good);
     }
   }
@@ -385,7 +388,7 @@ export class Sim {
     return got;
   }
   feed(q) {
-    for (const k of ['lucerna', 'kukorica', 'buza', 'krumpli']) {
+    for (const k of ['lucerna', 'kukorica', 'zab', 'buza', 'krumpli']) {
       const take = Math.min(q, this.stock[k] || 0);
       if (take > 0) { this.stock[k] = Math.round((this.stock[k] - take) * 10) / 10; q -= take; }
       if (q <= 0) return;
@@ -444,7 +447,7 @@ export class Sim {
   moveOrders() {
     for (const o of [...this.orders]) if (--o.left < 0) {
       this.orders.splice(this.orders.indexOf(o), 1);
-      if (o.pinned) this.reputation = Math.max(1, this.reputation - 0.5);
+      if (this.reputation > 3) this.reputation = Math.max(3, Math.round((this.reputation - 0.1) * 100) / 100);      // a teljesítetlen rendelés kicsit ront a hírnéven, de a kezdeti alá nem viszi
       this.toast(L.msg.orderGone(L.customers[o.who]), 'hir');
     }
     if (--this.nextOrder <= 0 && this.orders.length < 4) {
@@ -675,7 +678,7 @@ export class Sim {
     if (BUILDINGS[b.type].wing ? !this.buildings.includes(b) : this.cell(b.i, b.j) !== b) return false; const Q = NATURE[b.type];
     if (Q) { if (!this.afford(Q.cost)) return false; this.spend(Q.cost, 'Beruházás'); this.take(b); }
     else if (BUILDINGS[b.type].gift) this.gifts[b.type] = (this.gifts[b.type] || 0) + 1;      // az ajándék nem vész el, újra kitehető
-    else { this.earn(this.salvage(b), 'Visszabontás'); const m = this.matOf(BUILDINGS[b.type], b.left ? 0.8 : 0.5); for (const k in m) this.addStock(k, m[k]); }
+    else { this.earn(this.salvage(b), 'Visszabontás'); this.clearPiece(b); const m = this.matOf(BUILDINGS[b.type], b.left ? 0.8 : 0.5); for (const k in m) this.addStock(k, m[k]); }
     this.drop(b); return true;
   }
   // ami a játékosé, az áttehető máshová; a fa átültetése és a szikla elgörgetése munkadíjba kerül

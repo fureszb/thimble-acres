@@ -13,7 +13,7 @@ const goods = {
   paprika: { name: 'Paprika', note: 'Sokat fizet, de öntözni kell.' },
   levendula: { name: 'Levendula', note: 'Évelő: aratás után újranő.' },
   lucerna: { name: 'Lucerna', note: 'Feljavítja a talajt, és takarmánynak is jó.' },
-  zab: { name: 'Zab', note: 'Olcsó, szalmája bálázható. Müzli készül belőle.' },
+  zab: { name: 'Zab', note: 'Olcsó, szalmája bálázható. Müzli készül belőle, és az állatok is megeszik.' },
   repce: { name: 'Repce', note: 'Ősszel is vethető, áttelel. Olajat ad.' },
   cukorrepa: { name: 'Cukorrépa', note: 'Sokat terem, cukor főzhető belőle.' },
   paradicsom: { name: 'Paradicsom', note: 'Jól fizet, de sok vizet kér.' },
@@ -378,7 +378,7 @@ const T = {
 
     orders: 'Megrendelések', daysLeft: (who, n) => `${who}, még ${n} nap`, inStock: (q, k) => `Raktáron: ${amount(q, k)}`,
     deliver: 'Leszállítás', missing: (q, k) => `Hiányzik ${amount(q, k)}`, noOrders: 'Most nincs nyitott megrendelés. Pár naponta érkezik új.',
-    reputation: 'Hírneved', repHint: 'Minden teljesített rendelés javítja a híredet, és a következők többet fizetnek.',
+    reputation: 'Hírneved', repHint: 'Minden teljesített rendelés javítja a híredet, és a következők többet fizetnek. A lejárt rendelés egy kicsit ront rajta.',
 
     bank: 'Bank', loan: 'Hitel', interest: 'Napi kamat', borrow: x => `Felvétel, ${x}`, repay: x => `Törlesztés, ${x}`,
     insurance: cost => `Vihar- és aszálykár-biztosítás, napi ${cost}`, insuranceHint: 'A tönkrement termés értékének négyötödét megtéríti.',

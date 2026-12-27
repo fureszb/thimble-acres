@@ -137,4 +137,13 @@ const withYard = opt => { const s = rich(opt); return [s, s.buildings.find(b => 
   ok(s.roads.size > 0 && s.fields.every(f => f.soil === SOIL.start), 'régi mentés kiegészítése'); same(s);
   run(s, 30, undefined, () => ok(Number.isFinite(s.money), 'régi mentés pénze')); same(s);
 }
+{ // tele magtár: az üzem csak annyi alapanyagot használ el, amennyinek a terméke elfér, és ha helyet csinál, tele raktárnál is dolgozik
+  for (const free of [0, 2, 500]) { const s = rich(), at = (() => { for (let j = 0; j < 28; j++) for (let i = 0; i < 28; i++) if (s.checkBuilding('orlo', i, j)) return [i, j]; })(), b = s.putBuilding('orlo', ...at, true); s.stock = { buza: 60, kukorica: s.capacity - 60 - free }; s.craft(); ok(s.stock.buza === 54 && s.stock.liszt === 5 && !b.idle, `őrlés ${free} szabad hellyel`); ok(s.used <= s.capacity + 0.01, 'túltelt magtár'); }
+  let part = 0; for (const [type, B] of Object.entries(BUILDINGS)) for (const [k, r] of Object.entries(B.proc || {})) { const s = rich(), b = { id: 9999, type, i: 0, j: 0, w: B.w, d: B.d, rec: k }; s.buildings.push(b); s.stock = {}; for (const g in r.in) s.stock[g] = 5 * r.in[g]; s.stock.ko = (s.capacity - s.used - 0.3) / 0.25; const had = { ...s.stock }; s.craft(); const q = Math.max(...Object.keys(r.in).map(g => (had[g] - s.stock[g]) / r.in[g])), got = (s.stock[k] || 0) - (had[k] || 0); if (q > 0 && q < 0.95) part++; ok(s.used <= s.capacity + 0.06 && Object.values(s.stock).every(v => v >= 0), `${k}: raktár`); ok(q === 0 ? !got : got >= r.out * q * 0.75 - 1.05, `${k}: elveszett alapanyag, ${q} adagból ${got}`); }
+}
+{ // lejárt rendelés, zab mint takarmány, birtokrész bontása
+  const s = rich(), late = () => { s.orders = [{ id: 1, who: 0, good: 'buza', qty: 5, pay: 100, left: 0 }]; s.nextOrder = 99; s.moveOrders(); }; s.reputation = 5; late(); ok(s.reputation === 4.9 && !s.orders.length, 'lejárt rendelés és hírnév'); s.reputation = 3.05; late(); ok(s.reputation === 3, 'hírnév alsó határa'); late(); ok(s.reputation === 3, 'hírnév a kezdeti alatt'); same(s);
+  s.stock = { zab: 60 }; const m = s.money; s.feed(50); ok(s.stock.zab === 10 && s.money === m, 'zab takarmánynak');
+  const t = s.sides().find(q => s.checkBuilding('to', ...q)), b = s.putBuilding('to', ...t, true); b.p.fish = 60; s.stock.hal = 0; s.removeBuilding(b); ok(s.stock.hal === 60, 'a tó hala bontáskor'); const w = s.sides().find(q => s.checkBuilding('szolo', ...q)), v = s.putBuilding('szolo', ...w, true); v.p.must = 10; s.stock.bor = 0; s.removeBuilding(v); ok(s.stock.bor === 40, 'az érő bor bontáskor'); same(s);
+}
 console.log(bad ? `${bad} hiba` : 'A gazdaság szabályai rendben.'); process.exit(bad ? 1 : 0);

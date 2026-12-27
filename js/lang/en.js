@@ -5,7 +5,7 @@ const low = s => s.toLowerCase(), s = (n, one, more = one + 's') => (n === 1 ? o
 
 // of: the name as it reads after "sacks of"
 const goods = {
-  zab: { name: 'Oats', note: 'Cheap, and the straw can be baled. Makes muesli.' },
+  zab: { name: 'Oats', note: 'Cheap, and the straw can be baled. Makes muesli, and the animals eat it too.' },
   repce: { name: 'Rapeseed', note: 'Can be sown in autumn and survives winter. Gives oil.' },
   cukorrepa: { name: 'Sugar beet', note: 'A big crop that can be boiled into sugar.' },
   paradicsom: { name: 'Tomatoes', note: 'Pays well but drinks a lot.' },
@@ -377,7 +377,7 @@ const T = {
 
     orders: 'Orders', daysLeft: (who, n) => `${who}, ${n} ${s(n, 'day')} left`, inStock: (q, k) => `In stock: ${amount(q, k)}`,
     deliver: 'Deliver', missing: (q, k) => `${amount(q, k)} short`, noOrders: 'No open orders right now. A new one comes in every few days.',
-    reputation: 'Your reputation', repHint: 'Every completed order improves your reputation, and later orders pay more.',
+    reputation: 'Your reputation', repHint: 'Every completed order improves your reputation, and later orders pay more. An expired order lowers it a little.',
 
     bank: 'Bank', loan: 'Loan', interest: 'Daily interest', borrow: x => `Borrow ${x}`, repay: x => `Repay ${x}`,
     insurance: cost => `Storm and drought insurance, ${cost} a day`, insuranceHint: 'It pays back four fifths of the value of the lost crop.',

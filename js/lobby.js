@@ -70,7 +70,7 @@ export class Lobby {
   }
   remember() { const n = this.g.net, o = load(); if (!n?.code) return; o.farms[n.code] = { ...o.farms[n.code], ticket: n.ticket, name: n.sim.name, host: n.host, last: Date.now() }; for (const [c] of Object.entries(o.farms).sort((a, b) => (b[1].last || 0) - (a[1].last || 0)).slice(20)) delete o.farms[c]; keep(o); }
   link() { return `${location.origin}${location.pathname}#f=${this.g.net.code}`; }
-  bar() { const u = this.g.ui; if (!u) return; u.menuBadge(); if (['menu', 'naplo'].includes(u.panel?.k)) u.refresh(); }
+  bar() { const u = this.g.ui; if (!u) return; u.online(); if (['menu', 'naplo'].includes(u.panel?.k)) u.refresh(); }
   // visszatérés vendégségből: ha ez az eszköz már tagja a farmnak, kérdés nélkül belép
   resume(code) { const jegy = kept(code), nev = load().nick; if (jegy && nev) this.connect({ nev, kod: code, jegy }); else this.open(code); }
   // mit csinált valaki: a napló egy sora
