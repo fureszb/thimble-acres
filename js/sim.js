@@ -111,6 +111,8 @@ export class Sim {
     if (!this.sideDry(i, j) || this.buildings.some(b => b !== o && b.i === i && b.j === j && BUILDINGS[b.type]?.wing)) return false; let own = anyone || j < N;
     for (let y = j; y < j + WING.d; y++) own ||= this.lands.includes(plotOf(i < 0 ? 0 : N - 1, y)); return own;
   }
+  // ha minden hely foglalt, két birtokrész helyet cserélhet
+  wingOn(i, j, o) { return this.buildings.find(b => b !== o && b.i === i && b.j === j && BUILDINGS[b.type]?.wing); }
   sideFor(type) {
     const list = [...{ szolo: [0, 3], to: [1, 3], erdo: [2] }[type].map(k => SIDES[k]), ...SIDES]; return list.find(q => this.sideFree(...q)) || list.find(q => this.sideFree(...q, null, true)) || null;
   }
@@ -671,14 +673,14 @@ export class Sim {
   // ami a játékosé, az áttehető máshová; a fa átültetése és a szikla elgörgetése munkadíjba kerül
   moveCost(o) { return NATURE[o.type]?.cost || 0; }
   checkMove(o, i, j) {
-    if (o.fixed || (i === o.i && j === o.j)) return false; if (BUILDINGS[o.type]?.wing) return this.sideFree(i, j, o);
+    if (o.fixed || (i === o.i && j === o.j)) return false; if (BUILDINGS[o.type]?.wing) return this.sideFree(i, j, o) || !!this.wingOn(i, j, o);
     for (let b = 0; b < o.d; b++) for (let a = 0; a < o.w; a++) { const c = this.cell(i + a, j + b); if (c !== null && c !== o) return false; }
     return true;
   }
   move(o, i, j) {
     if (SERVICE[o.job]) this.unjob(o);
     if (o.job || o.busy) { this.toast(L.msg.busy, 'baj'); return false; }
-    if (!this.checkMove(o, i, j)) { this.toast(L.msg.noFit, 'baj'); return false; } const c = this.moveCost(o); if (!this.afford(c)) return false; if (c) this.spend(c, 'Beruházás'); if (BUILDINGS[o.type]?.wing) { o.i = i; o.j = j; this.emit('moved', o); return true; }
+    if (!this.checkMove(o, i, j)) { this.toast(L.msg.noFit, 'baj'); return false; } const c = this.moveCost(o); if (!this.afford(c)) return false; if (c) this.spend(c, 'Beruházás'); if (BUILDINGS[o.type]?.wing) { const b = this.wingOn(i, j, o); if (b) { b.i = o.i; b.j = o.j; } o.i = i; o.j = j; this.emit('moved', o); if (b) this.emit('moved', b); return true; }
     for (let y = 0; y < o.d; y++) for (let x = 0; x < o.w; x++) { const k = idx(o.i + x, o.j + y); this.grid[k] = this.flat[k]; }
     o.i = i; o.j = j; if (o.tiles) this.markField(o); else for (let y = 0; y < o.d; y++) for (let x = 0; x < o.w; x++) this.grid[idx(i + x, j + y)] = o;
     this.emit('moved', o); return true;

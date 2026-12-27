@@ -40,7 +40,7 @@ export class Life {
       const g = geo(), act = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); act.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aAct', act);
       const m = new THREE.InstancedMesh(g, matAnimal, cap); m.customDepthMaterial = depthAnimal; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return this.herd[k] = { m, act, list: [] };
     }; for (const k of [...ANIMALS, 'puli', 'roka']) add(k, animalGeo[k], k === 'puli' || k === 'roka' ? 1 : 140);
-    for (const b of sim.buildings) this.addHerd(b); sim.on('buildingNew', ({ b }) => this.addHerd(b)).on('buildingDone', b => this.addHerd(b)).on('herd', b => this.addHerd(b)).on('buildingGone', b => this.dropHerd(b)).on('moved', b => { this.dropHerd(b); this.addHerd(b); });
+    for (const b of sim.buildings) this.addHerd(b); sim.on('buildingNew', ({ b }) => this.addHerd(b)).on('buildingDone', b => this.addHerd(b)).on('herd', b => this.addHerd(b)).on('buildingGone', b => this.dropHerd(b)).on('moved', b => { this.dropHerd(b); this.addHerd(b); if (BUILDINGS[b.type]?.wing) this.ashore(); });
     this.come = false; this.dogHome = null;      // a kutya csak hívásra megy a gazdával, különben a helye körül tesz-vesz
     this.dog = { x: -0.6, z: 0.2, h: 0, tx: 0, tz: 1, wait: 1, phase: 0, amp: 0, head: 0, y: 0 }; this.herd.puli.list.push(this.dog);
     const [hx, hz] = sim.mine?.home || [-1.6, 0.3]; this.f = { x: hx, z: hz, y: 0, h: 0, v: 0, phase: 0, hop: 0, home: [hx, hz], mesh: sim.mine ? figure(sim.mine.fig) : farmer() }; scene.add(this.f.mesh);
@@ -141,6 +141,8 @@ export class Life {
     d.amp += ((go ? 1 : 0) - d.amp) * Math.min(1, dt * 8); d.head = go ? 0 : Math.sin(this.t * 1.3) * 0.12; d.y = footing(d.x, d.z) + Math.abs(Math.sin(d.phase * 0.5)) * d.amp * 0.05;
   }
 
+  // aki az áthelyezett birtokrészen állt, a tanya szélére kerül
+  ashore() { for (const a of [this.f, this.dog]) if (Math.abs(a.x) > HALF - 0.25 && this.solid(a.x, a.z)) { a.x = Math.sign(a.x) * (HALF - 0.6); if (this.solid(a.x, a.z)) [a.x, a.z] = this.f.home; a.y = footing(a.x, a.z); } }
   // --- séta ---------------------------------------------------------------
   solid(x, z) {
     const w = wingAt(x, z, 0.25); if (w && Math.abs(x) > HALF) return this.wingSolid(w, x, z);

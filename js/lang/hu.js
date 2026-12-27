@@ -408,7 +408,7 @@ const T = {
 
     fieldHelp: cost => `Húzz téglalapot a fűre. Csempénként ${cost}.`, removeHelp: cost => `Koppints fára, sziklára, útra, táblára vagy épületre. Favágás: ${cost}.`,
     placeTouch: name => `${name}: húzd a helyére, aztán tedd le.`, placeMouse: name => `${name}: kattints a helyére.`,
-    place: 'Lerakás', nextSpot: 'Másik hely', done: 'Kész', noFit: 'Ide nem fér el', dragRect: 'Tartsd nyomva, és húzz egy téglalapot.', fixedThing: 'Ez a tanya része, nem bontható.',
+    place: 'Lerakás', here: 'Ide', swap: name => `Csere: ${name}`, sideHelp: name => `${name}: válaszd ki az új helyét.`, done: 'Kész', noFit: 'Ide nem fér el', dragRect: 'Tartsd nyomva, és húzz egy téglalapot.', fixedThing: 'Ez a tanya része, nem bontható.',
     followHint: name => `${name}. A gomb újabb megnyomása a következő gépre vált.`,
     walkHint: 'W A S D: séta, Shift: futás, húzás: körülnézés, F G R: műveletek. Séta közben lassabban telnek a napok.',
     walkTouch: 'A bal oldali karral sétálsz. Séta közben lassabban telnek a napok.', driveTouch: 'A karral adsz gázt és kormányzol. A kézi munka 8%-kal több termést ad.',

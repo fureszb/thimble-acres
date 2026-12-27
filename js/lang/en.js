@@ -407,7 +407,7 @@ const T = {
 
     fieldHelp: cost => `Drag a rectangle on the grass. ${cost} per tile.`, removeHelp: cost => `Tap a tree, a boulder, a road, a field or a building. Felling a tree: ${cost}.`,
     placeTouch: name => `${name}: drag it into place, then put it down.`, placeMouse: name => `${name}: click where you want it.`,
-    place: 'Put down', nextSpot: 'Next spot', done: 'Done', noFit: 'It doesn\'t fit here', dragRect: 'Hold and drag a rectangle.', fixedThing: 'This is part of the farm and can\'t be removed.',
+    place: 'Put down', here: 'Here', swap: name => `Swap: ${name}`, sideHelp: name => `${name}: choose where it goes.`, done: 'Done', noFit: 'It doesn\'t fit here', dragRect: 'Hold and drag a rectangle.', fixedThing: 'This is part of the farm and can\'t be removed.',
     followHint: name => `${name}. Press the button again for the next machine.`,
     walkHint: 'W A S D: walk, Shift: run, drag: look around, F G R: actions. Days pass more slowly on a walk.',
     walkTouch: 'Walk with the stick on the left. Days pass more slowly on a walk.', driveTouch: 'The stick is your throttle and steering. Working by hand yields 8% more.',

@@ -13,7 +13,7 @@ export class Rig {
     this.stiff = 6; this.idle = 0; this.keys = new Set(); this.ptr = new Map(); this.shot = null; this.stick = [0, 0]; this.shake = 0;
     this.bind();
   }
-  get far() { const a = this.cam.aspect; const m = wings.length ? 104 : 88; return a > 1.25 ? m : m * Math.min(2, 1.25 / a); }
+  get far() { const a = this.cam.aspect; const m = wings.length ? 104 : 88; return (a > 1.25 ? m : m * Math.min(2, 1.25 / a)) * (this.high ? 1.8 : 1); }      // high: helyválasztás közben az egész tanyának bele kell férnie
   snap() { Object.assign(this.cur, this.goal); }
   setMode(m) {
     if (this.mode === 'film' && m !== 'film') { this.shot = null; }
@@ -45,7 +45,7 @@ export class Rig {
     const d = this.dom, P = this.ptr; d.style.touchAction = 'none';
     d.addEventListener('contextmenu', e => e.preventDefault());
     d.addEventListener('pointerdown', e => {
-      this.touched(); try { d.setPointerCapture(e.pointerId); } catch {}
+      this.touched(); if (e.isPrimary) P.clear(); try { d.setPointerCapture(e.pointerId); } catch {}
       P.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, b: e.button, moved: false, touch: e.pointerType === 'touch' });
       const tool = this.mode === 'szabad' && P.size === 1 && e.button === 0 && !e.shiftKey && this.hooks.toolDown(e.clientX, e.clientY);
       P.get(e.pointerId).tool = tool;
@@ -116,7 +116,7 @@ export class Rig {
     this.shake = Math.max(0, this.shake - dt * 1.4); const q = this.shake * 0.05 * c.dist / 20;
     this.cam.position.set(px + (Math.random() - 0.5) * q, py + (Math.random() - 0.5) * q, pz); this.cam.lookAt(V.set(c.x, c.y, c.z));
     if (Math.abs(this.cam.fov - c.fov) > 0.01) { this.cam.fov = c.fov; }
-    this.cam.near = c.dist > 12 ? 1 : 0.12; this.cam.far = 400; this.cam.updateProjectionMatrix();
+    this.cam.near = c.dist > 12 ? 1 : 0.12; this.cam.far = Math.max(400, c.dist + 310); this.cam.updateProjectionMatrix();
     this.focus = this.cam.position.distanceTo(V);
   }
 }
