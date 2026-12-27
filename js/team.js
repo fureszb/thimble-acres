@@ -3,7 +3,7 @@
 import { N, ROWS, idx, mix, tileX, clamp } from './map.js';
 import { L } from './i18n.js';
 import { CROPS, BUILDINGS } from './data.js';
-import { ZSEB } from './utca.js';
+import { ZSEB, regiDiszek } from './utca.js';
 
 export const TRADES = {                    // mi után jár tapasztalat, és mennyi
   gepesz: { hajt: 0.5, javit: 5, szerviz: 4, fejleszt: 8 },
@@ -31,8 +31,8 @@ export const DAY = 4, WEEK = 3;            // ennyi napi és heti feladat fut eg
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), r1 = v => Math.round(v * 10) / 10;
 
 export const newTeam = () => ({ p: {}, nap: 0, het: 0, day: [], weeks: [], room: [], wall: 0, floor: 0, race: null, races: 0, best: {}, prize: {}, utca: {} });
-// korábbi állapotban még csak egy heti feladat volt, és nem volt falusi utca
-export function freshTasks(T) { if (!T.weeks) T.weeks = T.week ? [T.week] : []; delete T.week; T.utca ||= {}; }
+// korábbi állapotban még csak egy heti feladat volt, nem volt falusi utca, és a díszeknek négy rögzített helye volt
+export function freshTasks(T) { if (!T.weeks) T.weeks = T.week ? [T.week] : []; delete T.week; T.utca ||= {}; regiDiszek(T.utca); }
 export const tradeLevel = xp => TRADE_AT.filter(v => (xp || 0) >= v).length;
 export const roomSize = lvl => ({ w: 6 + lvl, d: 5 + Math.ceil(lvl / 2) });
 export const furnSize = (k, r) => r % 2 ? [FURN[k].d, FURN[k].w] : [FURN[k].w, FURN[k].d];

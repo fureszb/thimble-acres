@@ -85,7 +85,7 @@ export const COMMANDS = {
   // falusi utca: mindenki csak a saját portáját alakíthatja, a másét megöntözheti
   porta: (s, who, h) => s.foglal(who, h),
   portastilus: (s, who, mi, n) => s.stilus(who, mi, n),
-  portadisz: (s, who, hely, k) => s.diszit(who, hely, k),
+  portadisz: (s, who, k, u, v, r) => s.diszit(who, k, u, v, r),
   portavet: (s, who, n, k) => s.ultetes(who, n, k),
   portaszed: (s, who, n) => s.szedes(who, n),
   portaontoz: (s, who, id) => int(id, 1, 1e9) ? s.kertontoz(who, id) : null,

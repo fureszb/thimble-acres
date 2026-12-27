@@ -28,8 +28,8 @@ const goods = { ...GOODS3D,
   lekvar: k => jam(k, '#a8321f', '#cf3a2a'), baracklekvar: k => jam(k, '#ee9a35', '#f2a24a'),
 };
 const jam = (k, c, f) => { k.cyl(0.17, 0.17, 0.26, c, 0, 0, 0, { seg: 20 }); k.cyl(0.18, 0.2, 0.05, '#f6f1e6', 0, 0.26, 0, { seg: 20 }); k.cyl(0.175, 0.175, 0.03, '#2b4a9b', 0, 0.3, 0, { seg: 20 }); k.box(0.2, 0.12, 0.02, '#fff7e4', 0, 0.07, 0.165); k.ball(0.035, f, 0, 0.13, 0.18, { seg: 10, seg2: 8 }); k.ball(0.09, f, 0.28, 0.09, 0.06, { seg: 14, seg2: 10 }); };
-// list: csak ezekről a modellekről készüljön kép (azonosító → modellt adó függvény)
-export async function makeThumbs(r, tick, list) {
+// list: csak ezekről a modellekről készüljön kép (azonosító → modellt adó függvény); tav: a kép távolsága
+export async function makeThumbs(r, tick, list, tav = 0.9) {
   const S = 192, out = {}, T = THREE.HalfFloatType, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1.5, 0.1, 60);
   const sun = new THREE.DirectionalLight('#fff0da', 3); sun.position.set(3, 5, 4); sc.add(sun, new THREE.HemisphereLight('#eef4ff', '#c9ae8c', 1.7));
   const W = Math.round(S * 1.5), a = new THREE.WebGLRenderTarget(W, S, { type: T, samples: 4 }), b = new THREE.WebGLRenderTarget(W, S);
@@ -49,7 +49,7 @@ export async function makeThumbs(r, tick, list) {
   };
   // gyümölcsöskert: a sok egyforma liget helyett egy fa és előtte a termése
   const orchard = (id, f) => { const bush = FRUITS[f].bush, g = new THREE.Group(), k = new Kit(); reseed(bush ? 505 : 808); const t = new THREE.Mesh(treeGeo[bush ? 'bokor' : 'gyumolcs'](), matTree); t.scale.setScalar(bush ? 2.4 : 1.25); t.position.set(-0.28, 0, -0.2); reseed(5); goods[f](k); const m = mesh(k.build()); m.position.set(0.42, 0.02, 0.25); m.scale.setScalar(1.15); g.add(t, m); shot('b_' + id, g, 0.35, 0.3, 0.92); };
-  const jobs = []; if (list) { for (const id in list) shot(id, list[id](), 0.55, 0.4, 0.9); quad.geometry.dispose(); quad.material.dispose(); r.setClearColor(old, oa); a.dispose(); b.dispose(); return out; }
+  const jobs = []; if (list) { for (const id in list) shot(id, list[id](), 0.55, 0.4, tav); quad.geometry.dispose(); quad.material.dispose(); r.setClearColor(old, oa); a.dispose(); b.dispose(); return out; }
   for (const id in CROPS) jobs.push(() => shot(id, crop(id), 0.5, 0.36, id === 'tok' || id === 'krumpli' ? 0.95 : 0.9));
   for (const id in goods) jobs.push(() => { reseed(5); const k = new Kit(); goods[id](k); shot(id, mesh(k.build()), 0.35, 0.4); });
   for (const id in BUILDINGS) jobs.push(() => { if (id === 'fa') { reseed(400); shot(id, new THREE.Mesh(treeGeo.akac(), matTree), 0.5, 0.2); } else if (KERT[id]) orchard(id, KERT[id]); else shot('b_' + id, BUILDINGS[id].wing ? wingIcon(id) : building(id), 0.55, 0.42, 0.86); });
