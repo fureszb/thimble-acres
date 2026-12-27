@@ -492,10 +492,10 @@ export class Sim {
   cell(i, j) { return !inMap(i, j) ? 'szel' : (j >= N || j < 0 || i < 0 || i >= N) && !this.lands.includes(plotOf(i, j)) ? 'idegen' : this.grid[idx(i, j)]; }
   // déli földek: csak a meglévőkkel szomszédos telek vehető meg
   landCost(p) { return Math.round(LANDS.cost[Math.min(this.lands.length, LANDS.cost.length - 1)] * (PLOTS[p].w * PLOTS[p].d / 126) * this.taj.field / 1000) * 1000; }      // a nagyobb telek arányosan drágább
-  canLand(p) { return !!PLOTS[p] && !this.lands.includes(p) && (HOME[p] || NEXT[p].some(q => this.lands.includes(q))); }
+  canLand(p) { return !!PLOTS[p] && !this.lands.includes(p) && (HOME[p] || NEXT[p].some(q => this.lands.includes(q))) && !this.wingAt(p); }
+  wingAt(p) { return this.buildings.find(b => BUILDINGS[b.type]?.wing && b.i >= -WING.w && b.i <= N && strip(b.i, b.j) === p); }      // a telek helyén álló szőlőhegy, erdő vagy tó
   buyLand(p) { if (!this.canLand(p)) return false; const c = this.landCost(p); if (!this.afford(c)) return false; this.spend(c, 'Beruházás');
-    const w = this.buildings.filter(b => BUILDINGS[b.type]?.wing && strip(b.i, b.j) === p); this.lands.push(p); for (const b of w) b.i = farSide(b.i);      // a mellette álló birtokrész kijjebb kerül, mindenestül
-    this.emit('land', p); for (const b of w) this.emit('moved', b); if (p >= OUTER) this.overgrow(p); this.toast(L.msg.landBought, 'jo'); return true; }
+    this.lands.push(p); this.emit('land', p); if (p >= OUTER) this.overgrow(p); this.toast(L.msg.landBought, 'jo'); return true; }
   // a külső földek vadonja vételkor nő ki; egész számokból, hogy minden gépen ugyanaz legyen
   overgrow(p) {
     const P = PLOTS[p], r = (a, b) => mix(this.map[0] + p * 7919, a * 1009 + b) / 2 ** 32;

@@ -29,10 +29,10 @@ for (const [n, was] of JSON.parse(readFileSync(new URL('./regi-deli.json', impor
   assert.deepEqual([...s.roads], was.save.roads, what); assert.ok(was.save.roads.length > 4); assert.deepEqual(s.roadJobs, was.save.roadJobs, what); assert.deepEqual(s.lands, D.raw.lands); assert.equal(Math.round(s.money), Math.round(D.raw.money)); assert.deepEqual(copy(s.stock), was.save.stock);
   for (let k = 0; k < BASE; k++) { const c = s.grid[k]; if (typeof c === 'string') assert.ok(['ut', 'utalap', 'viz', 'domb', 'haz', 'park'].includes(c) || c, what); } same(s);
   const a = revive(copy(was.dump)), b = revive(copy(dump(a.sim))); assert.equal(digest(a.sim), digest(b.sim)); for (let i = 1; i < DAY_SEC * 10; i++) { step(a.sim, a.fleet, 4, i); step(b.sim, b.fleet, 4, i); } assert.equal(digest(a.sim), digest(b.sim));
-  // minden irányba bővíthető; a birtokrészek mindenestül kijjebb kerülnek, semmi nem vész el
-  s.money = 1e9; const wings = s.buildings.filter(b => BUILDINGS[b.type]?.wing), before = copy(s.buildings.filter(b => !BUILDINGS[b.type]?.wing)), state = copy(wings.map(b => [b.id, b.type, b.j, b.lvl, b.left, b.p])); let moved = 0; s.on('moved', () => moved++);
+  // minden irányba bővíthető, csak a birtokrészek helyére nem vehető föld; semmi nem mozdul és nem vész el
+  s.money = 1e9; const wings = s.buildings.filter(b => BUILDINGS[b.type]?.wing), before = copy(s.buildings.filter(b => !BUILDINGS[b.type]?.wing)), state = copy(wings.map(b => [b.id, b.type, b.i, b.j, b.lvl, b.left, b.p])), taken = wings.map(b => strip(b.i, b.j)); assert.ok(taken.length); for (const p of taken) { const m = s.money; assert.ok(!s.canLand(p) && !cmd(s, 'fold', [p], true, 1)); assert.equal(s.money, m); }
   for (let r = 0; r < 18; r++) for (let p = 0; p < PLOTS.length; p++) if (s.canLand(p)) assert.ok(cmd(s, 'fold', [p], true, 1), `${what}: ${p}. telek`);
-  assert.equal(s.lands.length, 18); assert.equal(moved, wings.length); assert.deepEqual(copy(wings.map(b => [b.id, b.type, b.j, b.lvl, b.left, b.p])), state); for (const b of wings) { assert.ok(b.i === -24 || b.i === 42, what); assert.ok(s.lands.includes(strip(b.i, b.j))); }
+  assert.equal(s.lands.length, 18 - taken.length); assert.ok(taken.every(p => !s.lands.includes(p))); assert.deepEqual(copy(wings.map(b => [b.id, b.type, b.i, b.j, b.lvl, b.left, b.p])), state);
   for (const b of before) { const q = s.buildings.find(q => q.id === b.id); assert.deepEqual(copy(q), b, what); } same(s); same(new Sim(clean(copy(s.save())))); assert.equal(new Sim(clean(copy(s.save()))).buildings.length, s.buildings.length);
 }
 { // telekvásárlás: csak szomszédos, a tanyával érintkezők azonnal
@@ -45,8 +45,9 @@ for (const p of [6, 11, 15]) {
   Object.assign(s.stock, { ronk: 200, ko: 200 }); const h = find((i, j) => s.checkBuilding('tyuk', i, j)); assert.ok(h); assert.ok(s.build('tyuk', ...h)); const r = find((i, j) => s.checkRoad(s.roadPath([i, j], [i + 3, j])).ok); assert.ok(s.buildRoad(s.roadPath(r, [r[0] + 3, r[1]]))); days(s, 4, fl); assert.ok(s.roads.has(idx(...r))); assert.ok(!s.buildings.some(b => b.type === 'tyuk' && b.left)); same(s);
   assert.ok(cmd(a.sim, 'irt', [p], true, 1) && cmd(z.sim, 'irt', [p], true, 1)); for (let i = 1; i < DAY_SEC * 10; i++) { step(a.sim, a.fleet, 4, i); step(z.sim, z.fleet, 4, i); } assert.equal(digest(a.sim), digest(z.sim)); const q = revive(copy(dump(a.sim))); if (patch(z.sim, copy(dump(a.sim)))) assert.equal(digest(z.sim), digest(a.sim)); assert.equal(digest(q.sim), digest(a.sim));
 }
-{ // vétel birtokrész mellett, majd áthelyezés a külső helyekre
-  const s = new Sim(null, { map: 4711 }); s.money = 1e9; s.done = GOALS.map(g => g.id); Object.assign(s.stock, { ronk: 200, ko: 200 }); const at = s.sides().find(q => s.checkBuilding('erdo', ...q)), b = s.build('erdo', ...at); b.p.health = 63; const row = strip(...at); assert.ok(s.buyLand(row)); assert.equal(b.i, at[0] < 0 ? -24 : 42); assert.equal(b.p.health, 63); assert.ok(!s.checkMove(b, ...at)); assert.ok(s.sides().some(q => s.checkMove(b, ...q))); same(s);
+{ // birtokrész helyére nem vehető föld; ha a megvett föld mellé, kívülre kerül, a helye újra megvehető
+  const s = new Sim(null, { map: 4711 }); s.money = 1e9; s.done = GOALS.map(g => g.id); Object.assign(s.stock, { ronk: 200, ko: 200 }); const at = s.sides().find(q => s.checkBuilding('erdo', ...q)), b = s.build('erdo', ...at); b.p.health = 63; const row = strip(...at), other = row < 10 ? row + 4 : row - 4; assert.equal(s.wingAt(row), b); assert.ok(!s.buyLand(row)); assert.deepEqual([b.i, b.j], at); assert.ok(s.buyLand(other)); const to = s.sides().find(q => strip(...q) === other); assert.ok(to[0] === -24 || to[0] === 42);
+  assert.ok(s.checkMove(b, ...to) && s.move(b, ...to)); assert.equal(b.p.health, 63); assert.ok(!s.wingAt(row) && s.buyLand(row)); assert.ok(!s.checkMove(b, ...at)); same(s);
 }
 // sok pályán: a külső birtokhelyek szárazak, a patak a birtokrészek közt fut ki, és minden telek nagy része használható
 for (let q = 1; q <= 60; q++) for (const land of Object.keys(LAND)) {

@@ -116,7 +116,7 @@ export class Rig {
     this.shake = Math.max(0, this.shake - dt * 1.4); const q = this.shake * 0.05 * c.dist / 20;
     this.cam.position.set(px + (Math.random() - 0.5) * q, py + (Math.random() - 0.5) * q, pz); this.cam.lookAt(V.set(c.x, c.y, c.z));
     if (Math.abs(this.cam.fov - c.fov) > 0.01) { this.cam.fov = c.fov; }
-    this.cam.near = c.dist > 12 ? 1 : 0.12; this.cam.far = Math.max(400, c.dist + 310); this.cam.updateProjectionMatrix();
+    this.cam.near = c.dist > 12 ? 1 : 0.12; this.cam.far = Math.max(400, this.cam.position.length() + 310); this.cam.updateProjectionMatrix();
     this.focus = this.cam.position.distanceTo(V);
   }
 }

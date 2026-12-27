@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { HALF, WING, WATER_Y, LAKE_AT, LAKE_R, JETTY, HUT, height, wingHeight, wingU, wingX, terrace, noise, hash, smooth, lerp, clamp } from './map.js';
 import { PIECES, BUILDINGS } from './data.js';
 import { Kit, mesh, std, matProp, matTree, matGrass, depthTree, reseed, rnd } from './kit.js';
-import { farTree, vineGeo, grapeGeo, adorn } from './models.js';
+import { farTree, vineGeo, grapeGeo, rockGeo, adorn } from './models.js';
 
 const PI = Math.PI, fa = '#8a6242', fa2 = '#a9835a', M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const at = (x, y, z, ry, s, sy = s) => M4.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, ry), S.set(s, sy, s));
@@ -133,6 +133,11 @@ export function wing(world, b) {
 export function wingIcon(type) {
   const g = new THREE.Group(), k = new Kit(); reseed(63); k.box(4.4, 0.16, 3.2, '#86ab4c', 0, -0.16, 0, { bev: 0.05 });
   if (type === 'szolo') { for (let i = 0; i < 3; i++) k.box(4.4 - (i + 1) * 0.95, 0.24, 3.2, '#8a9a4c', (i + 1) * 0.475, i * 0.24, 0, { bev: 0.04 }); pressHouse(k, -1.45, 0, -0.35); many(g, vineGeo(), matTree, [0, 1, 2].flatMap(r => Array.from({ length: 5 }, (_, i) => [-0.78 + r * 0.95 + (r === 2 ? 0.45 : 0), 0.24 * (r + 1), -1.2 + i * 0.6, r * PI, 1.05])), depthTree); }
+  else if (type === 'fold') {              // eladásra váró telek: föld a gyep alatt, fák, szikla, a sarkain karó, elöl tábla
+    k.box(4.4, 0.42, 3.2, '#7a5433', 0, -0.58, 0, { bev: 0.05 }); for (const x of [-2, 2]) for (const z of [-1.4, 1.4]) { k.box(0.13, 0.62, 0.13, '#f0e2c4', x, 0, z, { vary: 0 }); k.box(0.14, 0.17, 0.14, '#d0331f', x, 0.5, z, { vary: 0 }); }
+    k.box(0.11, 0.85, 0.11, fa2, 0.95, 0, 0.75); k.box(1.15, 0.6, 0.09, '#fff3d6', 0.95, 0.62, 0.82, { vary: 0, bev: 0.03 }); k.box(0.62, 0.11, 0.05, '#2f8a3c', 0.95, 0.87, 0.88, { vary: 0 }); k.box(0.11, 0.36, 0.05, '#2f8a3c', 0.95, 0.745, 0.88, { vary: 0 });
+    for (const [id, l] of Object.entries({ fenyo: [[-1.35, -0.8], [0.35, -1]], akac: [[-0.5, -0.5], [1.4, -0.7]] })) many(g, farTree(id), matTree, l.map(([x, z], i) => [x, 0, z, i, 0.85]), depthTree); many(g, rockGeo(), matProp, [[-1.05, 0, 0.75, 0.6, 1.25], [-0.1, 0, 0.95, 2.4, 0.7]]);
+  }
   else if (type === 'erdo') { cabin(k, 0.6, 0.02, 0.6); for (const [id, l] of Object.entries({ fenyo: [[-1.6, -0.9], [0.2, -1.1], [1.8, -0.6]], akac: [[-0.8, -0.5], [-1.5, 0.7]] })) many(g, farTree(id), matTree, l.map(([x, z], i) => [x, 0, z, i, 1]), depthTree); }
   else { k.cyl(1, 1, 0.02, '#4fa9b8', 0.2, 0, 0, { seg: 40, s: [1.75, 1, 1.35], vary: 0 }); for (let i = 0; i < 7; i++) k.box(0.19, 0.04, 0.6, i % 2 ? fa2 : '#997249', -2 + i * 0.21, 0.12, 0.2, { vary: 0.12 }); for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.27; reed(k, 0.2 + Math.cos(a) * 1.8, 0, Math.sin(a) * 1.38); } const b = boatMesh(); b.position.set(0.7, 0.06, 0.25); b.rotation.y = 0.9; g.add(b); }
   g.add(mesh(k.build())); return g;
